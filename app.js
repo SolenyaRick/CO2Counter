@@ -2316,6 +2316,45 @@
   // The welcome page opens with a scroll story: the typical UK footprint as
   // a disc (area to scale), what it means, where it comes from, and the
   // 1.5°C budget it needs to shrink to. Painted by paintWelcome on scroll.
+  // ---------- How many have joined (welcome page) ----------
+  // Two numbers from public_stats(), kept for 10 minutes so a visit asks
+  // once. Hidden until they arrive (and if the database hasn't got them).
+  const KEY_STATS = "co2_public_stats";
+  let statsLoading = false;
+  function publicStats() {
+    const c = lsGet(KEY_STATS, null);
+    if (sb && !statsLoading && (!c || !(Date.now() - c.at < 600000))) {
+      statsLoading = true;
+      sb.rpc("public_stats").then(({ data, error }) => {
+        statsLoading = false;
+        if (error || !data || !(data.people > 0)) return;
+        lsSet(KEY_STATS, { at: Date.now(), people: Number(data.people) || 0, surveys: Number(data.surveys) || 0 });
+        paintStats();
+      }, () => { statsLoading = false; });
+    }
+    return c && c.people > 0 ? c : null;
+  }
+  const statsHtml = (c) => !c ? "" :
+    '<span><b class="display tnum" data-n="' + c.people + '">' + kgFmt(c.people) + "</b> " + (c.people === 1 ? "person has" : "people have") + " joined</span>" +
+    '<span><b class="display tnum" data-n="' + c.surveys + '">' + kgFmt(c.surveys) + "</b> " + (c.surveys === 1 ? "survey" : "surveys") + " finished</span>";
+  // New numbers count up from what's showing (or from 0 the first time).
+  function paintStats() {
+    const box = document.querySelector(".wl-count"), c = publicStats();
+    if (!box || !c) return;
+    const was = [...box.querySelectorAll("b[data-n]")].map((b) => Number(b.dataset.n) || 0);
+    box.innerHTML = statsHtml(c);
+    box.classList.add("on");
+    const bs = [...box.querySelectorAll("b[data-n]")];
+    if (reducedMotion() || bs.every((b, i) => Number(b.dataset.n) === was[i])) return;
+    const t0 = performance.now(), dur = 1100;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      bs.forEach((b, i) => { const from = was[i] || 0, to = Number(b.dataset.n); b.textContent = kgFmt(from + (to - from) * e); });
+      if (k < 1 && bs[0].isConnected) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
   function welcomeStory(cta) {
     const uk = ukComparison(footprint(D.UK_TYPICAL_SURVEY)).uk + D.ASSUMED_SHOPPING.totalKg;
     const tree = (D.EVERYDAY_COMPARISONS && D.EVERYDAY_COMPARISONS.treeKgYear) || 22;
@@ -2344,6 +2383,7 @@
       '<p class="wl-lead">Answer six short steps about your week. We estimate your yearly carbon footprint, show where it really comes from, and point you to the changes that make the biggest difference for you.</p>' +
       '<div class="wl-ctas">' + cta(survey.completedAt ? "Update my survey" : "Start the survey") + '<a class="btn wl-ghost" href="/example/">See an example result</a></div>' +
       '<div class="wl-trust">' + ["No account needed to start", "Answers save as you go", "We never sell your data"].map((x) => "<span>" + icon("check") + x + "</span>").join("") + "</div>" +
+      (() => { const c = publicStats(); return '<p class="wl-count' + (c ? " on" : "") + '" aria-live="polite">' + statsHtml(c) + "</p>"; })() +
       '<span class="story-cue" aria-hidden="true"><i></i></span></section>' +
       '<section class="wl-track" style="--n:' + steps.length + '"><div class="story-stage wl-stage">' +
       '<div class="story-orb wl-orb" aria-hidden="true"><i class="story-ghost"></i><i class="story-disc"></i><i class="story-budget"></i>' +
@@ -11621,6 +11661,8 @@
       return "You need to confirm your email before signing in.";
     // One address asking again too soon, the site's hourly email limit (busy
     // launch), or too many sign-ins from one network (shared Wi-Fi at work).
+    // Resend's daily allowance used up: Supabase can't send the email at all.
+    if (/error sending/i.test(msg)) return "We can't send emails right now because lots of people are joining. Please try again later, or use Sign in with Apple, which needs no email.";
     if (/security purposes/i.test(msg)) return "We've just sent you an email. Please wait a minute before asking for another.";
     if (code === "over_email_send_rate_limit" || /email rate limit/i.test(msg))
       return "Lots of people are joining right now, so we can't send your email yet. Please try again in a few minutes.";
@@ -11719,7 +11761,8 @@
         if (error) {
           // Not confirmed yet: send a fresh link and say so.
           if (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message || "")) {
-            await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirectUrl() } });
+            const again = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: authRedirectUrl() } }).catch((e) => ({ error: e }));
+            if (again && again.error) throw again.error;
             ui.authSentTo = email;
             ui.authMsg = "You need to confirm your email before signing in, so we've sent you a new link.";
             return render();

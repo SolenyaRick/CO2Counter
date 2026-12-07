@@ -2961,3 +2961,25 @@ grant select, insert, update, delete on public.apple_tokens to service_role;
 -- people you invited.
 create index if not exists friendships_addressee on public.friendships (addressee_id);
 create index if not exists referrals_referrer on public.referrals (referrer_id);
+
+-- ---------- The welcome page's counts (December 2026) ----------
+-- "N people have joined · N surveys finished": two numbers, nothing about
+-- anyone. A guest's survey is copied into their account when they sign up
+-- (dated before the account), so it isn't counted twice.
+create or replace function public.public_stats()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'people', (select count(*) from auth.users),
+    'surveys', (select count(*) from public.guest_surveys)
+      + (select count(*) from public.survey_history h join auth.users u on u.id = h.user_id
+         where h.completed_at >= u.created_at - interval '1 minute'
+            or h.completed_at < coalesce((select min(g.completed_at) from public.guest_surveys g), 'infinity'::timestamptz))
+  );
+$$;
+revoke all on function public.public_stats() from public;
+grant execute on function public.public_stats() to anon, authenticated;

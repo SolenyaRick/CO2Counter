@@ -578,8 +578,12 @@ rush. The limits are all in Supabase and Resend settings:
    once). With 20,000 test users it took the Acts page's invite totals from
    about 6.5 seconds to under 0.1.
 2. **Resend plan.** The free plan sends 100 emails a day (3,000 a month),
-   counting sign-up confirmations, password resets and letters. Move to a
-   paid plan before launch day; paid plans have no daily cap.
+   counting sign-up confirmations, password resets and letters. Paid
+   plans have no daily cap. Staying on the free plan: if emails run out
+   on the day, turn off **Confirm email** (Authentication → Sign In /
+   Providers → Email). The app then signs people straight in after
+   sign-up, with no email sent. Turn it back on once things calm down.
+   Sign in with Apple never needs an email.
 3. **Supabase → Authentication → Rate Limits:**
    - *Rate limit for sending emails*: the default with your own SMTP is 30
      an hour for the whole site. Raise it to what Resend allows (for
