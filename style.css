@@ -6346,7 +6346,7 @@ a.link-btn:hover, .link-btn:hover { color: var(--primary-hover); text-decoration
 /* ===== Picture it: trees, phone charges, fair share, then four mascots ===== */
 .pi-v2 .pi-share { flex: none; }
 /* The four views: a segmented control, like Donut / Bars, icon over label. */
-.pi-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-row); background: rgba(46, 42, 34, 0.06); }
+.pi-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--sp-1); padding: var(--sp-1); border-radius: var(--r-row); background: rgba(46, 42, 34, 0.06); }
 .pi-tabs-gap { display: none; }
 .pi-tab { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: var(--sp-1); border: 0; border-radius: var(--r-btn); background: transparent; font: inherit; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; color: var(--ink-2); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
 .pi-tab:hover { background: rgba(46, 42, 34, 0.06); }
@@ -9032,3 +9032,36 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .wl-count span + span { padding-left: 22px; border-left: 1px solid color-mix(in srgb, var(--on-canopy-muted) 35%, transparent); }
 .wl-count b { font-size: 24px; line-height: 28px; font-weight: 700; color: var(--on-canopy); letter-spacing: -0.01em; }
 .wl:not(.seen) .wl-count { animation-delay: 460ms; }
+
+/* Daily habits on a laptop: the title and streak on the left, your days on
+   the right, and everything else full width underneath, folding away
+   cleanly (the older two-column rules expected the list at the top level). */
+@media (min-width: 900px) {
+  .dh, .dh.folded { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); grid-template-areas: "top cal" "body body"; column-gap: 36px; row-gap: 20px; align-items: start; }
+  .dh.folded { row-gap: 0; }
+  .dh .dh-top { grid-area: top; }
+  .dh .dh-cal { grid-area: cal; }
+  .dh .dh-body, .dh.folded .dh-body { grid-area: body; margin-top: 0; }
+  .dh .dhc-head { justify-content: flex-start; gap: 16px; }
+  .dh .dh-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh .dh-foot { flex-direction: row; align-items: center; }
+}
+
+/* Daily habits' sheets on a phone (quiz, share, plan): never taller than
+   the screen, scrolling inside if they must. The share sheet sits at the
+   bottom at its own height, compact enough to usually fit. */
+@media (max-width: 600px) {
+  .pl-sheet { display: flex; flex-direction: column; margin-top: 12px; min-height: calc(100vh - 12px); min-height: calc(100dvh - 12px); max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+  .pl-sheet .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .dhs-sheet { min-height: 0; margin-top: auto; }
+  .dhs-sheet .sheet-body { padding-top: 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .dhs-sheet .sheet-head h2 { font-size: 22px; }
+  .dhs-sheet .sheet-habit { font-size: 14px; }
+  .dhs-picks { margin-top: 12px; }
+  .dhs-pick { padding: 10px 12px; }
+  .dhs-pre { margin-top: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.4; }
+  .dhs-acts { margin-top: 12px; }
+  .dhs-sheet .pl-note { margin-top: 10px; }
+}
+/* Reminder times at their own width, so "04:30 PM" isn't clipped. */
+.pl-sheet .pl-time input { width: auto; min-width: 5.4em; }
