@@ -569,6 +569,40 @@ The logo comes from `https://co2counter.co.uk/icons/email-logo.png`.
 Old-style `{{ .ConfirmationURL }}` links keep working, so nothing breaks
 before the templates are changed.
 
+## Before a launch (lots of sign-ups at once)
+
+The website itself is static and served from GitHub's CDN, so it copes with a
+rush. The limits are all in Supabase and Resend settings:
+
+1. **Run `2026-12-launch.sql`** in the SQL Editor (safe to run more than
+   once). With 20,000 test users it took the Acts page's invite totals from
+   about 6.5 seconds to under 0.1.
+2. **Resend plan.** The free plan sends 100 emails a day (3,000 a month),
+   counting sign-up confirmations, password resets and letters. Move to a
+   paid plan before launch day; paid plans have no daily cap.
+3. **Supabase → Authentication → Rate Limits:**
+   - *Rate limit for sending emails*: the default with your own SMTP is 30
+     an hour for the whole site. Raise it to what Resend allows (for
+     example 500 an hour on a paid plan).
+   - *Sign-ups and sign-ins*: 30 per 5 minutes **per IP address**. People
+     on the same work Wi-Fi share one address, so for a launch at a
+     hospital or event raise it (for example to 150).
+   - *Token refreshes* and *token verifications*: raise them in proportion
+     for the same reason.
+4. **Supabase plan.** The free plan has no backups, 500 MB of database
+   (roughly 40,000 to 50,000 people at today's usage), 5 GB of data
+   transfer a month, and pauses after a week without visits. The Pro plan
+   adds daily backups, which matter once real people's data is in there.
+5. **Watch on the day:** Supabase → Reports (API requests, database CPU)
+   and Resend → Emails (bounces, rate-limited sends).
+
+The app already explains these limits kindly: someone turned away by an
+email limit or a busy network is asked to try again in a few minutes, and
+survey saves retry by themselves.
+
+At around 5,000+ people the owner Analytics page starts to get heavy (it
+downloads every survey to work out its tables); it's fine for a launch.
+
 ## Free mode (optional support)
 
 `FREE_MODE` in `app.js` makes everything free: guests get the full results
