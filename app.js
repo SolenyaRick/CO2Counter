@@ -571,13 +571,29 @@
     return true;
   }
 
+  // On a busy day the server can turn a save away (or the signal drops), so
+  // try twice more, 3 then 6 seconds later. Only for server or network
+  // trouble, never a refused write, and not once something newer is saving.
+  async function saveRetry(run, stale) {
+    let res;
+    for (let i = 0; i < 3; i++) {
+      if (i) await new Promise((r) => setTimeout(r, i * 3000));
+      if (i && stale && stale()) return res;
+      try { res = await run(); } catch (e) { res = { error: e, status: 0 }; }
+      const st = (res && res.status) || 0;
+      if (!res || !res.error || (st >= 400 && st < 500 && st !== 408 && st !== 429)) return res;
+    }
+    return res;
+  }
+  let surveySaveSeq = 0;
   async function saveSurveyRemote(s) {
     if (!currentUser || !sb) return;
     const row = { user_id: currentUser.id, survey_data: s, updated_at: new Date().toISOString() };
+    const seq = ++surveySaveSeq;
     try {
       // total_yearly lets friends see your total (friends_footprints()).
       // If the database doesn't have that column yet, save without it.
-      const { error } = await sb.from("survey_responses").upsert({ ...row, total_yearly: Math.round(withInputs(factorsFor(s), () => footprint(s).totalYearly)) });
+      const { error } = await saveRetry(() => sb.from("survey_responses").upsert({ ...row, total_yearly: Math.round(withInputs(factorsFor(s), () => footprint(s).totalYearly)) }), () => seq !== surveySaveSeq);
       if (error && /total_yearly/.test(error.message || "")) await sb.from("survey_responses").upsert(row);
     } catch (e) {}
   }
@@ -627,7 +643,7 @@
     ui.history = [{ completedAt: entry.completedAt, totalYearly: entry.totalYearly }].concat(ui.history || []);
     if (canSync() && sb) {
       try {
-        await sb.from("survey_history").insert({ user_id: currentUser.id, survey_data: entry.survey, total_yearly: entry.totalYearly });
+        await saveRetry(() => sb.from("survey_history").insert({ user_id: currentUser.id, survey_data: entry.survey, total_yearly: entry.totalYearly }));
         notifyFriends({ kind: "survey" });
       } catch (e) {}
     }
@@ -3317,7 +3333,7 @@
       qCard(pension && pension.unfunded ? 5 : 6, "What best describes your work?", "Only used for anonymous totals, like the average footprint of nurses. Never shown with your name.",
         '<select class="input q-select" data-field="about.role" data-type="text" aria-label="Your work">' +
           '<option value="">Prefer not to say</option>' +
-          ROLES.map(([k, l]) => '<option value="' + k + '"' + (((survey.about || {}).role || "") === k ? " selected" : "") + ">" + l + "</option>").join("") +
+          roleOptions((survey.about || {}).role || "") +
           "</select>", { optional: true }),
     ]);
   }
@@ -11275,10 +11291,34 @@
   }
 
   // Optional: what you do (for anonymous totals by role) and research consent.
-  const ROLES = [
-    ["doctor", "Doctor"], ["nurse_midwife", "Nurse or midwife"], ["ahp", "Allied health professional"], ["paramedic", "Paramedic"],
-    ["other_health", "Other healthcare role"], ["education", "Education"], ["student", "Student"], ["other", "Something else"],
+  // Grouped in the dropdown. Keys are stored (and checked by the database's
+  // profiles_role_check), so never rename one; add new ones in both places.
+  const ROLE_GROUPS = [
+    ["Health and care", [
+      ["doctor", "Doctor"], ["nurse_midwife", "Nurse or midwife"], ["ahp", "Allied health professional"], ["paramedic", "Paramedic"],
+      ["pharmacy", "Pharmacy"], ["dental", "Dentistry"], ["care_worker", "Care or support worker"], ["health_admin", "Health admin or management"],
+      ["other_health", "Other healthcare role"],
+    ]],
+    ["Education and research", [
+      ["education", "Teaching or education"], ["research", "Science or research"], ["student", "Student"],
+    ]],
+    ["Other work", [
+      ["office", "Office, admin or business"], ["finance", "Finance, banking or insurance"], ["tech", "Tech, IT or digital"],
+      ["engineering", "Engineering or manufacturing"], ["trades", "Construction or a trade"], ["retail_hospitality", "Retail, hospitality or customer service"],
+      ["transport", "Transport, logistics or delivery"], ["public_sector", "Government, police or public service"], ["legal", "Law"],
+      ["creative", "Creative, media or marketing"], ["charity", "Charity or community work"], ["land", "Farming, land or environment"],
+      ["self_employed", "Self-employed or running a business"],
+    ]],
+    ["Not in paid work", [
+      ["retired", "Retired"], ["caring", "Looking after family or home"], ["between_jobs", "Between jobs"],
+    ]],
+    ["", [["other", "Something else"]]],
   ];
+  const ROLES = ROLE_GROUPS.flatMap(([, list]) => list);
+  const roleOptions = (cur) => ROLE_GROUPS.map(([g, list]) => {
+    const opts = list.map(([k, l]) => '<option value="' + k + '"' + (cur === k ? " selected" : "") + ">" + esc(l) + "</option>").join("");
+    return g ? '<optgroup label="' + esc(g) + '">' + opts + "</optgroup>" : opts;
+  }).join("");
   async function loadAboutYou() {
     ui.aboutYou = { loading: true };
     try {
@@ -11579,8 +11619,13 @@
       return "That email and password don't match. Check them and try again, or use Forgot password.";
     if (code === "email_not_confirmed" || /email not confirmed/i.test(msg))
       return "You need to confirm your email before signing in.";
-    if (code === "over_email_send_rate_limit" || /rate limit|security purposes/i.test(msg))
-      return "We've sent a few emails already. Please wait a minute and try again.";
+    // One address asking again too soon, the site's hourly email limit (busy
+    // launch), or too many sign-ins from one network (shared Wi-Fi at work).
+    if (/security purposes/i.test(msg)) return "We've just sent you an email. Please wait a minute before asking for another.";
+    if (code === "over_email_send_rate_limit" || /email rate limit/i.test(msg))
+      return "Lots of people are joining right now, so we can't send your email yet. Please try again in a few minutes.";
+    if (code === "over_request_rate_limit" || (e && e.status) === 429 || /rate limit|too many requests/i.test(msg))
+      return "Lots of people are signing in from your network right now. Please wait a few minutes and try again.";
     if (code === "same_password") return "Your new password must be different from your old one.";
     if (code === "weak_password") return msg || "Please choose a stronger password.";
     if (code === "validation_failed" || /invalid format|unable to validate email/i.test(msg)) return "Please enter a valid email address.";

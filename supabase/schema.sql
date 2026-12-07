@@ -1233,6 +1233,8 @@ $$;
 revoke all on function public.survey_finished(uuid, jsonb) from public, anon, authenticated;
 
 drop function if exists public.friends_footprints();
+-- You and your accepted friends first, then only those surveys (it used to
+-- read every survey to find them).
 create function public.friends_footprints()
 returns table (user_id uuid, display_name text, total_yearly numeric, updated_at timestamptz, is_self boolean)
 language sql
@@ -1240,28 +1242,26 @@ stable
 security definer
 set search_path = public
 as $$
+  with people as (
+    select auth.uid() as id
+    union
+    select case when f.requester_id = auth.uid() then f.addressee_id else f.requester_id end
+    from public.friendships f
+    where f.status = 'accepted' and (f.requester_id = auth.uid() or f.addressee_id = auth.uid())
+  )
   select
     s.user_id,
     coalesce(nullif(p.display_name, ''), 'Friend'),
     s.total_yearly,
     s.updated_at,
     s.user_id = auth.uid()
-  from public.survey_responses s
+  from people pe
+  join public.survey_responses s on s.user_id = pe.id
   left join public.profiles p on p.id = s.user_id
   where public.has_access()
     and s.total_yearly is not null
-    and public.survey_finished(s.user_id, s.survey_data)
-    and (
-      s.user_id = auth.uid()
-      or exists (
-        select 1 from public.friendships f
-        where f.status = 'accepted'
-          and ((f.requester_id = auth.uid() and f.addressee_id = s.user_id)
-            or (f.addressee_id = auth.uid() and f.requester_id = s.user_id))
-      )
-    );
+    and public.survey_finished(s.user_id, s.survey_data);
 $$;
-
 revoke all on function public.friends_footprints() from public;
 grant execute on function public.friends_footprints() to authenticated;
 
@@ -1797,7 +1797,11 @@ grant execute on function public.create_group(text), public.join_group(text), pu
 alter table public.profiles add column if not exists role text;
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role is null or role in
-  ('doctor', 'nurse_midwife', 'ahp', 'paramedic', 'other_health', 'education', 'student', 'other'));
+  ('doctor', 'nurse_midwife', 'ahp', 'paramedic', 'pharmacy', 'dental', 'care_worker', 'health_admin', 'other_health',
+   'education', 'research', 'student',
+   'office', 'finance', 'tech', 'engineering', 'trades', 'retail_hospitality', 'transport', 'public_sector', 'legal',
+   'creative', 'charity', 'land', 'self_employed',
+   'retired', 'caring', 'between_jobs', 'other'));
 -- research_opt_in (added earlier, off by default) is the research consent
 -- switch on the Account page.
 alter table public.profiles add column if not exists research_opted_at timestamptz;
@@ -1875,21 +1879,16 @@ stable
 security definer
 set search_path = public
 as $$
-  with r as (
-    select referred_id from public.referrals where p_referrer is null or referrer_id = p_referrer
-  ), h as (
-    select h.user_id, h.total_yearly,
-      row_number() over (partition by h.user_id order by h.completed_at asc) as first_n,
-      row_number() over (partition by h.user_id order by h.completed_at desc) as last_n,
-      count(*) over (partition by h.user_id) as n
-    from public.survey_history h join r on r.referred_id = h.user_id
+  select count(*), coalesce(sum(greatest(0, x.first_t - x.last_t)), 0)
+  from (
+    select (array_agg(h.total_yearly order by h.completed_at asc))[1] as first_t,
+      (array_agg(h.total_yearly order by h.completed_at desc))[1] as last_t
+    from public.survey_history h
     where h.total_yearly is not null
-  ), each_person as (
-    select f.user_id, greatest(0, f.total_yearly - l.total_yearly) as cut
-    from h f join h l on l.user_id = f.user_id and l.last_n = 1
-    where f.first_n = 1 and f.n >= 2
-  )
-  select count(*), coalesce(sum(cut), 0) from each_person;
+      and h.user_id in (select r.referred_id from public.referrals r where p_referrer is null or r.referrer_id = p_referrer)
+    group by h.user_id
+    having count(*) >= 2
+  ) x;
 $$;
 revoke all on function public.referral_cut(uuid) from public, anon, authenticated;
 
@@ -1905,6 +1904,8 @@ as $$
 declare
   v_code text;
   v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_mine record;
+  v_all record;
 begin
   if auth.uid() is null then
     raise exception 'Sign in first';
@@ -1921,6 +1922,8 @@ begin
       select code into v_code from public.referral_codes where user_id = auth.uid();
     end;
   end loop;
+  select c.people, c.cut into v_mine from public.referral_cut(auth.uid()) c;
+  select c.people, c.cut into v_all from public.referral_cut(null) c;
   return jsonb_build_object(
     'code', v_code,
     'joined', (select count(*) from public.referrals r where r.referrer_id = auth.uid()),
@@ -1929,10 +1932,10 @@ begin
         or exists (select 1 from public.survey_responses s where s.user_id = r.referred_id and public.survey_finished(s.user_id, s.survey_data)))),
     'verified', coalesce((select jsonb_object_agg(v.act, v.verified_at) from public.act_verifications v where v.user_id = auth.uid()), '{}'::jsonb),
     -- Totals only, and only once enough people count that no one stands out.
-    'cut', (select case when c.people >= 2 then round(c.cut) end from public.referral_cut(auth.uid()) c),
-    'cut_people', (select c.people from public.referral_cut(auth.uid()) c),
-    'global_cut', (select case when c.people >= 3 then round(c.cut) end from public.referral_cut(null) c),
-    'global_people', (select case when c.people >= 3 then c.people end from public.referral_cut(null) c)
+    'cut', case when v_mine.people >= 2 then round(v_mine.cut) end,
+    'cut_people', v_mine.people,
+    'global_cut', case when v_all.people >= 3 then round(v_all.cut) end,
+    'global_people', case when v_all.people >= 3 then v_all.people end
   );
 end;
 $$;
@@ -2952,3 +2955,9 @@ create table if not exists public.apple_tokens (
 alter table public.apple_tokens enable row level security;
 revoke all on public.apple_tokens from anon, authenticated;
 grant select, insert, update, delete on public.apple_tokens to service_role;
+
+-- ---------- Ready for launch: indexes for lookups that grow with users ----------
+-- Friend requests sent to you (the other column is already indexed), and the
+-- people you invited.
+create index if not exists friendships_addressee on public.friendships (addressee_id);
+create index if not exists referrals_referrer on public.referrals (referrer_id);
