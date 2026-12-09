@@ -4331,20 +4331,13 @@
       "</ol></div></section>"
     );
   }
-  // Under the chart: your biggest move, and the greener switches beside it.
-  function nextStepsHtml(tips) {
-    const top = tips.filter((x) => x.t.saving >= 0.5).sort((a, b) => b.t.saving - a.t.saving)[0];
-    let sw = 0;
-    try { sw = switchAreas(switchBase()).reduce((t, a) => t + (a.save || 0), 0); } catch (e) {}
+  // Under the chart: one way on to the greener switches. Your biggest move
+  // is already the hero's next act and #1 of the moves below, so it isn't
+  // repeated here.
+  function nextStepsHtml() {
     return (
-      '<div class="res-next">' +
-      (top
-        ? '<a class="res-next-go move-go" href="' + catHref(top.b.key) + '" data-action="open-move" data-cat="' + top.b.key + '"><span class="res-next-ic">' + ((D.EXPLAINERS[top.b.key] || {}).icon || "") + "</span>" +
-          '<span class="res-next-k">Your biggest move</span><b class="display">' + esc(capFirst(top.t.realisticLabel || top.t.title)) + '</b><span class="res-next-kg tnum">−' + kgFmt(top.t.saving) + " kg a year " + icon("arrowRight") + "</span></a>"
-        : "") +
-      '<a class="res-next-go sw-go" href="/greener-switches/"><span class="res-next-ic">' + icon("leaf") + "</span>" +
-      '<span class="res-next-k">Greener switches</span><b class="display">The 7 Acts, worked out for you</b><span class="res-next-kg tnum">' + (sw >= 0.5 ? "Up to −" + kgFmt(sw) + " kg a year " : "See them ") + icon("arrowRight") + "</span></a>" +
-      "</div>"
+      '<div class="res-next one"><a class="res-next-go sw-go" href="/greener-switches/"><span class="res-next-ic">' + icon("leaf") + "</span>" +
+      '<span class="res-next-t"><span class="res-next-k">Greener switches</span><b class="display">The 7 Acts, worked out for you</b></span>' + icon("arrowRight") + "</a></div>"
     );
   }
   // Lays the slices on the drawing's real width, then fills them in one
@@ -4451,9 +4444,7 @@
     ui.resultsSeen = true;
 
     const ukTag = cmp.pct < 5 ? "About the UK average" : ukWords(cmp) + " UK average";
-    const budgetRatio = now / budget;
     const xb = (v) => (v / budget).toFixed(1).replace(/\.0$/, "") + "×";
-    const budgetTag = budgetRatio <= 1 ? "Inside the 1.5°C budget" : budgetRatio < 1.5 ? Math.round((budgetRatio - 1) * 100) + "% over the 1.5°C budget" : budgetRatio.toFixed(1).replace(/\.0$/, "") + "× the 1.5°C budget";
 
     // Path bar scale: room for now and the budget.
     const scale = Math.max(now, budget) * 1.15;
@@ -4485,8 +4476,8 @@
       '<section class="glass res-hero' + (animate ? " rise" : "") + '"><div class="res-hero-main">' +
       '<p class="fw-600 muted">Your footprint this year</p>' +
       '<div class="res-total"><span class="display tnum" data-countup="' + Math.round(now) + '">' + kgFmt(animate ? 0 : now) + '</span><span class="muted">kg CO₂e</span></div>' +
-      '<div class="res-tags"><span class="res-tag ' + (cmp.pct < 5 ? "" : cmp.above ? "up" : "down") + '">' + ukTag + "</span>" +
-      '<a class="res-tag ' + (budgetRatio <= 1 ? "down" : "up") + '" href="#/budget">' + budgetTag + "</a></div></div>" +
+      // The budget is shown once, in the bar below, so only the UK tag here.
+      '<div class="res-tags"><span class="res-tag ' + (cmp.pct < 5 ? "" : cmp.above ? "up" : "down") + '">' + ukTag + "</span></div></div>" +
       // "With realistic changes" is every realistic change, your bank
       // included, taken off the same headline number, so it agrees with the
       // next-act button below it and with Picture it.
@@ -4507,7 +4498,7 @@
       '<span><i class="lg-now"></i>Now <b class="tnum">' + kgFmt(now) + "</b></span></div>" +
       '<p class="xs muted mt-2"><a class="link-btn" href="#/budget">About the 1.5°C budget</a></p></div>' + heroNextAct() + "</section>";
 
-    html += habitCreditCard();
+    html += habitCreditCard("top");
     html +=
       '<div class="res-grid">' + (ui.exampleMode ? "" : pictureItHtml()) + '<section class="glass res-chart"><div class="row-between gap-3" style="flex-wrap:wrap">' +
       '<div><h2 class="card-title">Where it comes from</h2><p class="sm muted">Tap one to see how to cut it</p></div>' +
@@ -4518,11 +4509,11 @@
       '<button type="button" data-action="chart-mode" data-mode="donut" aria-pressed="' + (mode === "donut") + '"' + (mode === "donut" ? ' class="on"' : "") + ">Donut</button>" +
       '<button type="button" data-action="chart-mode" data-mode="bars" aria-pressed="' + (mode === "bars") + '"' + (mode === "bars" ? ' class="on"' : "") + ">Bars</button></div></div></div>" +
       (ui.showUk ? '<div class="chart-legend xs muted mt-3"><span><i class="lg-you"></i>You</span><span><i class="lg-uk"></i>Typical UK resident</span><span>No UK figure for money</span></div>' : "") +
-      '<div class="res-chart-body">' + (mode === "bars" ? barsChart(fp) : donutChart(fp)) + "</div>" + (ui.exampleMode ? "" : nextStepsHtml(tips)) +
+      '<div class="res-chart-body">' + (mode === "bars" ? barsChart(fp) : donutChart(fp)) + "</div>" + (ui.exampleMode ? "" : nextStepsHtml()) +
       (ui.showUk
         ? '<p class="xs muted mt-2">UK averages use official figures: Defra\'s typical weekly diet, ONS trips abroad with DESNZ flight factors, Ofgem energy use and DfT commuting.</p>'
         : "") +
-      "</section></div>" + (ui.exampleMode ? "" : movesHtml(tips));
+      "</section></div>" + (ui.exampleMode ? "" : movesHtml(tips) + habitCreditCard("low"));
 
     // Your progress, as a graph: account history if signed in, else the
     // monthly snapshots kept on this device.
@@ -6747,11 +6738,16 @@
     const sum = (f) => items.filter(f).reduce((t, x) => t + x.kg, 0);
     return { span, weeks: Math.round(span / 7), items, cats, kg: sum((x) => x.cat && x.cat !== "shopping"), shop: sum((x) => x.cat === "shopping") };
   }
-  function habitCreditCard() {
+  // On Results it sits under the hero while there's something to do (count
+  // them, or update the count), and drops below the moves once it's just a
+  // note that they're counted ("top" / "low"; no spot shows it either way).
+  function habitCreditCard(spot) {
     if (ui.exampleMode || !survey || !survey.completedAt) return "";
     const cur = survey.habitCredit, now = habitCreditNow();
     if (!cur && (!now || now.kg < 5)) return "";
     const counted = cur ? Object.values(cur.cats || {}).reduce((t, x) => t + (Number(x) || 0), 0) : 0;
+    const quiet = !!cur && !(now && Math.abs(now.kg - counted) >= 10);
+    if (spot && (spot === "low") !== quiet) return "";
     const often = (x) => (x.perWeek >= 6.5 ? "every day" : x.perWeek >= 1.25 ? "about " + Math.round(x.perWeek) + " days a week" : "about once a week");
     const list = now && now.items.length ? '<ul class="hc-list">' + now.items.slice(0, 4).map((x) =>
       '<li style="--c:' + HB_COL[x.n] + '"><span class="hc-dot" aria-hidden="true"></span><span class="min0"><b>' + esc(x.name) + "</b><small>" + often(x) + (x.cat === "shopping" ? " · not in your total yet" : "") + '</small></span><em class="tnum">−' + kgFmt(x.kg) + " kg</em></li>").join("") + "</ul>" : "";
@@ -6974,6 +6970,13 @@
     return done && done === keys.length ? "All " + done + " done today" : done + " of " + keys.length + " done today";
   }
   function dhQuizPrompt(fresh) {
+    // Once the suggestions are showing, the quiz is a slim row above them:
+    // the way to make them yours, without pushing the habits down the page.
+    if (!fresh) {
+      return '<div class="dh-quiz slim"><span class="dh-quiz-ic" aria-hidden="true">' + icon("target") + '</span><div class="min0"><b>Make these yours</b>' +
+        "<small>A one-minute quiz from your survey answers</small></div>" +
+        '<button type="button" class="btn btn-green dh-quiz-go" data-action="hq-open">Take the quiz ' + icon("arrowRight") + "</button></div>";
+    }
     return '<div class="dh-quiz"><span class="dh-quiz-ic" aria-hidden="true">' + icon("target") + '</span><div class="min0"><b>Find your everyday habits</b>' +
       "<small>A one-minute quiz from your survey answers: what you could cut down day to day, and what isn't realistic for you. Then tick the ones you'll do.</small></div>" +
       '<button type="button" class="btn btn-green dh-quiz-go" data-action="hq-open">Take the quiz ' + icon("arrowRight") + "</button>" +
@@ -11383,8 +11386,8 @@
       '<form id="about-you-form" class="stack-3 mt-2">' +
       (a.leagues != null ? '<label class="check-label research-consent"><input type="checkbox" id="about-leagues"' + (a.leagues ? " checked" : "") + " /> <span><b>Show me in public leagues.</b> Your username, Acts done and yearly total, to people in your league. Untick to hide; you'll still see your own place.</span></label>" : "") +
       '<label class="check-label research-consent"><input type="checkbox" id="about-research"' + (a.research_opt_in ? " checked" : "") + " /> <span><b>Share my answers for research.</b> Your survey answers and footprint, without your name, email or username, may be shared with research and health partners studying how people can cut emissions. You can turn this off at any time.</span></label>" +
-      '<div class="row-between gap-3" style="flex-wrap:wrap"><button type="submit" class="btn btn-green">Save</button>' +
-      (ui.aboutMsg ? '<span class="xs ' + (ui.aboutMsg.ok ? "green-dark" : "red") + '" role="status">' + esc(ui.aboutMsg.text) + "</span>" : "") + "</div></form></section>"
+      // Each tick saves on its own (see the change listener), so no Save button.
+      '<p class="xs acc-saved ' + (ui.aboutMsg && !ui.aboutMsg.ok ? "red" : "green-dark") + '" role="status" aria-live="polite">' + (ui.aboutMsg ? (ui.aboutMsg.ok ? icon("check") : "") + esc(ui.aboutMsg.text) : "") + "</p></form></section>"
     );
   }
 
@@ -13935,6 +13938,13 @@
 
   document.addEventListener("change", (e) => {
     const t = e.target;
+    // Privacy choices save as soon as you tick or untick one.
+    if (t.id === "about-research" || t.id === "about-leagues") {
+      const f = t.form;
+      if (f && f.requestSubmit) f.requestSubmit();
+      else if (f) f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      return;
+    }
     if (t.dataset.field) {
       if (t.tagName === "SELECT") {
         setPath(survey, t.dataset.field, t.value);
@@ -14147,9 +14157,12 @@
       if (lg) patch.leagues_hidden = !lg.checked;
       if (research && !ui.aboutYou.research_opt_in) patch.research_opted_at = new Date().toISOString();
       const { error } = await sb.from("profiles").update(patch).eq("id", currentUser.id);
-      ui.aboutMsg = error ? { ok: false, text: "Couldn't save. Please try again." } : { ok: true, text: "Saved." };
+      ui.aboutMsg = error ? { ok: false, text: "Couldn't save. Please try again." } : { ok: true, text: "Saved" };
       if (!error) { ui.aboutYou = { ...ui.aboutYou, research_opt_in: research, leagues: lg ? lg.checked : ui.aboutYou.leagues }; ui.league = null; }
       render();
+      // "Saved" fades after a moment; an error stays until the next try.
+      clearTimeout(ui.aboutMsgT);
+      if (!error) ui.aboutMsgT = setTimeout(() => { ui.aboutMsg = null; const m = app.querySelector(".acc-saved"); if (m) m.textContent = ""; }, 2500);
       return;
     }
     if (e.target.id === "name-form") {
