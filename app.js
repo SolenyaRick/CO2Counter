@@ -2193,7 +2193,7 @@
         const share = Math.round((kg / sum) * 100);
         const big = biggest && biggest.i === i && kg > 0;
         return (
-          '<li style="--c:' + (CAT_COLOR[st.key] || "#3F5B3A") + ";--w:" + Math.max(2, share) + '%"><button type="button" class="upd-row" data-action="quick-edit" data-step="' + i + '" aria-label="Change ' + esc(STEP_TAB[st.key]) + ", " + kgFmt(kg) + ' kg a year">' +
+          '<li style="--c:' + CAT_TILE(st.key) + ";--w:" + Math.max(2, share) + '%"><button type="button" class="upd-row" data-action="quick-edit" data-step="' + i + '" aria-label="Change ' + esc(STEP_TAB[st.key]) + ", " + kgFmt(kg) + ' kg a year">' +
           '<span class="upd-ic' + (st.key === "energy" || st.key === "pets" ? " light" : "") + '" aria-hidden="true">' + svgPath(SW_ICONS[icKey[st.key]] || "", 20) + "</span>" +
           '<span class="upd-main"><span class="upd-name">' + esc(STEP_TAB[st.key]) + (big ? '<span class="upd-big">Biggest</span>' : "") + "</span>" +
           '<span class="upd-sum">' + esc(lines[0] || "Not answered") + (lines[1] ? " · " + esc(lines[1]) : "") + "</span>" +
@@ -3480,7 +3480,14 @@
   }
 
   // Category colours and short names for tabs and charts (Glass v2).
-  const CAT_COLOR = { meals: "#3F5B3A", banking: "#6E8B5E", energy: "#A3B58F", pets: "#D9A441", flights: "#B8653D", commute: "#8C6A4F", water: "#7FA3AE" };
+  // One colour per part of life, everywhere: charts, Acts and daily habits.
+  // The values live in style.css (--cat-*), validated for colour-blind
+  // separation in light and dark; these hex copies are the light values,
+  // for SVG attributes and anything drawn outside the page's CSS.
+  const CAT_COLOR = { meals: "#24622C", banking: "#793876", energy: "#CE9A0E", pets: "#C478A2", flights: "#C55B20", commute: "#346DA8", water: "#41A9CB" };
+  const CAT_VAR = (k) => "var(--cat-" + k + ", " + (CAT_COLOR[k] || "#24622C") + ")";
+  // Tiles that carry a white icon take energy's deeper step, so the icon reads.
+  const CAT_TILE = (k) => (k === "energy" ? "var(--cat-energy-deep)" : CAT_VAR(k));
   const CAT_SHORT = { meals: "Meals", banking: "Money", energy: "Home", pets: "Pets", flights: "Flights", commute: "Commute", water: "Water" };
 
   // On the example page, category links start the survey instead.
@@ -3506,7 +3513,7 @@
         const len = (b.yearly / total) * 100;
         const dash = Math.max(0.15, len - 0.6);
         const out =
-          '<circle cx="21" cy="21" r="15.9" fill="none" stroke="' + CAT_COLOR[b.key] + '" stroke-width="7" pathLength="100" stroke-dasharray="' +
+          '<circle cx="21" cy="21" r="15.9" fill="none" style="stroke:' + CAT_VAR(b.key) + '" stroke-width="7" pathLength="100" stroke-dasharray="' +
           dash.toFixed(2) + " " + (100 - dash).toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '" transform="rotate(-90 21 21)"><title>' +
           esc(b.label) + "</title></circle>";
         acc += len;
@@ -3522,7 +3529,7 @@
         .map(
           (b) =>
             '<li><a href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg, " + pct(b.yearly) + ' of your footprint. Open how to improve">' +
-            '<span class="sw" style="background:' + CAT_COLOR[b.key] + '"></span><span class="nm"><span class="nm-long">' + esc(b.label) + '</span><span class="nm-short">' + esc(CAT_SHORT[b.key] || b.label) + '</span></span><span class="muted tnum">' + pct(b.yearly) + "</span></a></li>"
+            '<span class="sw" style="background:' + CAT_VAR(b.key) + '"></span><span class="nm"><span class="nm-long">' + esc(b.label) + '</span><span class="nm-short">' + esc(CAT_SHORT[b.key] || b.label) + '</span></span><span class="muted tnum">' + pct(b.yearly) + "</span></a></li>"
         )
         .join("") +
       "</ul></div>"
@@ -3547,7 +3554,7 @@
             : Math.max(1, Math.round((b.yearly / total) * 100)) + "%";
           return (
             '<a class="bars-col" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + ' kg a year. Open how to improve">' +
-            '<span class="bars-track"><span class="bar-you" style="--h:' + h(b.yearly) + "%;background:" + CAT_COLOR[b.key] + '"><b class="tnum">' + kgFmt(b.yearly) + "</b></span>" +
+            '<span class="bars-track"><span class="bar-you" style="--h:' + h(b.yearly) + "%;background:" + CAT_VAR(b.key) + '"><b class="tnum">' + kgFmt(b.yearly) + "</b></span>" +
             (ui.showUk && u != null ? '<span class="bar-uk" style="--h:' + h(u) + '%"><b class="tnum">' + kgFmt(u) + "</b></span>" : "") +
             '</span><span class="bars-name">' + esc(CAT_SHORT[b.key]) + '</span><span class="bars-sub">' + esc(sub) + "</span></a>"
           );
@@ -4284,7 +4291,7 @@
     const parts = artOf(pal.key).map((p) => '<path d="' + p[0] + '" fill="' + (p[1] && p[1] !== "none" ? "#fff" : "none") + '" stroke="' + (p[2] && p[2] !== "none" ? "#fff" : "none") + '" stroke-width="' + p[3] + '" stroke-linecap="round" stroke-linejoin="round"></path>').join("");
     // Tall shapes and heights fill from the ground up; the rest side by side.
     const up = !MASCOTS || pal.type === "h" || ["shoebill", "sunfish"].includes(pal.key);
-    const colOf = (i, key) => (MASCOTS ? CAT_COLOR[key] : TREE_SHADES[i]);
+    const colOf = (i, key) => (MASCOTS ? CAT_VAR(key) : TREE_SHADES[i]);
     const inkOf = (i) => (MASCOTS ? "#FFFCF5" : TREE_SHADE_INK[i]);
     const total = pal.type === "h" ? cubeSide(cut) / pal.size : cut / pal.size;
     const ofA = (/^[aeiou]/i.test(pal.one) ? "an " : "a ") + pal.one;
@@ -4310,9 +4317,9 @@
       // the tree's trunk and its shadow on the ground, in their own colours
       (!MASCOTS ? '<g class="mv3-trunk">' + piArt("", true, true) + TREE_TRUNK.map((p) => '<path d="' + p[0] + '" fill="' + p[1] + '" stroke="' + p[2] + '" stroke-width="' + p[3] + '" stroke-linecap="round" stroke-linejoin="round"></path>' + (p[1] !== "none" ? '<path d="' + p[0] + '" fill="url(#pi-sheen)"></path>' : "")).join("") + "</g>" : "") +
       '<g class="mv3-ghost" filter="url(#pi-grey)">' + piArt(pal.key, MASCOTS, true) + "</g>" +
-      slices.map((s) => '<g clip-path="url(#mv3-band' + s.i + ')"><g mask="url(#mv3-sil)"><rect x="0" y="-6" width="48" height="56" fill="' + s.c + '"></rect><rect x="0" y="-6" width="48" height="56" fill="url(#pi-sheen)"></rect></g><g class="mv3-shade">' + piArt(pal.key, false, true) + "</g></g>").join("") +
+      slices.map((s) => '<g clip-path="url(#mv3-band' + s.i + ')"><g mask="url(#mv3-sil)"><rect x="0" y="-6" width="48" height="56" style="fill:' + s.c + '"></rect><rect x="0" y="-6" width="48" height="56" fill="url(#pi-sheen)"></rect></g><g class="mv3-shade">' + piArt(pal.key, false, true) + "</g></g>").join("") +
       '<g mask="url(#mv3-sil)">' + slices.map((s) => '<line class="mv3-cut" data-at="' + (s.from + s.share).toFixed(4) + '" x1="0" x2="0" y1="-6" y2="50"></line>').slice(0, -1).join("") + "</g>" +
-      slices.map((s) => '<g class="mv3-tag" data-mid="' + (s.from + s.share / 2).toFixed(4) + '" style="--d:' + (0.2 + s.i * 0.7).toFixed(2) + 's"><circle r="3.4" fill="' + s.c + '"></circle><text y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="' + inkOf(s.i) + '">' + (s.i + 1) + "</text></g>").join("") +
+      slices.map((s) => '<g class="mv3-tag" data-mid="' + (s.from + s.share / 2).toFixed(4) + '" style="--d:' + (0.2 + s.i * 0.7).toFixed(2) + 's"><circle r="3.4" style="fill:' + s.c + '"></circle><text y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="' + inkOf(s.i) + '">' + (s.i + 1) + "</text></g>").join("") +
       "</svg>";
     return (
       '<section class="glass moves mv3' + (up ? " mv3-up" : "") + '" aria-labelledby="moves-h">' + piDefsSvg() +
@@ -5907,7 +5914,10 @@
   // act, a tile per act that opens into its quest (the picture, the links,
   // the steps), badges, and a little party when an act is newly banked.
   const HB_LEVELS = [[0, "Seed"], [1, "Sprout"], [3, "Sapling"], [5, "Tree"], [7, "Forest"]];
-  const HB_COL = { 1: "#3F5B3A", 2: "#B27A14", 3: "#557546", 4: "#3E7A8A", 5: "#2B3F28", 6: "#6F4E63", 7: "#B8653D" };
+  // Each Act wears the colour of its part of life (money, home, food,
+  // travel), the same as on Results; tracking, voting and motivating take
+  // the palette's other slots. Energy uses a deeper step to carry white icons.
+  const HB_COL = { 1: "var(--cat-banking)", 2: "var(--cat-energy-deep)", 3: "var(--cat-meals)", 4: "var(--cat-commute)", 5: "var(--cat-track)", 6: "var(--cat-pets)", 7: "var(--cat-flights)" };
   const HB_BADGE = { 1: "Clean money", 2: "Renewable home", 3: "Plant power", 4: "Green miles", 5: "First measure", 6: "Your voice", 7: "Team builder" };
   const HB_WHY = {
     1: "Your savings get lent out. Move them and they fund homes and wind farms, not oil.",
@@ -9347,7 +9357,7 @@
       ...[0, 1, 2, 3, 4].map((i) => ({ path: "M575 300H740", s: 11, c: i % 2 ? "#D9A441" : "#3F5B3A", dur: 1.6, delay: -(i * 0.32) })),
     ];
     const totalT = (typ.totalYearly / 1000).toFixed(1);
-    const mix = typ.breakdown.filter((b) => b.yearly > 0).map((b) => '<span style="width:' + ((b.yearly / typ.totalYearly) * 100).toFixed(1) + "%;background:" + CAT_COLOR[b.key] + '"></span>').join("");
+    const mix = typ.breakdown.filter((b) => b.yearly > 0).map((b) => '<span style="width:' + ((b.yearly / typ.totalYearly) * 100).toFixed(1) + "%;background:" + CAT_VAR(b.key) + '"></span>').join("");
     const paidCount = Object.values(D.USEFUL_LINKS).reduce((t, c) => t + c.items.filter((l) => l.ref).length, 0);
     const answerTile = (q, phone) =>
       phone
@@ -9682,7 +9692,7 @@
         .map(
           (c) =>
             '<div class="bars-col" aria-label="' + esc(CAT_SHORT[c.key]) + ": average " + kgFmt(c.mean) + " kg, standard deviation " + kgFmt(c.sd) + ' kg">' +
-            '<span class="bars-track"><span class="bar-you" style="--h:' + pct(c.mean).toFixed(2) + "%;background:" + CAT_COLOR[c.key] + '"></span>' +
+            '<span class="bars-track"><span class="bar-you" style="--h:' + pct(c.mean).toFixed(2) + "%;background:" + CAT_VAR(c.key) + '"></span>' +
             (c.n > 1 ? '<span class="bar-sd" style="--lo:' + pct(c.mean - c.sd).toFixed(2) + "%;--hi:" + pct(c.mean + c.sd).toFixed(2) + '%"></span>' : "") +
             '</span><span class="bars-name">' + esc(CAT_SHORT[c.key]) + '</span><span class="bars-sub tnum">' + kgFmt(c.mean) + " ± " + kgFmt(c.sd) + "</span></div>"
         )
@@ -10495,9 +10505,11 @@
   }
 
   // ---------- Friends: social feed (Glass v2) ----------
-  const FR_COLOURS = [["#7FA3AE", "#14262B"], ["#D9A441", "#2E2A22"], ["#B8653D", "#FFF7EE"], ["#8FA58A", "#1F2D1C"], ["#6F4E63", "#F6F1E6"], ["#A3B58F", "#1F2D1C"], ["#E8C88A", "#2E2A22"]];
+  // Avatars are soft tints of the chart palette (--av-1 to --av-7 in
+  // style.css), and you are always the "you" colour used in every chart.
+  const FR_COLOURS = [1, 2, 3, 4, 5, 6, 7].map((n) => ["var(--av-" + n + ")", "var(--av-" + n + "-ink)"]);
   function frColour(id, self) {
-    if (self) return ["#3F5B3A", "#F6F1E6"];
+    if (self) return ["var(--viz-you)", "var(--viz-you-ink)"];
     let h = 0;
     for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return FR_COLOURS[h % FR_COLOURS.length];
