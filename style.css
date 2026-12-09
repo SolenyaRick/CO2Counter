@@ -9065,3 +9065,44 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 }
 /* Reminder times at their own width, so "04:30 PM" isn't clipped. */
 .pl-sheet .pl-time input { width: auto; min-width: 5.4em; }
+/* Results: the greener switches as one slim row under the chart */
+.res-next.one { grid-template-columns: 1fr; margin-top: 20px; }
+.res-next.one .res-next-go { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border-radius: 18px; }
+.res-next.one .res-next-ic { margin: 0; flex: none; }
+.res-next-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.res-next.one .res-next-k { font-size: 11px; }
+.res-next.one .res-next-go b { font-size: 16px; }
+.res-next.one .res-next-go > svg { width: 18px; height: 18px; flex: none; transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.res-next.one .res-next-go:hover > svg { transform: translateX(4px); }
+/* Habits: once suggestions show, the quiz is a slim row and swapping a
+   habit is a quiet icon beside it, not a second box */
+.dh-quiz.slim { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 16px; }
+.dh-quiz.slim .dh-quiz-ic { width: 36px; height: 36px; border-radius: 11px; }
+.dh-quiz.slim .dh-quiz-ic .icon { width: 19px; height: 19px; }
+.dh-quiz.slim b { font-size: 15px; }
+.dh-quiz.slim small { font-size: 12px; margin-top: 1px; }
+.dh-quiz.slim .dh-quiz-go { min-height: 38px; height: 38px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 600px) { .dh-quiz.slim { grid-template-columns: 36px minmax(0, 1fr) auto; } .dh-quiz.slim .dh-quiz-go { grid-column: auto; width: auto; height: 38px; } }
+@media (max-width: 460px) { .dh-quiz.slim small { display: none; } .dh-quiz.slim b { font-size: 14.5px; line-height: 1.25; } .dh-quiz.slim .dh-quiz-go { padding: 0 12px; font-size: 13.5px; } }
+.dh-li { grid-template-columns: minmax(0, 1fr) 30px; gap: 2px; }
+.dh-li.solo { grid-template-columns: minmax(0, 1fr); }
+.dh-swap { border: 0; border-radius: 10px; }
+@media (max-width: 600px) { .dh-li { grid-template-columns: minmax(0, 1fr) 28px; } .dh-li.solo { grid-template-columns: minmax(0, 1fr); } }
+/* Account: privacy choices save on tick; a quiet confirmation instead of a button */
+.acc-saved { min-height: 18px; margin: 0; display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.acc-saved .icon { width: 14px; height: 14px; }
+.acc-saved:empty { min-height: 0; }
+/* On phones the profile card leads, so the page title is for screen readers only */
+@media (max-width: 640px) {
+  .acc-h1 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+/* Count your daily habits, on a laptop: the ask on the left, the habits on
+   the right, instead of one row stretched across the page */
+@media (min-width: 900px) {
+  .hc { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 32px; grid-template-areas: "top list" "acts list" "note note"; align-items: start; }
+  .hc-top { grid-area: top; }
+  .hc-list { grid-area: list; margin: 0; padding: 12px 14px; border-radius: 16px; background: rgba(63, 91, 58, 0.06); }
+  .hc-acts { grid-area: acts; padding-left: 52px; }
+  .hc-note { grid-area: note; }
+}
+@media (min-width: 900px) and (prefers-color-scheme: dark) { .hc-list { background: rgba(236, 235, 233, 0.05); } }
