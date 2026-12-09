@@ -9106,3 +9106,140 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .hc-note { grid-area: note; }
 }
 @media (min-width: 900px) and (prefers-color-scheme: dark) { .hc-list { background: rgba(236, 235, 233, 0.05); } }
+
+/* ==================== One colour system for every chart (Dec 2026) ====================
+   Results and Friends draw from the same tokens:
+   - --cat-*   one colour per part of life (donut, bars, Acts, daily habits).
+               Light and dark sets each pass the palette checks: lightness band,
+               chroma, normal-vision separation of every pair, and colour-blind
+               separation in the 6-8 floor band, which the gaps and labelled
+               legends make legal.
+   - --viz-*   chart roles: the empty track, you, everyone else, the UK
+               reference, better (down) and worse (up), and now / realistic /
+               all the way.
+   - --rank-*  1st, 2nd and 3rd, the same on the podium, weekly ranks and trophies.
+   - --av-*    avatars: soft tints of the category palette.
+   Flat fills, no hatching, no glossy bevels. */
+:root {
+  --cat-meals: #24622C; --cat-commute: #346DA8; --cat-energy: #CE9A0E; --cat-banking: #793876;
+  --cat-flights: #C55B20; --cat-water: #41A9CB; --cat-pets: #C478A2;
+  --cat-energy-deep: #A67A0B; --cat-track: #5B6670;
+  --viz-track: rgba(46, 42, 34, 0.07);
+  --viz-you: #2E6B3A; --viz-you-ink: #FFFCF5; --viz-them: #B9C6B0;
+  --viz-ref: #D6CCB6; --viz-ref-ink: #6B6455;
+  --viz-good: #2E6B3A; --viz-bad: #C55B20; --viz-good-text: #2E6B3A; --viz-bad-text: #A9481A;
+  --viz-now: #C55B20; --viz-real: #86AE72; --viz-all: #2E6B3A;
+  --rank-1: #D9A21F; --rank-2: #95A1AA; --rank-3: #C77A48; --rank-ink: #FFFFFF;
+  --rank-1-soft: #F8EBC8; --rank-2-soft: #E8ECEF; --rank-3-soft: #F5E1D2;
+  --rank-1-deep: #7A5608; --rank-2-deep: #3F4952; --rank-3-deep: #6E3B17;
+  --av-base: #FFFCF5;
+  --av-1: color-mix(in srgb, var(--cat-commute) 22%, var(--av-base)); --av-1-ink: color-mix(in srgb, var(--cat-commute) 72%, #0b0b0b);
+  --av-2: color-mix(in srgb, var(--cat-energy) 26%, var(--av-base)); --av-2-ink: color-mix(in srgb, var(--cat-energy) 55%, #0b0b0b);
+  --av-3: color-mix(in srgb, var(--cat-flights) 22%, var(--av-base)); --av-3-ink: color-mix(in srgb, var(--cat-flights) 70%, #0b0b0b);
+  --av-4: color-mix(in srgb, var(--cat-meals) 20%, var(--av-base)); --av-4-ink: color-mix(in srgb, var(--cat-meals) 85%, #0b0b0b);
+  --av-5: color-mix(in srgb, var(--cat-banking) 20%, var(--av-base)); --av-5-ink: color-mix(in srgb, var(--cat-banking) 85%, #0b0b0b);
+  --av-6: color-mix(in srgb, var(--cat-water) 24%, var(--av-base)); --av-6-ink: color-mix(in srgb, var(--cat-water) 55%, #0b0b0b);
+  --av-7: color-mix(in srgb, var(--cat-pets) 24%, var(--av-base)); --av-7-ink: color-mix(in srgb, var(--cat-pets) 55%, #0b0b0b);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cat-meals: #2C8353; --cat-commute: #3372C6; --cat-energy: #C19422; --cat-banking: #8C538B;
+    --cat-flights: #C35123; --cat-water: #46A9CA; --cat-pets: #CF7C9C;
+    --cat-energy-deep: #A67A0B; --cat-track: #6E7A86;
+    --viz-track: rgba(236, 235, 233, 0.08);
+    --viz-you: #C4E57D; --viz-you-ink: #17241A; --viz-them: rgba(236, 235, 233, 0.26);
+    --viz-ref: #6B6353; --viz-ref-ink: #CFC8B8;
+    --viz-good: #A9D68A; --viz-bad: #EE8E62; --viz-good-text: #B5DC97; --viz-bad-text: #F2A07C;
+    --viz-now: #E8895F; --viz-real: #7FA56C; --viz-all: #C4E57D;
+    --rank-1: #E0B23A; --rank-2: #AEB9C1; --rank-3: #D48D5E; --rank-ink: #1F1A10;
+    --rank-1-soft: rgba(224, 178, 58, 0.16); --rank-2-soft: rgba(174, 185, 193, 0.14); --rank-3-soft: rgba(212, 141, 94, 0.16);
+    --rank-1-deep: #F2D58A; --rank-2-deep: #D7DEE3; --rank-3-deep: #EDBB98;
+    --av-base: #2B271F;
+    --av-1: color-mix(in srgb, var(--cat-commute) 42%, var(--av-base)); --av-1-ink: color-mix(in srgb, var(--cat-commute) 30%, #ffffff);
+    --av-2: color-mix(in srgb, var(--cat-energy) 42%, var(--av-base)); --av-2-ink: color-mix(in srgb, var(--cat-energy) 30%, #ffffff);
+    --av-3: color-mix(in srgb, var(--cat-flights) 42%, var(--av-base)); --av-3-ink: color-mix(in srgb, var(--cat-flights) 30%, #ffffff);
+    --av-4: color-mix(in srgb, var(--cat-meals) 42%, var(--av-base)); --av-4-ink: color-mix(in srgb, var(--cat-meals) 30%, #ffffff);
+    --av-5: color-mix(in srgb, var(--cat-banking) 45%, var(--av-base)); --av-5-ink: color-mix(in srgb, var(--cat-banking) 30%, #ffffff);
+    --av-6: color-mix(in srgb, var(--cat-water) 42%, var(--av-base)); --av-6-ink: color-mix(in srgb, var(--cat-water) 30%, #ffffff);
+    --av-7: color-mix(in srgb, var(--cat-pets) 42%, var(--av-base)); --av-7-ink: color-mix(in srgb, var(--cat-pets) 30%, #ffffff);
+  }
+}
+
+/* Every bar sits on the same quiet track */
+.fr-sbar, .board-bar, .gr-bar, .drop-track, .pd-track, .frx .fr-groups .board-bar { background: var(--viz-track); }
+.fr-sbar { height: 6px; }
+
+/* Results: the bars chart. You in your category colours, the typical UK
+   resident as one plain reference colour (no hatching) */
+.bar-you, .bar-uk { border-radius: 7px 7px 3px 3px; }
+.bar-uk, .with-uk .bar-uk { border: 0; background: var(--viz-ref); }
+.bar-uk b { color: var(--viz-ref-ink); }
+@media (max-width: 640px) { .bar-you, .bar-uk { border-radius: 3px 7px 7px 3px; } }
+.lg-you { background: linear-gradient(90deg, var(--cat-meals) 0 34%, var(--cat-commute) 34% 67%, var(--cat-energy) 67%); border-radius: 4px; }
+.lg-uk { background: var(--viz-ref); border: 0; border-radius: 4px; }
+
+/* Results hero: now, realistic and all the way as flat bands on the dark card */
+.results-v2 .path-now, .results-v2 .lg-now { border: 0; background: color-mix(in srgb, #EE8E62 74%, #1B2A1F); }
+.results-v2 .path-real, .results-v2 .lg-real { border: 0; background: #8DB879; }
+.results-v2 .path-all, .results-v2 .lg-all { border: 0; background: var(--sprout, #C4E57D); }
+.results-v2 .path-now, .results-v2 .path-real, .results-v2 .path-all { border-radius: 999px; }
+
+/* Category pages: the same now / realistic / all the way, and UK as the reference */
+.d-now { background: var(--viz-now); }
+.d-real { background: var(--viz-real); }
+.d-all { background: var(--viz-all); }
+.d-uk { border: 0; background: var(--viz-ref); }
+.drop-uk { border-top: 1px solid var(--viz-track); }
+
+/* Friends: one colour for everyone, the "you" colour for you, and better or
+   worse in the same green and clay as Results */
+.fr-sbar span, .board-bar span, .frx .fr-groups .board-bar span, .gr-bar s { background: var(--viz-them); }
+.me .fr-sbar span, .board li.me .board-bar span, .frx .fr-groups .board li.me .board-bar span, .gr-ladder li.me .gr-bar s { background: var(--viz-you); }
+.fr-sbar.down span, .me .fr-sbar.down span { background: var(--viz-good); }
+.fr-sbar.up span, .me .fr-sbar.up span { background: var(--viz-bad); }
+.lg-bench .fr-sbar span { background: var(--viz-ref); }
+.fr-sval.down { color: var(--viz-good-text); } .fr-sval.up { color: var(--viz-bad-text); }
+.board li.me, .frx .fr-groups .board li.me { background: color-mix(in srgb, var(--viz-you) 10%, transparent); outline: 0; }
+.board-n { color: var(--ink-faint, #8A8273); }
+.board li.me .board-n { color: var(--viz-good-text); }
+
+/* Ranks: 1st, 2nd and 3rd in flat gold, silver and bronze, everywhere */
+.pd-block { border-radius: 14px 14px 4px 4px; color: var(--rank-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.p1 .pd-block { background: linear-gradient(180deg, var(--rank-1), color-mix(in srgb, var(--rank-1) 72%, var(--av-base))); }
+.p2 .pd-block { background: linear-gradient(180deg, var(--rank-2), color-mix(in srgb, var(--rank-2) 72%, var(--av-base))); }
+.p3 .pd-block { background: linear-gradient(180deg, var(--rank-3), color-mix(in srgb, var(--rank-3) 72%, var(--av-base))); }
+.pd-step.me .pd-block { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--viz-you) 55%, transparent); }
+.pd-crown { color: var(--rank-1); filter: none; }
+.pd-track > i { background: var(--viz-you); }
+.pd-chase.lead .pd-track > i { background: var(--rank-1); }
+.fr-n.gold { color: var(--rank-1-deep); }
+.wk-n.m1, .wk-n.m2, .wk-n.m3 { color: var(--rank-ink); font-weight: 800; box-shadow: none; }
+.wk-n.m1 { background: var(--rank-1); }
+.wk-n.m2 { background: var(--rank-2); }
+.wk-n.m3 { background: var(--rank-3); }
+.wk-last.m1 { background: var(--rank-1-soft); color: var(--rank-1-deep); }
+.wk-last.m2 { background: var(--rank-2-soft); color: var(--rank-2-deep); }
+.wk-last.m3 { background: var(--rank-3-soft); color: var(--rank-3-deep); }
+
+/* Trophies: progress rings in the "you" colour, collected ones in flat gold */
+.tro-medal { background: conic-gradient(var(--viz-you) var(--p), var(--viz-track) 0); }
+.tro-i.got .tro-medal { color: var(--rank-ink); background: var(--rank-1); box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--rank-1) 90%, #000); }
+.tro-i.got .tro-p { color: var(--rank-1-deep); }
+
+/* Daily habits and Acts: area labels stay readable in their colour */
+.dh-act { color: color-mix(in srgb, var(--c) 78%, #1d1a14); }
+@media (prefers-color-scheme: dark) { .dh-act { color: color-mix(in srgb, var(--c) 45%, #f1ede4); } }
+
+/* Friends strip and podium rings: better, worse and 1st in the same tokens */
+.fr-story-av { border-color: var(--viz-good); }
+.fr-story.up .fr-story-av { border-color: var(--viz-bad); }
+.fr-story.gold .fr-story-av { border-color: var(--rank-1); }
+.fr-badge { background: var(--viz-good); color: var(--viz-you-ink); }
+.fr-badge.up { background: var(--viz-bad); color: #FFF7EE; }
+.fr-badge.gold { background: var(--rank-1); color: var(--rank-ink); }
+.fr-badge.new { background: var(--av-base); color: var(--viz-good-text); }
+.fr-av.ringed { box-shadow: 0 0 0 3px var(--av-base), 0 0 0 5px var(--viz-you); }
+.p1 .pd-av .fr-av { --ring: var(--rank-1); }
+.p2 .pd-av .fr-av { --ring: var(--rank-2); }
+.p3 .pd-av .fr-av { --ring: var(--rank-3); }
+@media (prefers-color-scheme: dark) { .fr-badge.up { color: #2B1A10; } }
