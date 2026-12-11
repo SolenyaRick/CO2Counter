@@ -2262,6 +2262,15 @@
     );
   }
 
+  // A quiet link to the next Act, for the end of a win (not another big
+  // button: the hero's next act is the one main button on Results).
+  function nextUpLink() {
+    let a = null;
+    try { a = habitActs().acts.find((x) => !x.done && !x.pending); } catch (e) {}
+    if (!a) return "";
+    const kg = a.save >= 0.5 && a.n <= 4 ? " · −" + kgFmt(a.save) + " kg a year" : "";
+    return '<a class="celebrate-next" href="#/habits" data-action="hero-next" data-n="' + a.n + '"><span>Next up: <b>' + esc(a.name) + "</b>" + kg + "</span>" + icon("arrowRight") + "</a>";
+  }
   function celebrationCard() {
     const c = ui.celebrate;
     if (!c) return "";
@@ -2280,7 +2289,7 @@
         '<p class="sm celebrate-sub">That\'s ' + (pct >= 1 ? Math.round(pct) + "%" : "a little") + " lower, the same as not driving " + kgFmt(Math.max(1, km)) + " km in a petrol car. " +
         (c.saved < 25 ? "Small changes add up when they stick." : "Keep it going.") + "</p>" +
         (down.length ? '<div class="celebrate-chips">' + down.map((x) => '<span class="celebrate-chip">' + esc(x.label) + " −" + kg(-x.diff) + "</span>").join("") + "</div>" : "") +
-        "</div>"
+        nextUpLink() + "</div>"
       );
     }
     return (
@@ -2288,10 +2297,10 @@
       '<span class="eyebrow">' + icon("check") + " New survey saved</span>" +
       (c.cats.length
         ? '<h2 class="celebrate-title">Thanks for keeping it honest</h2><p class="sm celebrate-sub">Your footprint is up ' + kg(-c.saved) +
-          " a year since last time. Your biggest opportunity is below." +
+          " a year since last time." +
           (down.length ? " You still cut " + down.map((x) => esc(x.label) + " by " + kg(-x.diff)).join(" and ") + ", so well done there." : "") + "</p>"
-        : '<h2 class="celebrate-title">All up to date</h2><p class="sm celebrate-sub">Nothing changed since last time. Your next step is below.</p>') +
-      "</div>"
+        : '<h2 class="celebrate-title">All up to date</h2><p class="sm celebrate-sub">Nothing changed since last time.</p>') +
+      nextUpLink() + "</div>"
     );
   }
 
@@ -3888,6 +3897,9 @@
     const toNext = next ? next[0] - l.made : 0;
     const fresh = HB_LEVELS[l.from][0];
     const from = document.activeElement;
+    // The win leads straight on to the next Act.
+    let upNext = null;
+    try { upNext = habitActs().acts.find((x) => !x.done && !x.pending); } catch (e) {}
     const dots = Array.from({ length: 7 }, (_, i) => '<span class="' + (i < l.made ? (i >= fresh ? "got new" : "got") : "") + '" style="--k:' + Math.max(0, i - fresh) + '"></span>').join("");
     const leaves = Array.from({ length: 14 }, (_, i) => '<i style="--x:' + Math.round(8 + ((i * 53) % 84)) + "%;--d:" + ((i % 7) * 0.12).toFixed(2) + "s;--r:" + ((i * 47) % 160 - 80) + 'deg"></i>').join("");
     document.body.insertAdjacentHTML("beforeend",
@@ -3901,7 +3913,10 @@
       '<h2 id="lvup-h" class="display">' + esc(name) + "</h2>" +
       '<div class="lvup-dots" role="img" aria-label="' + l.made + ' of the 7 Acts banked">' + dots + "</div>" +
       '<p class="lvup-sub">' + l.made + " of the 7 Acts banked. " + (next ? toNext + (toNext === 1 ? " more act" : " more acts") + " to " + esc(next[1]) + "." : "That's all seven. Keep measuring to keep your line falling.") + "</p>" +
-      '<button type="button" class="btn btn-honey lvup-go" data-lv-close>Keep going ' + icon("arrowRight") + "</button>" +
+      (upNext
+        ? '<button type="button" class="btn btn-honey lvup-go" data-lv-next="' + upNext.n + '">Next: ' + esc(upNext.name) + " " + icon("arrowRight") + "</button>" +
+          '<button type="button" class="lvup-later" data-lv-close>Later</button>'
+        : '<button type="button" class="btn btn-honey lvup-go" data-lv-close>Keep going ' + icon("arrowRight") + "</button>") +
       "</div></div>");
     const el = document.body.lastElementChild;
     document.body.classList.add("modal-open");
@@ -3915,7 +3930,11 @@
       setTimeout(() => el.remove(), fsReduce() ? 0 : 420);
       if (from && from.isConnected) from.focus({ preventScroll: true });
     };
-    el.addEventListener("click", (e) => { if (e.target.closest("[data-lv-close]")) close(); });
+    el.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-lv-next]");
+      if (go) { close(); actions["hb-party-next"]({ dataset: { n: go.dataset.lvNext } }); return; }
+      if (e.target.closest("[data-lv-close]")) close();
+    });
     el.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); close(); }
       if (e.key === "Tab") { const f = [...el.querySelectorAll("button")]; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
@@ -6346,12 +6365,16 @@
           const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
           const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#3F5B3A", "#B8653D", "#7FA3AE", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
           const others = fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]);
+          const after = acts.find((a) => !a.done && !a.pending);
           return (
             '<section class="hb3-party" role="status" aria-label="Badge unlocked: ' + esc(HB_BADGE[top.n]) + '"><span class="hb3-conf" aria-hidden="true">' + conf + "</span>" +
             '<span class="hb3-big-medal" aria-hidden="true"><i class="hb3-rays"></i><span>' + svgPath(top.icon, 40) + "</span></span>" +
             '<div class="hb3-party-t"><span class="hb3-k">Badge unlocked</span><b class="display">' + esc(HB_BADGE[top.n]) + "</b>" +
             "<span>Act " + top.n + " banked" + (others.length ? ", plus " + esc(others.join(", ")) : "") + ". You're level " + (lv + 1) + ", " + HB_LEVELS[lv][1] + ".</span></div>" +
-            '<button type="button" class="hb3-go" data-action="hb-party-off">Nice!</button></section>'
+            (after
+              ? '<div class="hb3-party-acts"><button type="button" class="hb3-go" data-action="hb-party-next" data-n="' + after.n + '">Next: ' + esc(after.name) + " " + icon("arrowRight") + "</button>" +
+                '<button type="button" class="hb3-later" data-action="hb-party-off">Later</button></div>'
+              : '<button type="button" class="hb3-go" data-action="hb-party-off">Nice!</button>') + "</section>"
           );
         })()
       : "";
@@ -6765,10 +6788,10 @@
     return '<section class="glass hc" id="your-habits" aria-labelledby="hc-h"><div class="hc-top"><span class="hc-ic" aria-hidden="true">' + icon("check") + '</span><div class="min0">' +
       (cur
         ? '<h2 id="hc-h" class="card-title">Your daily habits are counted</h2><p class="sm muted">Your footprint includes <b>−' + kgFmt(counted) + " kg a year</b> from them, counted " + esc(date(cur.at)) + ".</p></div></div>" + list +
-          '<div class="hc-acts">' + (now && Math.abs(now.kg - counted) >= 10 ? '<button type="button" class="btn btn-green btn-sm" data-action="hc-count">Update to −' + kgFmt(now.kg) + " kg</button>" : "") +
+          '<div class="hc-acts">' + (now && Math.abs(now.kg - counted) >= 10 ? '<button type="button" class="btn btn-outline btn-sm" data-action="hc-count">Update to −' + kgFmt(now.kg) + " kg</button>" : "") +
           '<button type="button" class="btn btn-outline btn-sm" data-action="hc-remove">Take them out</button></div>'
         : '<h2 id="hc-h" class="card-title">Count your daily habits?</h2><p class="sm muted">Your last ' + now.weeks + " weeks of ticks are worth about <b>−" + kgFmt(now.kg) + " kg a year</b>, if you keep them up.</p></div></div>" + list +
-          '<div class="hc-acts"><button type="button" class="btn btn-green btn-sm" data-action="hc-count">Count them in my footprint</button></div>') +
+          '<div class="hc-acts"><button type="button" class="btn btn-outline btn-sm" data-action="hc-count">' + icon("check") + " Count them in my footprint</button></div>") +
       '<p class="xs muted hc-note">Worked out against your survey answers. If you already did these when you took the survey, your answers include them, so leave them out.' +
       (now && now.shop >= 1 ? " Shopping habits (−" + kgFmt(now.shop) + " kg) aren't in your total, as shopping isn't in the survey yet." : "") + "</p></section>";
   }
@@ -7688,6 +7711,15 @@
       "<p>About 5 minutes. Acts 1 to 5 tick themselves from your answers, and your daily habits and kilos are worked out from them.</p></div>" +
       '<a class="btn btn-green hb-start-go" href="#/" data-action="start-survey">' + (started ? "Continue the survey" : "Take the survey") + " " + icon("arrowRight") + "</a></section>";
   }
+  // The next Act, in sight as soon as My Habits opens (the list's own Next
+  // row is two screens down on a phone). The same lime as on Results.
+  function hbNextBar(a) {
+    if (!a) return "";
+    const kg = a.save >= 0.5 && a.n <= 4 ? "−" + kgFmt(a.save) + " kg" : a.n === 6 ? "1 letter" : a.n === 7 ? "Invite 7" : "";
+    return '<button type="button" class="hbf-nextbar" data-action="hb-open" data-n="' + a.n + '"><span class="hbf-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 20) + "</span>" +
+      '<span class="min0 hbf-nb-t"><small>Your next act</small><b class="display">' + esc(a.name) + "</b></span>" +
+      (kg ? '<span class="hbf-nb-kg tnum">' + kg + "</span>" : "") + '<span class="hbf-nb-go" aria-hidden="true">' + icon("arrowRight") + "</span></button>";
+  }
   function hbPhonePage(o) {
     const { acts, ready, made, lv, nextLv, toSave, party, shows, state } = o;
     setTimeout(() => (ui.hbfDailySeen = true), 0);
@@ -7714,7 +7746,8 @@
       '<a class="hbf-strip" href="#/habits/level" aria-label="Your level and badges"><span class="hbf-ring" style="--p:' + ringDeg + 'deg" aria-hidden="true"><b class="tnum">' + made + "<small>/7</small></b></span>" +
       '<div class="min0 hbf-lv"><h1 class="display">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " of 7 acts done</span></h1><span>Level " + (lv + 1) + " · " + (nextLv ? toNext + " to " + nextLv[1] : "Top level") + (rankTop(ui.rank) ? " · Top " + rankTop(ui.rank) + "%" : "") + "</span></div>" +
       (ready && toSave >= 0.5 ? '<div class="hbf-togo"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year to go</span></div>" : "") + '<span class="hbf-strip-go" aria-hidden="true">' + icon("chevronRight") + "</span></a>" +
-      (ready ? "" : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) +
+      // While a new badge offers the next Act, the bar waits until it's dismissed.
+      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
@@ -12111,6 +12144,17 @@
   function renderResultsPreview() {
     const fp = footprint(survey);
     const cmp = ukComparison(fp);
+    // Your biggest move, shown before the sign-up ask, so there's a reason
+    // to make the account that's about you, not just the total.
+    let moves = [];
+    try { moves = fp.breakdown.map((b) => ({ b, t: tipFor(b.key, survey) })).filter((x) => x.t.saving >= 0.5).sort((a, b) => b.t.saving - a.t.saving).slice(0, 3); } catch (e) {}
+    const top = moves[0];
+    const teaser = top
+      ? '<section class="card pv-move fade-up" style="--c:' + CAT_TILE(top.b.key) + '" aria-labelledby="pv-move-h"><span class="pv-move-ic" aria-hidden="true">' + ((D.EXPLAINERS[top.b.key] || {}).icon || "") + "</span>" +
+        '<div class="min0"><span class="eyebrow">Your biggest move</span><h2 id="pv-move-h" class="display">' + esc(capFirst(top.t.realisticLabel || top.t.title)) + "</h2>" +
+        '<p class="pv-move-kg"><b class="tnum">−' + kgFmt(top.t.saving) + " kg a year</b>, " + Math.max(1, Math.round((top.t.saving / (fp.totalYearly || 1)) * 100)) + "% of your footprint" +
+        (moves.length > 1 ? '<span class="pv-move-more">' + icon("lock") + (moves.length - 1) + " more " + (moves.length === 2 ? "move" : "moves") + " in your plan</span>" : "") + "</p></div></section>"
+      : "";
     return (
       '<div class="container narrow">' + pageHeader("Your Carbon Footprint") +
       '<div class="card hero fade-up"><div class="glow"></div><div class="rel">' +
@@ -12118,10 +12162,10 @@
       '<div class="big-number"><span class="num">' + fp.totalYearly.toLocaleString(undefined, { maximumFractionDigits: 0 }) +
       '</span><span class="unit">kg CO₂e / year</span></div>' +
       '<p class="sm muted mt-1">≈ ' + (fp.totalYearly / 1000).toFixed(1) + " tonnes</p>" +
-      '<div class="chip-row mt-5">' + ukPill(cmp) + "</div>" + ukNote(cmp) + sharedLine(fp.totalYearly) + "</div></div>" + habitCreditCard() +
+      '<div class="chip-row mt-5">' + ukPill(cmp) + "</div>" + ukNote(cmp) + sharedLine(fp.totalYearly) + "</div></div>" + teaser + habitCreditCard() +
       '<div class="card callout strong fade-up"><div class="label-row mb-4"><span class="round-badge sm">' + icon("lock") +
       '</span><span class="eyebrow">' + (FREE_MODE ? "See your full results, free" : "Unlock your full results") + "</span></div>" +
-      '<h3 class="tip-title">See where your footprint comes from, and how to cut it</h3>' +
+      '<h3 class="tip-title">' + (top ? "See how to make it, step by step, and your other moves" : "See where your footprint comes from, and how to cut it") + "</h3>" +
       (FREE_MODE
         ? '<p class="sm muted mb-2">Create a free account (it takes a minute) to see everything below. Your answers are saved to it.</p>' + perksList() +
           '<div class="max-sm"><button type="button" class="btn btn-green btn-block" data-action="start-signup">Create a free account</button>' +
@@ -12340,8 +12384,16 @@
     // Shown once the page's own next-act button (the Next row, or the button
     // on Results) has scrolled away, so the two never show at once.
     const mark = app.querySelector(".hbf-list .hbf-next");
+    const bar = app.querySelector(".hbf-nextbar");
     const own = mark ? mark.closest(".hbf-row") : app.querySelector(".res-cta");
-    const on = own ? own.getBoundingClientRect().bottom < 40 : window.scrollY > 260;
+    let on = own ? own.getBoundingClientRect().bottom < 40 : window.scrollY > 260;
+    // On My Habits with the bar at the top: from when the bar scrolls away,
+    // except while the list's own Next row is on screen.
+    if (bar) {
+      const r = own ? own.getBoundingClientRect() : null;
+      const rowInView = !!r && r.top < innerHeight - 90 && r.bottom > 40;
+      on = bar.getBoundingClientRect().bottom < 40 && !rowInView;
+    }
     nextDock.classList.toggle("on", on);
   }
   window.addEventListener("scroll", () => requestAnimationFrame(dockScroll), { passive: true });
@@ -13770,10 +13822,22 @@
       d.open = true;
       hbScroll(d);
     },
+    // From a new badge straight to the next Act: the sheet on a phone, the
+    // Act opened in place on a laptop.
+    "hb-party-next": (el) => {
+      actions["hb-party-off"]();
+      if (app.querySelector(".hbf")) {
+        ui.hbSheet = { n: +el.dataset.n, stage: "pick" };
+        haptic();
+        paintHbSheet(true);
+      } else actions["hb-go"](el);
+    },
     "hb-party-off": () => {
       if (ui.hbWin) ui.hbWin.list = [];
       const p = app.querySelector(".hb3-party");
       if (p) p.remove();
+      // On a phone the next-act bar was held back while the badge showed.
+      if (p && app.querySelector(".hbf") && !app.querySelector(".hbf-nextbar")) render();
     },
     "dismiss-celebrate": () => {
       ui.celebrate = null;
