@@ -415,6 +415,46 @@ One-off setup for friends' activity:
 Until the secrets are set the function quietly sends nothing, so the app keeps
 working.
 
+## Weekly "next Act" email (website)
+
+People on the website can switch on a short weekly email naming their next
+Act and what it would save (Account → Emails, or the one-time offer on My
+Habits). The iPhone app has its own reminders, so it doesn't offer this.
+
+- **Opt-in only.** Every email has an unsubscribe link (it asks to confirm on
+  the website, so email link-checkers can't unsubscribe anyone) and a
+  one-click unsubscribe header for Gmail and Apple Mail.
+- **Which Act:** the app saves each person's next Act and its saving
+  (`save_next_act`) whenever it changes. Anyone with only Acts waiting to be
+  confirmed, or all seven done, is skipped that week.
+- **Free-plan limits:** the `weekly-next-act` Edge Function runs once a day
+  (pg_cron, 9.17am UTC) and sends at most 50 a day (`WEEKLY_DAILY_CAP`), so
+  sign-up emails keep room in Resend's free 100 a day. Anyone over the cap
+  gets theirs the next day; at 50 a day that covers about 350 people a week.
+  Sign in with Apple's private relay addresses are skipped until
+  co2counter.co.uk is registered with Apple's relay (then set
+  `WEEKLY_APPLE_RELAY` to `1`).
+
+One-off setup:
+
+1. Deploy the function: Supabase → Edge Functions → **Deploy a new function**
+   → name it `weekly-next-act` and paste
+   `supabase/functions/weekly-next-act/index.ts`. Then open its **Details** and
+   switch **Enforce JWT verification** off (the daily schedule and mail apps'
+   one-click unsubscribe call it without a sign-in). Or:
+   `npx supabase functions deploy weekly-next-act --no-verify-jwt --project-ref fbgfylfnbtxzbwgilktt`.
+2. Run `supabase/2026-12-weekly-email.sql` in the SQL Editor. It adds the
+   table and functions and schedules the daily run.
+3. `RESEND_API_KEY` is already set for letters. Optional secrets:
+   `WEEKLY_FROM` (default `CO2 Counter <hello@co2counter.co.uk>`),
+   `WEEKLY_DAILY_CAP` (default 50).
+4. Test it: on the website, Account → Emails → switch on **Weekly next Act**.
+   The first email is sent straight away. The daily run shows under
+   Integrations → Cron (`weekly-next-act`), and its replies under Edge
+   Functions → `weekly-next-act` → Logs.
+
+Until the SQL is run, the switch and the offer don't appear.
+
 ## Sign in with Apple (iPhone app)
 
 In the app, the account page has a **Continue with Apple** button above the
