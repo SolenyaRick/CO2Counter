@@ -9243,3 +9243,51 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .p2 .pd-av .fr-av { --ring: var(--rank-2); }
 .p3 .pd-av .fr-av { --ring: var(--rank-3); }
 @media (prefers-color-scheme: dark) { .fr-badge.up { color: #2B1A10; } }
+
+/* ==================== What to do next (Dec 2026) ==================== */
+/* Guests: your biggest move, before the sign-up ask */
+.pv-move { display: flex; align-items: flex-start; gap: 14px; border-left: 4px solid var(--c, var(--primary)); }
+.pv-move-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--c, #3f5b3a) 14%, transparent); }
+.pv-move h2 { margin: 4px 0 0; font-size: 20px; line-height: 1.2; }
+.pv-move-kg { margin: 6px 0 0; font-size: 14px; color: var(--ink-3, #5c5649); }
+.pv-move-kg b { color: var(--viz-good-text, #2e6b3a); font-weight: 800; }
+.pv-move-more { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--ink-faint, #8a8273); }
+.pv-move-more .icon { width: 14px; height: 14px; }
+@media (prefers-color-scheme: dark) { .pv-move-kg { color: #cbc7be; } .pv-move-more { color: #b5ae9f; } }
+
+/* My Habits on a phone: the next Act, in the same lime as Results */
+.hbf-nextbar { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px 10px 10px; border: 0; border-radius: 20px; background: var(--sprout, #c4e57d); color: var(--canopy, #17241a); text-align: left; font: inherit; cursor: pointer; box-shadow: 0 8px 18px -12px rgba(34, 51, 31, 0.6); transition: transform 0.15s, background 0.2s; }
+.hbf-nextbar:hover { background: #d3ec97; }
+.hbf-nextbar:active { transform: scale(0.98); }
+.hbf-nextbar:focus-visible { outline: 2px solid var(--canopy, #17241a); outline-offset: 2px; }
+.hbf-nextbar .hbf-ic { width: 40px; height: 40px; border-radius: 13px; flex: none; display: grid; place-items: center; color: #fff; }
+.hbf-nb-t { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.hbf-nb-t small { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #3f5b3a; }
+.hbf-nb-t b { font-size: 16px; font-weight: 800; }
+.hbf-nb-kg { flex: none; font-size: 15px; font-weight: 800; color: #2b3f28; }
+.hbf-nb-go { flex: none; display: grid; }
+.hbf-nb-go .icon { width: 18px; height: 18px; }
+
+/* After a win: a quiet link on to the next Act */
+.celebrate-next { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.12); color: inherit; font-size: 14px; text-decoration: none; transition: background 0.2s; }
+.celebrate-next:hover { background: rgba(255, 255, 255, 0.2); color: inherit; }
+.celebrate-next b { font-weight: 800; }
+.celebrate-next .icon { flex: none; width: 18px; height: 18px; transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.celebrate-next:hover .icon { transform: translateX(4px); }
+.card.celebrate.quiet .celebrate-next { background: color-mix(in srgb, var(--viz-you, #2e6b3a) 9%, transparent); color: var(--ink, #2e2a22); }
+.card.celebrate.quiet .celebrate-next:hover { background: color-mix(in srgb, var(--viz-you, #2e6b3a) 15%, transparent); }
+@media (prefers-color-scheme: dark) { .card.celebrate.quiet .celebrate-next { color: #f1ede4; } }
+
+/* A new badge: go on to the next Act, or later */
+.hb3-party-acts { position: relative; flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.hb3-later { min-height: 32px; border: 0; background: transparent; color: #5c5649; font: 700 13px/1 var(--font); cursor: pointer; border-radius: 10px; }
+.hb3-later:hover { background: rgba(46, 42, 34, 0.06); }
+@media (max-width: 640px) {
+  .hb3-party { flex-wrap: wrap; }
+  .hb3-party-acts { flex-basis: 100%; flex-direction: row; }
+  .hb3-party-acts .hb3-go { flex: 1; }
+  .hb3-party-acts .hb3-later { padding: 0 14px; }
+}
+/* Level up: on to the next Act, or later */
+.lvup-later { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: rgba(241, 237, 228, 0.75); font: 700 14px/1 var(--font); cursor: pointer; }
+.lvup-later:hover { color: #f1ede4; background: rgba(241, 237, 228, 0.08); }
