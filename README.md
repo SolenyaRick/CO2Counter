@@ -455,6 +455,48 @@ One-off setup:
 
 Until the SQL is run, the switch and the offer don't appear.
 
+## AI connector (MCP, paid, website)
+
+A paid extra: people connect CO2 Counter to Claude, ChatGPT, Cursor or another
+AI assistant through an MCP server (the `mcp` Edge Function). The assistant
+can read their footprint, the 7 Acts, their biggest moves, history and daily
+habits, and tick a daily habit for today. It never changes survey answers.
+
+- **Paying:** its own Stripe subscription (a second Payment Link), kept apart
+  from the £2 supporter one. The `stripe-webhook` function tells them apart by
+  price (`STRIPE_CONNECTOR_PRICE`) and records it in `connector_access`.
+  Sold on the website only: the iPhone app doesn't show it (App Store rules).
+  The app's owner and admins can use it free, to test.
+- **Connecting:** after paying, Account → AI connector → **Make my link**
+  gives a private link (`.../functions/v1/mcp/<secret>`), shown once and
+  stored only as a hash. Making a new link stops the old one; removing it
+  also deletes the summary below.
+- **The figures:** worked out in the app, so for people with a link the app
+  saves a small summary (`ai_snapshots`) whenever Results or My Habits shows
+  something new. The assistant sees them as of then.
+
+One-off setup:
+
+1. Run `supabase/2026-12-ai-connector.sql` in the SQL Editor.
+2. Deploy the `mcp` function: Edge Functions → **Deploy a new function** →
+   name it `mcp` and paste `supabase/functions/mcp/index.ts`, then switch
+   **Enforce JWT verification** off in its Details (assistants connect with
+   the link, not a Supabase sign-in). Or:
+   `npx supabase functions deploy mcp --no-verify-jwt --project-ref fbgfylfnbtxzbwgilktt`.
+3. Redeploy `stripe-webhook` with the updated
+   `supabase/functions/stripe-webhook/index.ts` (it now routes connector
+   payments separately).
+4. Test it before selling it: as the owner, Account → AI connector → **Make
+   my link**, and add the link to Claude (Settings → Connectors → Add custom
+   connector).
+5. To sell it: in Stripe, create a product with a **recurring** price (a
+   subscription), then a Payment Link for it, with the confirmation page set
+   to redirect to `https://co2counter.co.uk/?checkout=connector`. Add the price's
+   ID (`price_...`) as the Edge Function secret `STRIPE_CONNECTOR_PRICE`, and
+   put the Payment Link and the price to show into `CONNECTOR_PAYMENT_LINK`
+   and `CONNECTOR_PRICE_TEXT` at the top of `app.js`. Until the link is set,
+   only the owner and admins see the card.
+
 ## Sign in with Apple (iPhone app)
 
 In the app, the account page has a **Continue with Apple** button above the

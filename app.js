@@ -23,6 +23,11 @@
   // way to support the site. Set to false to bring the paywall back (and
   // restore has_access() in supabase/schema.sql).
   const FREE_MODE = true;
+  // The AI connector (MCP), a paid extra on the website: its own Stripe
+  // Payment Link (a subscription) and the price to show. Until the link is
+  // set, only the owner and admins see it (to try it out).
+  const CONNECTOR_PAYMENT_LINK = "";
+  const CONNECTOR_PRICE_TEXT = "";
   const STRIPE_PORTAL_URL = "https://billing.stripe.com/p/login/9B6eVd0a4g2X4Gbc2K5EY00";
   const WEBSITE_URL = "https://co2counter.co.uk/";
   // Shown on the Privacy and Terms pages. Fill these in before publishing.
@@ -4472,6 +4477,8 @@
     const mode = ui.showUk ? "bars" : ui.chartMode || "donut";
     const animate = !ui.resultsSeen;
     ui.resultsSeen = true;
+    // Your figures may have just changed: the AI connector's summary follows.
+    if (!ui.exampleMode) syncAiSnapshot();
 
     const ukTag = cmp.pct < 5 ? "About the UK average" : ukWords(cmp) + " UK average";
     const xb = (v) => (v / budget).toFixed(1).replace(/\.0$/, "") + "×";
@@ -6001,6 +6008,7 @@
   function saveMyActs(acts) {
     if (!sb || !currentUser || !survey || !survey.completedAt) return;
     syncNextAct(acts);
+    syncAiSnapshot();
     const done = acts.filter((a) => a.done).map((a) => a.n).sort();
     const key = KEY_ACTS_SENT + ":" + currentUser.id;
     const was = lsGet(key, null), sig = done.join(",");
@@ -6125,6 +6133,115 @@
       '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet wu-sheet" role="dialog" aria-modal="true" aria-labelledby="wu-h"><div class="sheet-body">' +
       '<span class="wu-ic" aria-hidden="true">' + icon("mail") + "</span>" + body + "</div></div></div>";
     document.body.classList.add("modal-open");
+  }
+  // ---------- The AI connector (MCP): a paid extra on the website ----------
+  // Assistants read a summary of your results through the mcp Edge Function
+  // (supabase/functions/mcp). The figures are worked out here, so for people
+  // with a connector link the app saves that summary when it changes (and at
+  // least daily). Everyone else gets false back, and isn't asked for a day.
+  const KEY_AI_SNAP = "co2_ai_snap";
+  const strHash = (str) => { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; return h.toString(36); };
+  function aiSnapshot() {
+    const fp = footprint(survey), total = fp.totalYearly || 0;
+    const tips = fp.breakdown.map((b) => ({ b, t: tipFor(b.key, survey) }));
+    const saving = tips.reduce((t, x) => t + x.t.saving, 0);
+    const cmp = ukComparison(fp);
+    const { acts } = habitActs();
+    const next = acts.find((a) => !a.done && !a.pending);
+    const times = (kg) => Math.round((kg / D.BUDGET_YEARLY) * 10) / 10;
+    return {
+      v: 1,
+      surveyAt: survey.completedAt || null,
+      total: Math.round(total),
+      breakdown: fp.breakdown.map((b) => ({ key: b.key, area: CAT_SHORT[b.key] || b.label, kg: Math.round(b.yearly), share_pct: total ? Math.round((b.yearly / total) * 100) : 0 })),
+      uk: { summary: (cmp.pct < 5 ? "About the same as" : ukWords(cmp)) + " a typical UK resident", you_kg: Math.round(cmp.mine), typical_uk_kg: Math.round(cmp.uk), covers: "food, commuting, flights, home energy, water and pets (money isn't in the UK comparison)" },
+      budget: { budget_kg: D.BUDGET_YEARLY, times_the_budget: times(total) },
+      realistic: { saving_kg: Math.round(saving), after_kg: Math.round(Math.max(0, total - saving)), times_the_budget_after: times(Math.max(0, total - saving)) },
+      moves: tips.filter((x) => x.t.saving >= 0.5).sort((a, b) => b.t.saving - a.t.saving).slice(0, 3)
+        .map((x) => ({ title: capFirst(x.t.realisticLabel || x.t.title), area: CAT_SHORT[x.b.key] || x.b.label, kg_per_year: Math.round(x.t.saving) })),
+      acts: acts.map((a) => ({ n: a.n, name: a.name, what: a.what, state: a.done ? "done" : a.pending ? "waiting to be confirmed" : "to do", kg_per_year: !a.done && a.n <= 4 && a.save >= 0.5 ? Math.round(a.save) : null })),
+      next: next ? next.n : null,
+      habits: dailyHabits().map(([k, name, , , , n]) => ({ key: k, name, area: DH_AREA[n] || "", kg: Math.round((keySaving(k).kg || 0) * 100) / 100 })),
+    };
+  }
+  let aiSnapTimer = 0;
+  function syncAiSnapshot(force) {
+    if (!sb || !currentUser || !survey || !survey.completedAt) return;
+    const key = KEY_AI_SNAP + ":" + currentUser.id, was = lsGet(key, null);
+    if (!force && was && was.off && Date.now() - was.at < 86400000) return;
+    clearTimeout(aiSnapTimer);
+    // After the page has drawn, so it never slows a tap.
+    aiSnapTimer = setTimeout(() => {
+      let snap;
+      try { snap = aiSnapshot(); } catch (e) { return; }
+      const sig = strHash(JSON.stringify(snap));
+      if (!force && was && !was.off && was.sig === sig && Date.now() - was.at < 86400000) return;
+      sb.rpc("save_ai_snapshot", { p: snap }).then(({ data, error }) => {
+        lsSet(key, error || !data ? { off: true, at: Date.now() } : { sig, at: Date.now() });
+      }, () => {});
+    }, force ? 0 : 1500);
+  }
+  function loadConnector() {
+    if (!sb || !currentUser || (ui.connector && ui.connector.loading)) return;
+    ui.connector = { loading: true };
+    sb.rpc("my_connector").then(({ data, error }) => {
+      ui.connector = error || !data ? { missing: true } : data;
+      if (currentPath() === "/account") render();
+    }, () => { ui.connector = { missing: true }; });
+  }
+  const connectorPayUrl = () => {
+    const params = new URLSearchParams({ client_reference_id: currentUser.id, prefilled_email: currentUser.email || "" });
+    return CONNECTOR_PAYMENT_LINK + (CONNECTOR_PAYMENT_LINK.includes("?") ? "&" : "?") + params.toString();
+  };
+  const connectorLink = (secret) => SUPABASE_URL + "/functions/v1/mcp/" + secret;
+  function connectorHowTo(link) {
+    const code = (t) => '<code class="ai-code">' + esc(t) + "</code>";
+    return (
+      '<details class="ai-how"' + (link ? " open" : "") + '><summary class="display">How to add it to your assistant ' + icon("chevronDown") + "</summary><ol>" +
+      "<li><b>Claude</b> (claude.ai or the Claude app): Settings → Connectors → <i>Add custom connector</i>, then paste your link.</li>" +
+      "<li><b>ChatGPT</b>: Settings → Apps &amp; Connectors → Advanced, turn on developer mode, then create a connector with your link and no authentication.</li>" +
+      "<li><b>Claude Code</b>: " + code("claude mcp add --transport http co2-counter " + (link || "YOUR-LINK")) + "</li>" +
+      "<li><b>Cursor and others</b>: add an MCP server of type HTTP (streamable) with your link.</li></ol>" +
+      '<p class="xs muted">Then ask things like <i>"What should I do next to cut my footprint?"</i>, <i>"How has my footprint changed?"</i> or <i>"Log a meat-free day."</i></p></details>'
+    );
+  }
+  // Account (website only): buy it, make your private link, and set it up.
+  function connectorCard() {
+    if (isNativeApp() || !currentUser) return "";
+    if (!ui.connector) loadConnector();
+    const c = ui.connector || {};
+    if (c.loading || c.missing) return "";
+    if (!c.allowed && !CONNECTOR_PAYMENT_LINK) return "";
+    const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    const head = '<div class="row-between gap-3"><h2 id="acc-ai" class="display">AI connector</h2><span class="ai-tag' + (c.allowed ? " on" : "") + '">' + (c.allowed ? "On" : "Extra") + "</span></div>";
+    let body;
+    if (!c.allowed) {
+      body =
+        '<p class="ai-p">Connect CO2 Counter to Claude, ChatGPT or another AI assistant. Ask what to do next, how your footprint compares or how it\'s changed, and log today\'s habits by chatting.</p>' +
+        '<ul class="ai-perks"><li>' + icon("check") + "Reads your footprint, Acts, biggest moves, history and daily habits</li><li>" + icon("check") + "Can tick a daily habit for you, never changes your survey answers</li><li>" + icon("check") + "A private link you can reset or remove at any time</li></ul>" +
+        '<a class="btn btn-green ai-buy" href="' + esc(connectorPayUrl()) + '">' + icon("link") + " Get the AI connector" + (CONNECTOR_PRICE_TEXT ? " · " + esc(CONNECTOR_PRICE_TEXT) : "") + "</a>" +
+        '<p class="ai-fine">Secure payment by Stripe. Cancel any time. Come back here afterwards to make your link.</p>';
+    } else if (ui.connectorSecret) {
+      const link = connectorLink(ui.connectorSecret);
+      body =
+        '<p class="ai-p"><b>Your private link.</b> Copy it now: for your security it\'s only shown once. Anyone with it can read your figures, so keep it to yourself.</p>' +
+        '<div class="ai-link"><input class="input" id="ai-link" readonly value="' + esc(link) + '" aria-label="Your private connector link" />' +
+        '<button type="button" class="btn btn-green btn-sm" data-action="ai-copy">' + icon("copy") + " Copy</button></div>" + connectorHowTo(link) +
+        '<button type="button" class="link-btn mt-3" data-action="ai-done">I\'ve saved it</button>';
+    } else if (c.link_at) {
+      body =
+        '<p class="ai-p">Your link was made on ' + esc(day(c.link_at)) + (c.used_at ? " and last used on " + esc(day(c.used_at)) : ", and hasn\'t been used yet") + "." +
+        (c.paid_until ? " Renews on " + esc(day(c.paid_until)) + "." : "") + "</p>" + connectorHowTo("") +
+        '<div class="chip-row mt-3"><button type="button" class="btn btn-outline btn-sm" data-action="ai-new">' + icon("refresh") + " Make a new link</button>" +
+        '<button type="button" class="btn btn-outline btn-sm" data-action="ai-remove">Remove</button>' +
+        (c.paid_until && STRIPE_PORTAL_URL ? '<a class="btn btn-outline btn-sm" href="' + esc(STRIPE_PORTAL_URL) + '" target="_blank" rel="noopener">Manage subscription</a>' : "") + "</div>" +
+        '<p class="ai-fine">A new link stops the old one straight away. Remove also deletes the summary your assistant reads.</p>';
+    } else {
+      body =
+        '<p class="ai-p">Make your private link, then add it to Claude, ChatGPT or another assistant.' + (c.paid_until ? " Renews on " + esc(day(c.paid_until)) + "." : "") + "</p>" +
+        '<button type="button" class="btn btn-green" data-action="ai-new">' + icon("link") + " Make my link</button>" + connectorHowTo("");
+    }
+    return '<section class="glass acc-box ai-box" aria-labelledby="acc-ai">' + head + body + (ui.connectorErr ? '<p class="auth-note error" role="alert">' + esc(ui.connectorErr) + "</p>" : "") + "</section>";
   }
   function loadRank() {
     if (!sb || !currentUser || ui.rankLoading) return;
@@ -11134,6 +11251,7 @@
             "<strong>Home-screen widget (app only)</strong>: your streak, today's habits and this week's totals are copied to the widget on your phone, and stay on your phone.",
             "<strong>Notifications (app only)</strong>: Sunday reminders and daily habit reminders are scheduled on your phone, and nothing about them is sent to us. If you turn on notifications about friends' activity, we store your phone's push token (an address Apple gives your phone for notifications) until you turn them off, sign out or delete your account.",
             "<strong>Weekly email (website, optional)</strong>: if you switch on the weekly email, we keep that choice, your next Act and what it would save (worked out from your answers), and when we last emailed you. Each email has an unsubscribe link, and you can switch it off on the Account page at any time. The legal basis is your consent.",
+            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves and your daily habits) for the assistant you connect to read, and a scrambled (hashed) copy of your link. Anything your assistant reads, or habits it ticks, then goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
             "<strong>Reports and blocks</strong>: if you report someone or a group, we keep the report (the reason, anything you add, and the name at the time) so we can review it. If you block someone, we keep that so they can't contact you. The person you report or block isn't told.",
             "<strong>Partner link clicks</strong>: if you're signed in and open one of the partner sites we suggest (such as an energy supplier or bank), we record which link you opened and whether it was an affiliate link, once per link.",
             "<strong>Support details</strong>: if you choose to support CO2 Counter, the status and renewal date of your support and a reference to your customer record at Stripe. We never see or store your card details.",
@@ -11219,6 +11337,7 @@
             "CO2 Counter is free to use, including the survey, your full results, tips and guides. You can optionally support it for <strong>£2 a year</strong>, paid through Stripe. Supporting doesn't change what you can use.",
             "Support <strong>renews automatically each year</strong> until you cancel. You can cancel at any time with <em>Manage subscription</em> on the Account page.",
             "If we change the price, we'll tell you at least 30 days before your next renewal, and you can cancel before it applies.",
+            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures and tick your daily habits. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
             "<strong>Refunds:</strong> if you change your mind, email us within 14 days of joining or renewing and we'll refund that payment in full.",
             "Deleting your account doesn't cancel your subscription. Please cancel it first.",
           ]),
@@ -11484,7 +11603,7 @@
     return (
       '<div class="container account-v2 acc-page" data-fs-pill="' + esc(name) + '" data-fs-unit=""><div class="acc-layout"><aside class="acc-side">' + me + quick + "</aside>" +
       '<main class="acc-main"><h1 class="display acc-h1">Account</h1><div class="acc-row2">' + profile + plan + "</div>" +
-      aboutYouCard() + notifSettingsCard() + emailSettingsCard() +
+      aboutYouCard() + notifSettingsCard() + emailSettingsCard() + connectorCard() +
       (ui.isAdmin
         ? '<section class="glass acc-box acc-owner" aria-labelledby="acc-owner-h"><span class="eyebrow">Only you see this</span><h2 id="acc-owner-h" class="display mt-2">Owner tools</h2>' +
           // Letters to MPs arrive by BCC with a reference; verifying ticks act 6.
@@ -13276,6 +13395,8 @@
       ui.authMode = "signin";
       ui.weekly = null;
       ui.aboutYou = null;
+      ui.connector = null;
+      ui.connectorSecret = "";
       // The next person to use this device shouldn't see these answers.
       lsRemove(KEY_SURVEY);
       lsRemove(KEY_HB_LEVEL);
@@ -13542,6 +13663,37 @@
     "notif-daily-toggle": () => (lsGet(KEY_DAILY_REMIND, "") === "on" ? turnOffDaily() : turnOnDaily()),
     "notif-sunday-on": () => turnOnSunday(),
     "weekly-on": () => setWeekly(true),
+    "ai-new": async () => {
+      if (ui.connector && ui.connector.link_at && !confirm("Make a new link? Your old one stops working straight away, so you'll need to add the new one to your assistant.")) return;
+      ui.connectorErr = "";
+      const { data, error } = await sb.rpc("connector_new_link").then((x) => x, (e) => ({ error: e }));
+      if (error || !data) {
+        ui.connectorErr = "Couldn't make a link just now. Please try again.";
+        render();
+        return;
+      }
+      ui.connectorSecret = data;
+      ui.connector = { ...(ui.connector || {}), allowed: true, link_at: new Date().toISOString(), used_at: null };
+      lsRemove(KEY_AI_SNAP + ":" + currentUser.id);
+      syncAiSnapshot(true);
+      render();
+    },
+    "ai-copy": async (el) => {
+      const inp = document.getElementById("ai-link");
+      try { await navigator.clipboard.writeText(inp.value); el.innerHTML = icon("check") + " Copied"; } catch (e) { inp.select(); }
+    },
+    "ai-done": () => {
+      ui.connectorSecret = "";
+      render();
+    },
+    "ai-remove": async () => {
+      if (!confirm("Remove your link? Any assistant using it stops working, and the summary it reads is deleted.")) return;
+      const { error } = await sb.rpc("connector_remove_link").then((x) => x, (e) => ({ error: e }));
+      if (error) { ui.connectorErr = "Couldn't remove it just now. Please try again."; render(); return; }
+      ui.connectorErr = "";
+      ui.connector = { ...(ui.connector || {}), link_at: null, used_at: null };
+      render();
+    },
     "weekly-no": () => {
       lsSet(KEY_WEEKLY_OFFER, "no");
       render();
@@ -14599,8 +14751,10 @@
         ? "That link has expired or has already been used. Some email providers, like Outlook, open links to check them, which can use them up. If you were creating an account it's probably confirmed already, so try signing in. If it isn't, we'll send you a fresh link."
         : linkParams.get("error_description");
     }
-    // Stripe sends people back to ?checkout=success after paying.
-    const fromCheckout = /checkout=success/.test(location.search);
+    // Stripe sends people back to ?checkout=success after paying (and to
+    // ?checkout=connector after buying the AI connector).
+    const fromConnector = /checkout=connector/.test(location.search);
+    const fromCheckout = fromConnector || /checkout=success/.test(location.search);
     // Signed in on this phone before? Draw your page in the very first frame.
     let painted = paintFromPhone(savedUser(), fromEmail, fromCheckout);
     if (!painted) render();
@@ -14615,7 +14769,7 @@
     }
     if (!currentUser) lsRemove(KEY_APPLE_WEB);
     if (fromEmail || fromCheckout) {
-      const to = fromCheckout ? "#/results" : linkParams.has("error_description") && !currentUser ? "#/account" : "#/";
+      const to = fromConnector ? "#/account" : fromCheckout ? "#/results" : linkParams.has("error_description") && !currentUser ? "#/account" : "#/";
       history.replaceState(null, "", location.pathname + to);
     }
     // A recovery flag left over from a link that didn't sign anyone in.
@@ -14658,7 +14812,16 @@
     if (weeklyUnsub) openWeeklyUnsub(weeklyUnsub);
     // Friends is ready before you tap it.
     if (currentUser && canSync() && !friends.loaded) loadFriends();
-    if (fromCheckout && FREE_MODE) {
+    if (fromConnector) {
+      ui.flash = "Thank you! Your AI connector is ready: make your link on this page.";
+      render();
+      // The webhook can land a moment after the redirect.
+      for (let i = 0; i < 8 && currentUser && !(ui.connector && ui.connector.allowed); i++) {
+        await new Promise((res) => setTimeout(res, 2000));
+        ui.connector = null;
+        loadConnector();
+      }
+    } else if (fromCheckout && FREE_MODE) {
       ui.flash = "Thank you for supporting CO2 Counter! It really helps keep it running.";
       render();
       // The webhook can land a moment after the redirect.
