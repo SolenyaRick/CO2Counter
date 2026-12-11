@@ -3138,7 +3138,8 @@ select cron.schedule(
 -- People who pay (their own Stripe subscription, kept apart from the £2
 -- supporter one) get a private link to add CO2 Counter to Claude, ChatGPT,
 -- Cursor and other AI assistants. The assistant can read their footprint,
--- Acts, history and daily habits, and tick a daily habit. It goes through
+-- Acts, history and daily habits, tick a habit, record a switch, write to
+-- their MP (once they approve) and compare ways to work. It goes through
 -- the mcp Edge Function, which looks the link up here.
 --
 -- The figures are worked out in the app, so the app saves a small summary
@@ -3268,8 +3269,10 @@ grant execute on function public.save_ai_snapshot(jsonb) to authenticated;
 
 -- For the mcp function only (service role): whose link is this, are they
 -- still paid up, and their summary. Notes the use at most once an hour.
+-- (The email is for letters sent on the person's behalf: replies and their copy.)
+drop function if exists public.connector_lookup(text);
 create or replace function public.connector_lookup(p_hash text)
-returns table (user_id uuid, allowed boolean, name text, snapshot jsonb, snapshot_at timestamptz)
+returns table (user_id uuid, allowed boolean, name text, email text, snapshot jsonb, snapshot_at timestamptz)
 language plpgsql
 security definer
 set search_path = public
@@ -3284,6 +3287,7 @@ begin
   return query
     select v, public.connector_allowed(v),
            coalesce(nullif(trim(p.display_name), ''), p.username, '')::text,
+           (select u.email::text from auth.users u where u.id = v),
            s.data, s.updated_at
       from (select 1) one
       left join public.profiles p on p.id = v

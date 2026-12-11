@@ -458,9 +458,26 @@ Until the SQL is run, the switch and the offer don't appear.
 ## AI connector (MCP, paid, website)
 
 A paid extra: people connect CO2 Counter to Claude, ChatGPT, Cursor or another
-AI assistant through an MCP server (the `mcp` Edge Function). The assistant
-can read their footprint, the 7 Acts, their biggest moves, history and daily
-habits, and tick a daily habit for today. It never changes survey answers.
+AI assistant through an MCP server (the `mcp` Edge Function). Its tools:
+
+- **Read:** footprint, the 7 Acts and the next one, biggest moves, survey
+  history, daily habits.
+- **Big switches:** `get_switch_options` (bank, pension or energy: where
+  they are, the greener options with links, how the switch works) and
+  `record_switch` (saves the new bank, pension provider or green tariff in
+  their answers once they've switched).
+- **Writing to their MP:** `find_my_mp` (the MP and their constituency,
+  council and ward from a postcode, for a letter about their area) and
+  `write_to_mp` (previews the exact email, sends only when called again with
+  `send: true`; one a week; completes Act 6). `ask_bill_payer_to_switch` does
+  the same for whoever pays the energy bills (Act 2's confirm link).
+- **Commute:** `plan_commute` compares ways to work from two postcodes:
+  distance, CO₂ a day and a year, rough journey times and what's realistic.
+- **Habits:** `log_daily_habit` ticks a habit for today.
+
+Letters use the same sender, limits and copy-to-you as `send-letter`, so the
+`mcp` function also needs `RESEND_API_KEY` (already set). Postcodes aren't
+saved.
 
 - **Paying:** its own Stripe subscription (a second Payment Link), kept apart
   from the £2 supporter one. The `stripe-webhook` function tells them apart by
