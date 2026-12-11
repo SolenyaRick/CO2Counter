@@ -6162,6 +6162,43 @@
       acts: acts.map((a) => ({ n: a.n, name: a.name, what: a.what, state: a.done ? "done" : a.pending ? "waiting to be confirmed" : "to do", kg_per_year: !a.done && a.n <= 4 && a.save >= 0.5 ? Math.round(a.save) : null })),
       next: next ? next.n : null,
       habits: dailyHabits().map(([k, name, , , , n]) => ({ key: k, name, area: DH_AREA[n] || "", kg: Math.round((keySaving(k).kg || 0) * 100) / 100 })),
+      ...aiSwitches(acts),
+    };
+  }
+  // What the assistant needs to help with the big switches: your bank,
+  // pension and energy (with the options from Greener switches and their
+  // links), your commute and the factors to compare ways to work.
+  function aiSwitches(acts) {
+    const areas = {};
+    try { switchAreas(switchBase()).forEach((a) => (areas[a.key] = a)); } catch (e) {}
+    const links = (k) => ((areas[k] && areas[k].links) || []).map((l) => ({ name: l.label, note: l.note, url: l.ref || l.url, partner_link: !!l.ref, tags: l.tags || [] }));
+    const fact = (k) => (areas[k] && areas[k].fact ? fillTokens(areas[k].fact).replace(/<[^>]+>/g, "") : "");
+    const kg = (k) => (areas[k] && areas[k].save >= 0.5 ? Math.round(areas[k].save) : 0);
+    const b = survey.banking || {}, e = survey.energy || {}, c = survey.commute || {};
+    const bank = byKey(D.BANKS, b.bank), pension = byKey(D.PENSION_PROVIDERS, b.pensionProvider);
+    const act = (n) => acts.find((a) => a.n === n) || {};
+    const modes = D.COMMUTE_MODES.map((m) => ({ key: m.key, label: m.label, kg_per_km: m.factor }));
+    return {
+      switches: {
+        bank: { current: bank ? { key: bank.key, name: bank.label, rating: (bankRating(bank) || {}).label || "" } : null, savings_gbp: Math.round(b.amount || 0), done: !!act(1).done, save_kg: kg("banking"), why: fact("banking"),
+          how: "The free Current Account Switch Service moves everything (balance, direct debits, salary) in 7 working days, guaranteed. Open the new account and choose 'switch' when asked.", options: links("banking") },
+        pension: { current: pension ? { key: pension.key, name: pension.label, t_co2e_per_million_gbp: pension.tPerMillion } : null, pot_gbp: Math.round(b.pensionPot || 0),
+          how: "Ask your pension provider (or your employer's scheme) to move to its climate-focused or ethical fund, often a form online. Or transfer the pot to a greener provider.",
+          greener: D.PENSION_PROVIDERS.slice().sort((x, y) => x.tPerMillion - y.tPerMillion).slice(0, 4).map((x) => ({ key: x.key, name: x.label, t_co2e_per_million_gbp: x.tPerMillion })) },
+        energy: { green_tariff: !!e.greenTariff, bill_payer: e.billPayer === "other" ? "someone else" : "you", done: !!act(2).done, waiting_for_bill_payer: !!act(2).pending, save_kg: kg("energy"), why: fact("energy"),
+          how: e.billPayer === "other" ? "Someone else chooses the supplier, so the switch is asking them: ask_bill_payer_to_switch sends them a message with a link to confirm once they've switched." : "Choose a 100% renewable tariff on the supplier's site. Switching takes a few minutes, and the power never cuts out.",
+          options: links("energy") },
+      },
+      banks: D.BANKS.map((x) => ({ key: x.key, name: x.label, rating: (bankRating(x) || {}).label || "" })),
+      pensions: D.PENSION_PROVIDERS.map((x) => ({ key: x.key, name: x.label, t_co2e_per_million_gbp: x.tPerMillion })),
+      commute: {
+        summary: answerSummary("commute", survey).join(" · "),
+        km_each_way: Math.round((c.distance || 0) * 10) / 10,
+        days: DAYS.reduce((o, d) => ((o[d] = c[d] || null), o), {}),
+        modes, weeks_a_year: D.WEEKS_PER_YEAR, active_travel_max_km: A.ACTIVE_TRAVEL_MAX_KM,
+        options: links("commute"),
+      },
+      mp_letter_sent: !!act(6).done,
     };
   }
   let aiSnapTimer = 0;
@@ -6202,7 +6239,7 @@
       "<li><b>ChatGPT</b>: Settings → Apps &amp; Connectors → Advanced, turn on developer mode, then create a connector with your link and no authentication.</li>" +
       "<li><b>Claude Code</b>: " + code("claude mcp add --transport http co2-counter " + (link || "YOUR-LINK")) + "</li>" +
       "<li><b>Cursor and others</b>: add an MCP server of type HTTP (streamable) with your link.</li></ol>" +
-      '<p class="xs muted">Then ask things like <i>"What should I do next to cut my footprint?"</i>, <i>"How has my footprint changed?"</i> or <i>"Log a meat-free day."</i></p></details>'
+      '<p class="xs muted">Then ask things like <i>"Help me switch to a greener bank"</i>, <i>"Help me write to my MP about buses"</i>, <i>"What\'s the best way for me to get to work?"</i> or <i>"Log a meat-free day."</i></p></details>'
     );
   }
   // Account (website only): buy it, make your private link, and set it up.
@@ -6217,8 +6254,8 @@
     let body;
     if (!c.allowed) {
       body =
-        '<p class="ai-p">Connect CO2 Counter to Claude, ChatGPT or another AI assistant. Ask what to do next, how your footprint compares or how it\'s changed, and log today\'s habits by chatting.</p>' +
-        '<ul class="ai-perks"><li>' + icon("check") + "Reads your footprint, Acts, biggest moves, history and daily habits</li><li>" + icon("check") + "Can tick a daily habit for you, never changes your survey answers</li><li>" + icon("check") + "A private link you can reset or remove at any time</li></ul>" +
+        '<p class="ai-p">Connect CO2 Counter to Claude, ChatGPT or another AI assistant, and do your Acts by chatting.</p>' +
+        '<ul class="ai-perks"><li>' + icon("check") + "Helps you pick a greener bank, pension or energy tariff, and records the switch</li><li>" + icon("check") + "Writes to your MP with you about what matters in your area. Nothing is sent until you say so</li><li>" + icon("check") + "Compares ways to get to work from your postcodes, and what's realistic for you</li><li>" + icon("check") + "Knows your footprint, Acts and habits, and can tick a habit for you</li><li>" + icon("check") + "A private link you can reset or remove at any time</li></ul>" +
         '<a class="btn btn-green ai-buy" href="' + esc(connectorPayUrl()) + '">' + icon("link") + " Get the AI connector" + (CONNECTOR_PRICE_TEXT ? " · " + esc(CONNECTOR_PRICE_TEXT) : "") + "</a>" +
         '<p class="ai-fine">Secure payment by Stripe. Cancel any time. Come back here afterwards to make your link.</p>';
     } else if (ui.connectorSecret) {
@@ -11251,7 +11288,7 @@
             "<strong>Home-screen widget (app only)</strong>: your streak, today's habits and this week's totals are copied to the widget on your phone, and stay on your phone.",
             "<strong>Notifications (app only)</strong>: Sunday reminders and daily habit reminders are scheduled on your phone, and nothing about them is sent to us. If you turn on notifications about friends' activity, we store your phone's push token (an address Apple gives your phone for notifications) until you turn them off, sign out or delete your account.",
             "<strong>Weekly email (website, optional)</strong>: if you switch on the weekly email, we keep that choice, your next Act and what it would save (worked out from your answers), and when we last emailed you. Each email has an unsubscribe link, and you can switch it off on the Account page at any time. The legal basis is your consent.",
-            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves and your daily habits) for the assistant you connect to read, and a scrambled (hashed) copy of your link. Anything your assistant reads, or habits it ticks, then goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
+            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves, your daily habits, your bank, pension and energy options and your commute) for the assistant you connect to read, and a scrambled (hashed) copy of your link. If you ask it to, your assistant can tick habits and record a switch (your new bank, pension provider or green tariff) in your answers, and send a letter to your MP or a message to whoever pays your energy bills, which goes the same way as letters sent from the app (below), only once you've approved it. Postcodes you give it are looked up with postcodes.io and Parliament's members service and aren't saved. What you share with your assistant, and what it reads, goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
             "<strong>Reports and blocks</strong>: if you report someone or a group, we keep the report (the reason, anything you add, and the name at the time) so we can review it. If you block someone, we keep that so they can't contact you. The person you report or block isn't told.",
             "<strong>Partner link clicks</strong>: if you're signed in and open one of the partner sites we suggest (such as an energy supplier or bank), we record which link you opened and whether it was an affiliate link, once per link.",
             "<strong>Support details</strong>: if you choose to support CO2 Counter, the status and renewal date of your support and a reference to your customer record at Stripe. We never see or store your card details.",
@@ -11337,7 +11374,7 @@
             "CO2 Counter is free to use, including the survey, your full results, tips and guides. You can optionally support it for <strong>£2 a year</strong>, paid through Stripe. Supporting doesn't change what you can use.",
             "Support <strong>renews automatically each year</strong> until you cancel. You can cancel at any time with <em>Manage subscription</em> on the Account page.",
             "If we change the price, we'll tell you at least 30 days before your next renewal, and you can cancel before it applies.",
-            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures and tick your daily habits. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
+            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures, tick your daily habits, record switches you've made, and send letters you've approved to your MP or your energy bill payer. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
             "<strong>Refunds:</strong> if you change your mind, email us within 14 days of joining or renewing and we'll refund that payment in full.",
             "Deleting your account doesn't cancel your subscription. Please cancel it first.",
           ]),
