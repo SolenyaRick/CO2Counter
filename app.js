@@ -28,7 +28,7 @@
   // Shown on the Privacy and Terms pages. Fill these in before publishing.
   const OPERATOR_NAME = "Jack Brown";
   const CONTACT_EMAIL = "CO2counter@outlook.com";
-  const LEGAL_UPDATED = "21 November 2026";
+  const LEGAL_UPDATED = "11 December 2026";
   // Bump when the privacy policy changes in a way people should be told
   // about: signed-in accounts on an older version see a one-time notice.
   const PRIVACY_VERSION = "2026-11-20";
@@ -164,6 +164,7 @@
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
     link: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -2174,19 +2175,22 @@
     const sum = parts.reduce((t, x) => t + x.kg, 0) || 1;
     const biggest = parts.reduce((a, b) => (b.kg > a.kg ? b : a), parts[0]);
     const icKey = { meals: "meals", commute: "commute", flights: "flights", energy: "energy", pets: "pets", banking: "banking" };
+    // Laid out like the other pages: a dark hero with a side card beside it
+    // (your last result, as Habits has your next act), then the parts in one
+    // panel below.
     return (
       '<div class="container upd" data-fs-pill="' + kgFmt(now) + '" data-fs-unit="kg last time">' +
-      '<header class="upd-hero rise">' +
+      '<div class="upd-top"><header class="upd-hero rise">' +
       '<span class="upd-k">' + icon("calendar") + (ago ? "Last check-in " + ago : "Your check-in") + "</span>" +
       '<h1 class="display upd-h1">What\'s changed' + (isNaN(when) ? "" : " since " + esc(shortDate(when))) + "?</h1>" +
       '<p class="upd-lede">Update only what\'s different. It usually takes about two minutes, and your results and My Habits catch up straight away.</p>' +
-      '<div class="upd-last"><span class="upd-last-l">Your last result</span>' +
-      '<span class="upd-last-v"><b class="display tnum" data-countup="' + Math.round(now) + '">0</b><small>kg CO₂e a year</small></span>' + trend +
-      '<a class="upd-see" href="#/results">See results ' + icon("chevronRight") + "</a></div>" +
       '<div class="upd-ctas"><button type="button" class="btn btn-green upd-go" data-action="whats-changed">Update my answers ' + icon("arrowRight") + "</button>" +
       '<button type="button" class="btn btn-outline upd-fresh" data-action="new-survey">' + icon("refresh") + " Start from scratch</button></div>" +
       "</header>" +
-      '<section class="upd-steps" aria-labelledby="upd-steps-h"><div class="upd-steps-head"><h2 id="upd-steps-h" class="display">Or change just one part</h2>' +
+      '<aside class="upd-side rise" aria-label="Your last result"><div class="min0"><span class="upd-side-k">Your last result</span>' +
+      '<span class="upd-side-v"><b class="display tnum" data-countup="' + Math.round(now) + '">0</b><small>kg CO₂e a year</small></span>' + trend + "</div>" +
+      '<a class="hb3-go upd-side-go" href="#/results">See results ' + icon("arrowRight") + "</a></aside></div>" +
+      '<section class="glass upd-steps" aria-labelledby="upd-steps-h"><div class="upd-steps-head"><h2 id="upd-steps-h" class="card-title">Or change just one part</h2>' +
       '<p class="muted sm">Tap a part to jump straight to it. The bar shows its share of your footprint.</p></div><ul class="upd-list">' +
       parts.map(({ st, i, kg }) => {
         const lines = answerSummary(st.key, survey);
@@ -5996,6 +6000,7 @@
   }
   function saveMyActs(acts) {
     if (!sb || !currentUser || !survey || !survey.completedAt) return;
+    syncNextAct(acts);
     const done = acts.filter((a) => a.done).map((a) => a.n).sort();
     const key = KEY_ACTS_SENT + ":" + currentUser.id;
     const was = lsGet(key, null), sig = done.join(",");
@@ -6007,6 +6012,119 @@
       if (error) later();
       else { if (ui.rank && ui.rank.acts !== done.length) { ui.rank = null; loadRank(); } ui.league = null; }
     }, later);
+  }
+  // ---------- The weekly "your next Act" email (website) ----------
+  // The app works out your next Act, so it tells the server (for the email
+  // to name it): when it changes, and at least weekly. 0 means everything
+  // left is waiting to be confirmed, so there's nothing to send this week.
+  // See supabase/2026-12-weekly-email.sql and functions/weekly-next-act.
+  const KEY_NEXT_SENT = "co2_next_act_sent";
+  const KEY_WEEKLY_OFFER = "co2_weekly_offer"; // "yes" | "no": the offer on My Habits was answered
+  function syncNextAct(acts, force) {
+    if (!sb || !currentUser || !survey || !survey.completedAt) return Promise.resolve();
+    const a = acts.find((x) => !x.done && !x.pending);
+    const n = a ? a.n : acts.every((x) => x.done) ? null : 0;
+    const kg = a && a.n <= 4 && a.save >= 0.5 ? Math.round(a.save) : null;
+    const key = KEY_NEXT_SENT + ":" + currentUser.id, sig = n + ":" + kg, was = lsGet(key, null);
+    if (!force && was && was.sig === sig && Date.now() - was.at < 7 * 86400000) return Promise.resolve();
+    lsSet(key, { sig, at: Date.now() });
+    // Not set up yet (no SQL) or offline: try again in an hour.
+    const later = () => lsSet(key, { sig: "", at: Date.now() - 7 * 86400000 + 3600000 });
+    return sb.rpc("save_next_act", { p_n: n, p_kg: kg }).then(({ error }) => { if (error) later(); }, later);
+  }
+  function loadWeekly() {
+    if (!sb || !currentUser || (ui.weekly && ui.weekly.loading)) return;
+    ui.weekly = { loading: true };
+    sb.rpc("my_weekly_email").then(({ data, error }) => {
+      ui.weekly = error ? { missing: true } : { on: !!data };
+      if (["/account", "/habits", "/check-in"].includes(currentPath())) render();
+    }, () => { ui.weekly = { missing: true }; });
+  }
+  // Your first one straight away after switching it on (the server checks you're due).
+  async function weeklyNow() {
+    try {
+      const { data } = await sb.auth.getSession();
+      const token = data && data.session && data.session.access_token;
+      if (!token) return false;
+      const res = await fetch(SUPABASE_URL + "/functions/v1/weekly-next-act", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + token },
+        body: '{"action":"now"}',
+      });
+      const out = await res.json().catch(() => ({}));
+      return !!(res.ok && out.sent);
+    } catch (e) {
+      return false;
+    }
+  }
+  async function setWeekly(on) {
+    if (!sb || !currentUser) return;
+    const before = ui.weekly;
+    ui.weekly = { on, busy: true };
+    render();
+    const { error } = await sb.rpc("set_weekly_email", { p_on: on }).then((x) => x, (e) => ({ error: e }));
+    if (error) {
+      ui.weekly = before;
+      ui.flash = "Couldn't change that just now. Please try again.";
+      render();
+      return;
+    }
+    lsSet(KEY_WEEKLY_OFFER, on ? "yes" : "no");
+    ui.weekly = { on };
+    if (on) {
+      try { await syncNextAct(habitActs().acts, true); } catch (e) {}
+      const sent = await weeklyNow();
+      ui.flash = sent ? "Done. Your first one is on its way to " + (currentUser.email || "your inbox") + "." : "Done. You'll get your next Act by email each week.";
+    } else ui.flash = "Done. No more weekly emails.";
+    render();
+  }
+  // On My Habits (website only), once: the weekly email, as the app offers reminders.
+  function weeklyOffer() {
+    if (isNativeApp() || !currentUser || !survey || !survey.completedAt || lsGet(KEY_WEEKLY_OFFER, "")) return "";
+    if (!ui.weekly) loadWeekly();
+    const w = ui.weekly || {};
+    if (w.loading || w.missing || w.on) return "";
+    return notifCard("nf-weekly", "Your next Act, once a week?", "A short email each week with the one Act to do next and what it would save. Stop any time.", "weekly-on", "Email me weekly", "weekly-no", "mail");
+  }
+  // Account (website only): switch it on or off.
+  function emailSettingsCard() {
+    if (isNativeApp()) return "";
+    if (!ui.weekly) loadWeekly();
+    const w = ui.weekly || {};
+    if (w.loading || w.missing) return "";
+    return (
+      '<section class="glass acc-box" aria-labelledby="acc-emails"><h2 id="acc-emails" class="display">Emails</h2>' +
+      '<div class="acc-row"><span class="acc-row-text"><b class="display">Weekly next Act</b>Once a week, the one Act to do next and what it would save' + (currentUser.email ? ", to " + esc(currentUser.email) : "") + ".</span>" +
+      '<button type="button" class="notif-switch' + (w.on ? " on" : "") + '" role="switch" aria-checked="' + !!w.on + '" aria-label="Weekly next Act email" data-action="weekly-toggle"' + (w.busy ? " disabled" : "") + "><span></span></button></div></section>"
+    );
+  }
+  // From an email's unsubscribe link: ?weekly=unsub&t=TOKEN. A button to
+  // confirm, so link checkers that open every link don't unsubscribe anyone.
+  function readWeeklyUnsub() {
+    try {
+      const q = new URLSearchParams(location.search);
+      const t = q.get("t");
+      if (q.get("weekly") !== "unsub" || !t) return null;
+      history.replaceState(null, "", location.pathname + location.hash);
+      return /^[0-9a-f-]{36}$/i.test(t) ? t : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function openWeeklyUnsub(t, stage) {
+    ui.weeklyUnsub = t;
+    const body =
+      stage === "done"
+        ? '<h2 id="wu-h" class="display">You\'re unsubscribed</h2><p class="sheet-habit">You won\'t get the weekly email any more. You can switch it back on in Account.</p>' +
+          '<div class="wu-acts"><button type="button" class="btn btn-green" data-action="close-modal">Done</button></div>'
+        : '<h2 id="wu-h" class="display">Stop the weekly email?</h2><p class="sheet-habit">You\'ll stop getting your next Act by email. Nothing else changes.</p>' +
+          (stage === "error" ? '<p class="auth-note error" role="alert">Couldn\'t unsubscribe just now. Please try again.</p>' : "") +
+          '<div class="wu-acts"><button type="button" class="btn btn-green" data-action="weekly-unsub-yes"' + (stage === "busy" ? " disabled" : "") + ">Unsubscribe</button>" +
+          '<button type="button" class="btn btn-outline" data-action="close-modal">Keep it</button></div>';
+    modalRoot.innerHTML =
+      '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet wu-sheet" role="dialog" aria-modal="true" aria-labelledby="wu-h"><div class="sheet-body">' +
+      '<span class="wu-ic" aria-hidden="true">' + icon("mail") + "</span>" + body + "</div></div></div>";
+    document.body.classList.add("modal-open");
   }
   function loadRank() {
     if (!sb || !currentUser || ui.rankLoading) return;
@@ -6407,7 +6525,7 @@
     hbSheetBuild = null;
     return (
       '<div class="container hb-page hb2 hb3' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
-      party + (ready ? "" : hbStartCard()) + '<div class="hb3-top-row">' + hero + spot + "</div>" + dailyCardHtml(!animate) + sundayOffer(acts) +
+      party + (ready ? "" : hbStartCard()) + '<div class="hb3-top-row">' + hero + spot + "</div>" + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
       '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section>" + badges +
 
@@ -7747,7 +7865,7 @@
       '<div class="min0 hbf-lv"><h1 class="display">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " of 7 acts done</span></h1><span>Level " + (lv + 1) + " · " + (nextLv ? toNext + " to " + nextLv[1] : "Top level") + (rankTop(ui.rank) ? " · Top " + rankTop(ui.rank) + "%" : "") + "</span></div>" +
       (ready && toSave >= 0.5 ? '<div class="hbf-togo"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year to go</span></div>" : "") + '<span class="hbf-strip-go" aria-hidden="true">' + icon("chevronRight") + "</span></a>" +
       // While a new badge offers the next Act, the bar waits until it's dismissed.
-      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) +
+      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
@@ -10260,8 +10378,8 @@
         }
       }).catch(() => {});
   }
-  const notifCard = (id, title, text, onAction, onLabel, noAction) =>
-    '<section class="glass notif-offer" aria-labelledby="' + id + '"><span class="notif-ic" aria-hidden="true">' + icon("bell") + '</span><div class="min0 grow"><h2 id="' + id + '" class="display">' + title + '</h2><p class="sm muted">' + text + "</p>" +
+  const notifCard = (id, title, text, onAction, onLabel, noAction, ic) =>
+    '<section class="glass notif-offer" aria-labelledby="' + id + '"><span class="notif-ic" aria-hidden="true">' + icon(ic || "bell") + '</span><div class="min0 grow"><h2 id="' + id + '" class="display">' + title + '</h2><p class="sm muted">' + text + "</p>" +
     '<div class="chip-row mt-3"><button type="button" class="btn btn-green btn-sm" data-action="' + onAction + '">' + onLabel + '</button><button type="button" class="btn btn-outline btn-sm" data-action="' + noAction + '">No thanks</button></div></div></section>';
   function sundayOffer(acts) {
     if (!isNativeApp() || lsGet(KEY_SUNDAY, "")) return "";
@@ -11015,6 +11133,7 @@
             "<strong>Letters to your MP</strong>: if you email your MP from the Habits page, we're copied in (BCC) so we can verify it. We record only the date it arrived and delete the email, which will include your name and address.",
             "<strong>Home-screen widget (app only)</strong>: your streak, today's habits and this week's totals are copied to the widget on your phone, and stay on your phone.",
             "<strong>Notifications (app only)</strong>: Sunday reminders and daily habit reminders are scheduled on your phone, and nothing about them is sent to us. If you turn on notifications about friends' activity, we store your phone's push token (an address Apple gives your phone for notifications) until you turn them off, sign out or delete your account.",
+            "<strong>Weekly email (website, optional)</strong>: if you switch on the weekly email, we keep that choice, your next Act and what it would save (worked out from your answers), and when we last emailed you. Each email has an unsubscribe link, and you can switch it off on the Account page at any time. The legal basis is your consent.",
             "<strong>Reports and blocks</strong>: if you report someone or a group, we keep the report (the reason, anything you add, and the name at the time) so we can review it. If you block someone, we keep that so they can't contact you. The person you report or block isn't told.",
             "<strong>Partner link clicks</strong>: if you're signed in and open one of the partner sites we suggest (such as an energy supplier or bank), we record which link you opened and whether it was an affiliate link, once per link.",
             "<strong>Support details</strong>: if you choose to support CO2 Counter, the status and renewal date of your support and a reference to your customer record at Stripe. We never see or store your card details.",
@@ -11050,6 +11169,7 @@
               "<strong>Supabase</strong>: sign-in and database (your account, saved answers and support status).",
               "<strong>Apple</strong>: only if you choose Sign in with Apple. Apple confirms who you are and shares your email (or a private relay address) under its own privacy policy.",
               "<strong>Stripe</strong>: payments and subscriptions. Stripe handles your card details under its own privacy policy.",
+              "<strong>Resend</strong>: sends our emails: sign-in and confirmation emails, letters you send from the app, and the weekly email if you switch it on.",
               "<strong>GitHub Pages</strong>: hosting the website.",
               "<strong>Apple Push Notification service</strong>: delivers app notifications about friends' activity, if you turn them on.",
               "<strong>postcodes.io</strong>: if you use <em>Work it out from two postcodes</em> for your commute, the two postcodes are looked up there to find the distance. We don't save them.",
@@ -11364,7 +11484,7 @@
     return (
       '<div class="container account-v2 acc-page" data-fs-pill="' + esc(name) + '" data-fs-unit=""><div class="acc-layout"><aside class="acc-side">' + me + quick + "</aside>" +
       '<main class="acc-main"><h1 class="display acc-h1">Account</h1><div class="acc-row2">' + profile + plan + "</div>" +
-      aboutYouCard() + notifSettingsCard() +
+      aboutYouCard() + notifSettingsCard() + emailSettingsCard() +
       (ui.isAdmin
         ? '<section class="glass acc-box acc-owner" aria-labelledby="acc-owner-h"><span class="eyebrow">Only you see this</span><h2 id="acc-owner-h" class="display mt-2">Owner tools</h2>' +
           // Letters to MPs arrive by BCC with a reference; verifying ticks act 6.
@@ -13154,6 +13274,8 @@
       friends.board = [];
       ui.userName = "";
       ui.authMode = "signin";
+      ui.weekly = null;
+      ui.aboutYou = null;
       // The next person to use this device shouldn't see these answers.
       lsRemove(KEY_SURVEY);
       lsRemove(KEY_HB_LEVEL);
@@ -13419,6 +13541,24 @@
     },
     "notif-daily-toggle": () => (lsGet(KEY_DAILY_REMIND, "") === "on" ? turnOffDaily() : turnOnDaily()),
     "notif-sunday-on": () => turnOnSunday(),
+    "weekly-on": () => setWeekly(true),
+    "weekly-no": () => {
+      lsSet(KEY_WEEKLY_OFFER, "no");
+      render();
+    },
+    "weekly-toggle": () => {
+      if (!ui.weekly || ui.weekly.busy || ui.weekly.loading) return;
+      setWeekly(!ui.weekly.on);
+    },
+    "weekly-unsub-yes": async () => {
+      const t = ui.weeklyUnsub;
+      if (!t || !sb) return openWeeklyUnsub(t, "error");
+      openWeeklyUnsub(t, "busy");
+      const { data, error } = await sb.rpc("weekly_unsubscribe", { p_token: t }).then((x) => x, (e) => ({ error: e }));
+      if (error) return openWeeklyUnsub(t, "error");
+      if (currentUser && ui.weekly && data) ui.weekly = { on: false };
+      openWeeklyUnsub(t, "done");
+    },
     "notif-sunday-no": () => {
       lsSet(KEY_SUNDAY, "off");
       render();
@@ -14511,9 +14651,11 @@
       else if (linkType === "signup") ui.flash = "Your email is confirmed and you're signed in.";
       else if (linkType === "email_change") ui.flash = "Your email address has been updated.";
     }
+    const weeklyUnsub = readWeeklyUnsub();
     const bareHome = (location.pathname === "/" || /\/index\.html$/.test(location.pathname)) && /^#?$/.test(location.hash);
     if (bareHome && !fromEmail && !fromCheckout && survey && survey.completedAt) history.replaceState(null, "", location.pathname + (currentUser ? "#/habits" : "#/results"));
     render();
+    if (weeklyUnsub) openWeeklyUnsub(weeklyUnsub);
     // Friends is ready before you tap it.
     if (currentUser && canSync() && !friends.loaded) loadFriends();
     if (fromCheckout && FREE_MODE) {

@@ -9291,3 +9291,58 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 /* Level up: on to the next Act, or later */
 .lvup-later { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: rgba(241, 237, 228, 0.75); font: 700 14px/1 var(--font); cursor: pointer; }
 .lvup-later:hover { color: #f1ede4; background: rgba(241, 237, 228, 0.08); }
+
+/* ==================== Update page, in the same layout as the others (Dec 2026) ====================
+   Full width; a dark hero with a honey side card beside it (as on My Habits);
+   the parts in one glass panel below, two columns on a laptop. */
+.container.upd { max-width: 1160px; gap: 20px; }
+.upd-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: stretch; }
+.upd-hero { display: flex; flex-direction: column; justify-content: center; padding: 28px 28px 26px; }
+.upd-hero .upd-ctas { margin-top: 22px; }
+.upd-side { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 22px; border-radius: 28px; background: linear-gradient(150deg, #F6E2B0, #E8C88A); color: #2E2A22; }
+.upd-side .min0 { display: flex; flex-direction: column; gap: 6px; }
+.upd-side-k { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #7A5410; }
+.upd-side-v { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.upd-side-v b { font-size: 48px; line-height: 1; color: #2E2A22; }
+.upd-side-v small { font-size: 14px; font-weight: 700; color: #5c4a1c; }
+.upd-side .upd-trend { align-self: flex-start; }
+.upd-side .upd-trend.down { background: rgba(46, 107, 58, 0.14); color: #2E6B3A; }
+.upd-side .upd-trend.up { background: rgba(169, 72, 26, 0.14); color: #8A3E1C; }
+.upd-side-go { align-self: stretch; text-decoration: none; }
+.upd-side-go:hover { color: #F6F1E6; }
+.upd-steps { padding: 24px; border-radius: 28px; }
+.upd-steps-head h2 { margin: 0 0 4px; font-size: 22px; }
+.upd-steps-head p { margin: 0 0 16px; }
+@media (min-width: 900px) { .upd-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .upd-top { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .container.upd { gap: 12px; }
+  .upd-top { gap: 12px; }
+  .upd-hero { padding: 22px 18px 18px; }
+  /* the side card becomes a slim bar, like the next-act bar on My Habits */
+  .upd-side { flex-direction: row; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; border-radius: 20px; }
+  .upd-side .min0 { flex: 1; gap: 2px; }
+  .upd-side-k { font-size: 11px; }
+  .upd-side-v b { font-size: 28px; }
+  .upd-side-v small { font-size: 12px; }
+  .upd-side .upd-trend { font-size: 11px; padding: 3px 8px; }
+  .upd-side-go { align-self: center; flex: none; min-height: 44px; padding: 0 14px; font-size: 15px; }
+  .upd-steps { padding: 16px 12px 12px; border-radius: 22px; }
+  .upd-steps-head { padding: 0 4px; }
+  .upd-steps-head h2 { font-size: 20px; }
+}
+
+/* Weekly email: unsubscribe confirm (from an email's link) */
+.wu-sheet { max-width: 440px; }
+.wu-sheet .sheet-body { text-align: center; padding-top: 28px; }
+.wu-ic { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: rgba(63, 91, 58, 0.12); color: var(--primary, #3f5b3a); }
+.wu-ic .icon { width: 26px; height: 26px; }
+.wu-sheet h2 { margin: 0 0 6px; font-size: 24px; }
+.wu-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.wu-acts .btn { min-width: 140px; }
+@media (prefers-color-scheme: dark) { .wu-ic { background: rgba(196, 229, 125, 0.12); color: #c4e57d; } }
+.wu-sheet { min-height: 0 !important; margin-top: auto !important; }
+/* Account rows: titles in the normal ink; only Delete account is in clay */
+.acc-row-text b { color: inherit; }
+.acc-delete .acc-row-text b { color: #8A3A1C; }
+@media (prefers-color-scheme: dark) { .acc-row-text b { color: inherit; } .acc-delete .acc-row-text b { color: #dfb8aa; } }
