@@ -10,6 +10,9 @@
 // Secrets (Supabase dashboard → Edge Functions → Secrets):
 //   STRIPE_SECRET_KEY       sk_live_... (or sk_test_... while testing)
 //   STRIPE_WEBHOOK_SECRET   whsec_... from the webhook endpoint
+//   STRIPE_CONNECTOR_PRICE  price_... of the AI connector subscription. Its
+//                           payments go to public.connector_access instead
+//                           of memberships (see 2026-12-ai-connector.sql).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 //
 // Deploy with JWT verification OFF: Stripe can't send a Supabase login, so
@@ -19,6 +22,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
 const STRIPE_WEBHOOK_SECRET = Deno.env.get("STRIPE_WEBHOOK_SECRET") ?? "";
+const STRIPE_CONNECTOR_PRICE = (Deno.env.get("STRIPE_CONNECTOR_PRICE") ?? "").trim();
 const SIGNATURE_TOLERANCE_SECONDS = 300;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -76,6 +80,11 @@ function periodEnd(sub: any): string | null {
 
 const idOf = (v: any): string | null => (typeof v === "string" ? v : v?.id ?? null);
 
+// The AI connector is its own subscription, told apart by its price, so it
+// never overwrites someone's supporter membership (or the other way round).
+const isConnector = (sub: any): boolean =>
+  !!STRIPE_CONNECTOR_PRICE && (sub?.items?.data || []).some((i: any) => idOf(i?.price) === STRIPE_CONNECTOR_PRICE);
+
 async function handleCheckoutCompleted(session: any) {
   const userId = session.client_reference_id;
   if (!userId || !UUID_RE.test(userId)) {
@@ -85,6 +94,18 @@ async function handleCheckoutCompleted(session: any) {
   const subscriptionId = idOf(session.subscription);
   if (!subscriptionId) return;
   const sub = await stripeGet(`subscriptions/${subscriptionId}`);
+  if (isConnector(sub)) {
+    const { error } = await supabase.from("connector_access").upsert({
+      user_id: userId,
+      stripe_customer_id: idOf(session.customer),
+      stripe_subscription_id: subscriptionId,
+      status: sub.status,
+      current_period_end: periodEnd(sub),
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw error;
+    return;
+  }
   const { error } = await supabase.from("memberships").upsert({
     user_id: userId,
     stripe_customer_id: idOf(session.customer),
@@ -97,6 +118,14 @@ async function handleCheckoutCompleted(session: any) {
 }
 
 async function handleSubscriptionChange(sub: any) {
+  if (isConnector(sub)) {
+    const { error } = await supabase
+      .from("connector_access")
+      .update({ status: sub.status, current_period_end: periodEnd(sub), updated_at: new Date().toISOString() })
+      .eq("stripe_subscription_id", sub.id);
+    if (error) throw error;
+    return;
+  }
   const { error } = await supabase
     .from("memberships")
     .update({
