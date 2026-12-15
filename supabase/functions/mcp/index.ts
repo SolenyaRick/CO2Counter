@@ -58,6 +58,7 @@ const weekStart = (day: string) => { const t = new Date(day + "T12:00:00Z"); ret
 // ---------- the tools ----------
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const TOOLS = [
+  { name: "get_next_steps", title: "What to do next", description: "Start here. The person's next actions, in order, each with a ready-made yes-or-no question to ask them and what to do if they say yes. Ask one question at a time; if they say yes, do it with the tools named, and if they say no, move on to the next. Use it whenever they open a chat without a specific request, or ask what to do.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "What to do next", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: "get_footprint", title: "Footprint", description: "The person's yearly carbon footprint from their latest CO2 Counter survey: the total, each part of life (meals, money, commute, home, flights, pets, water), how it compares with a typical UK resident and the 1.5°C budget, and where realistic changes would take it. All figures are kg of CO₂e a year.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Footprint", ...READ } },
   { name: "get_acts", title: "The 7 Acts and the next one", description: "Real Zero's 7 Acts in CO2 Counter: which are done, waiting to be confirmed, or still to do, what each would save, and the next one to do. Use this to suggest what to do next.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "The 7 Acts", ...READ } },
   { name: "get_biggest_moves", title: "Biggest moves", description: "The person's three biggest realistic changes, with what each would save a year.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Biggest moves", ...READ } },
@@ -69,14 +70,39 @@ const TOOLS = [
   { name: "write_to_mp", title: "Write to their MP", description: "Email their letter to their MP from CO2 Counter, signed with their name and address (MPs only reply to constituents), with replies going straight to them and a copy to them. Call first with send: false to get the exact email, show it to them in full, and only call again with send: true once they've read it and said to send it. One letter a week. Sending it completes Act 6.", inputSchema: { type: "object", properties: { postcode: { type: "string" }, name: { type: "string", description: "Their full name, to sign the letter" }, address: { type: "string", description: "Their street address (without the postcode)" }, letter: { type: "string", description: "The letter in their words, from 'Dear ...' to the sign-off line. Their name, address and postcode are added after it." }, send: { type: "boolean", description: "false to preview, true to send (only after they've approved the exact text)" } }, required: ["postcode", "name", "address", "letter", "send"], additionalProperties: false }, annotations: { title: "Write to their MP", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "ask_bill_payer_to_switch", title: "Ask the bill payer to switch", description: "For people who don't choose their energy supplier: email whoever does (a parent, partner, landlord or housemate) asking them to switch to a 100% renewable tariff, with a link for them to confirm once they have (which completes Act 2). Call with send: false first, show them the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { to_email: { type: "string" }, name: { type: "string", description: "Their own name, to sign it" }, message: { type: "string", description: "The message in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask the bill payer to switch", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "plan_commute", title: "Ways to get to work", description: "Compare ways to get to work from their home and work postcodes: the distance, and for each way (walking, cycling, e-bike, bus, train, electric and petrol car...) the CO₂ a day and a year for their working week, a rough journey time and whether it's realistic at that distance, alongside their current commute. Then talk through what's feasible for them (bike storage and showers, hours, health, caring, cost, local buses and trains) and suggest a realistic mix. Postcodes aren't saved. Times are rough: check real routes and timetables.", inputSchema: { type: "object", properties: { home_postcode: { type: "string" }, work_postcode: { type: "string" } }, required: ["home_postcode", "work_postcode"], additionalProperties: false }, annotations: { title: "Ways to get to work", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
+  { name: "update_answers", title: "Update their answers", description: "Change their CO2 Counter answers when something has changed, so their footprint and Acts stay right without retaking the survey. Pass only what changed: their commute (km each way, and the way they travel on each day), food (a whole diet, or the main meal on each day), home energy, pets, or money. Check get_switch_options for banks and energy tariffs (use record_switch for those). Confirm the change with them first. Their figures update the next time they open CO2 Counter.", inputSchema: { type: "object", properties: {
+      commute_km_each_way: { type: "number", minimum: 0, maximum: 400 },
+      commute_days: { type: "object", description: "Day (Mon to Sun) to how they get to work that day: wfh, walk_bike, train, tube, bus, ev, car_petrol, car_diesel, motorcycle, or none (no commute that day). Only the days that changed.", additionalProperties: { type: "string", enum: ["wfh", "walk_bike", "train", "tube", "bus", "ev", "car_petrol", "car_diesel", "motorcycle", "none"] } },
+      diet: { type: "string", enum: ["vegan", "veggie", "pescatarian", "meat_eater"], description: "A whole diet: vegan, veggie (vegetarian) or pescatarian set every day; meat_eater keeps their days and lets you set them with meals_by_day." },
+      meals_by_day: { type: "object", description: "Day (Mon to Sun) to that day's main food: vegan, veggie, fish, chicken, pork, beef or lamb. Only the days that changed.", additionalProperties: { type: "string", enum: ["vegan", "veggie", "fish", "chicken", "pork", "beef", "lamb"] } },
+      electricity_kwh_month: { type: "number", minimum: 0, maximum: 10000 },
+      gas_kwh_month: { type: "number", minimum: 0, maximum: 20000 },
+      people_at_home: { type: "integer", minimum: 1, maximum: 20 },
+      dogs: { type: "integer", minimum: 0, maximum: 20 },
+      cats: { type: "integer", minimum: 0, maximum: 20 },
+      savings_gbp: { type: "number", minimum: 0, maximum: 100000000 },
+      pension_pot_gbp: { type: "number", minimum: 0, maximum: 100000000 },
+    }, additionalProperties: false }, annotations: { title: "Update their answers", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: "email_pension_scheme", title: "Ask to move their pension", description: "Email their pension scheme, or their employer's HR or pensions team, asking to move their pension into the scheme's climate-focused or ethical fund (or how to). They give the address. Sent from CO2 Counter with their name, replies to them and a copy to them. Call with send: false first, show the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { to_email: { type: "string" }, name: { type: "string", description: "Their full name, to sign it" }, member_number: { type: "string", description: "Their pension member or policy number, if they have it (never a National Insurance number)" }, message: { type: "string", description: "The request in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask to move their pension", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: "get_invite", title: "Invite friends (Act 7)", description: "Their personal invite link for Act 7 (Motivate seven other people) and how many friends have joined and finished the survey. Offer to write a short personal message for each friend, with the link, for them to send themselves by text, WhatsApp or email.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Invite friends", ...READ } },
+  { name: "set_weekly_email", title: "Weekly email on or off", description: "Turn CO2 Counter's weekly email (their next Act, once a week) on or off, when they ask.", inputSchema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"], additionalProperties: false }, annotations: { title: "Weekly email on or off", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: "log_daily_habit", title: "Tick a daily habit", description: "Tick one of their daily habits for today (UK time). Pass its key from get_daily_habits (like \"a3:meatfree\") or its name. Ticking twice changes nothing. To untick, they use the app.", inputSchema: { type: "object", properties: { habit: { type: "string", description: "The habit's key from get_daily_habits, or its name" } }, required: ["habit"], additionalProperties: false }, annotations: { title: "Tick a daily habit", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
 ];
 const INSTRUCTIONS =
   "CO2 Counter tracks this person's carbon footprint (kg of CO₂e a year, estimates) from their survey, Real Zero's 7 Acts, and small daily habits. " +
+  "Lead the way: when they open a chat without a specific request, or ask what to do, call get_next_steps and ask its first question as a simple yes or no. Yes: do it (the step says which tools). No: ask the next one. One question at a time, short and friendly. " +
   "Use get_acts for what to do next and get_biggest_moves for the biggest cuts. To log a habit, call get_daily_habits first and pass one of its keys to log_daily_habit. " +
   "For a switch (bank, pension, energy), use get_switch_options, help them choose, send them to the provider, and record_switch once they've done it. " +
   "To write to their MP: find_my_mp, ask what matters most to them, draft a short letter in their voice that relates it to their area (don't invent local facts), then write_to_mp with send: false, show the exact email, and send only when they say so. " +
-  "For their commute, plan_commute and talk through what's feasible. Other survey answers are changed in the app: " + SITE;
+  "For their commute, plan_commute and talk through what's feasible. When something has changed (their commute, food, home, pets, money), confirm it and use update_answers. " +
+  "Anything sent by email is always shown to them in full first, and sent only when they say yes. Daily habit choices and flights are changed in the app: " + SITE;
+
+// Ready-made starts, shown in Claude's + menu under CO2 Counter.
+const PROMPTS = [
+  { name: "next_act", title: "Do my next Act", description: "CO2 Counter suggests your next action and asks yes or no", text: "Using CO2 Counter, help me with my next Act. Call get_next_steps, then ask me its first question as a yes or no. If I say yes, do it; if I say no, ask the next one. One at a time, please." },
+  { name: "check_in", title: "Weekly check-in", description: "Tick today's habits, see your week, then your next step", text: "Using CO2 Counter, do my weekly check-in: show how my daily habits went this week, ask which I've done today and tick them, ask whether anything has changed (commute, food, home) and update my answers if so, then suggest my next Act as a yes or no." },
+  { name: "write_to_mp", title: "Write to my MP", description: "A short letter about what matters to you locally", text: "Using CO2 Counter, help me write to my MP. Ask for my postcode and what matters most to me, draft a short letter that relates it to my area, show me the exact email, and send it only when I say yes." },
+];
 
 class ToolError extends Error {}
 type Who = { user_id: string; allowed: boolean; name: string; email: string | null; snapshot: any; snapshot_at: string | null };
@@ -388,6 +414,149 @@ async function callTool(w: Who, name: string, args: any) {
       note: "Times are rough averages, so check real routes and timetables (a journey planner, the bus operator, National Rail). A mix often works best, like two days by train or bike. Changing their commute answers happens in the app.",
     };
   }
+  if (name === "get_next_steps") {
+    const s = needSnap(w);
+    const acts = s.acts || [];
+    const a = (n: number) => acts.find((x: any) => x.n === n) || {};
+    const todo = (n: number) => a(n).state === "to do";
+    const kg = (n: number) => (a(n).kg_per_year ? " It could cut about " + Number(a(n).kg_per_year).toLocaleString("en-GB") + " kg of CO₂e a year." : "");
+    const sw = s.switches || {}, steps: any[] = [];
+    const add = (ask: string, then: string, act?: number) => steps.push({ ask, if_yes: then, ...(act ? { act } : {}) });
+    if (todo(1)) {
+      const bank = sw.bank && sw.bank.current && sw.bank.current.rating !== "Very good";
+      if (bank || !sw.bank || !sw.bank.current) add("Shall I help you move your money to a greener bank" + (sw.bank && sw.bank.current ? ", away from " + sw.bank.current.name : "") + "?" + kg(1), "get_switch_options (bank): talk through the options, send them to the one they pick, and record_switch once they've switched.", 1);
+      if (sw.pension && sw.pension.pot_gbp > 0) add("Shall I write to your pension scheme asking to move your pension into its climate-focused fund?", "Ask for the scheme's or HR's email (and member number if they have it), draft it, email_pension_scheme with send: false, show it, and send when they say yes.", 1);
+    }
+    if (todo(2)) {
+      if (sw.energy && sw.energy.bill_payer === "someone else") add("Shall I write to whoever pays your energy bills, asking them to switch to 100% renewable electricity?", "Ask who and their email, draft it in their voice, ask_bill_payer_to_switch with send: false, show it, and send when they say yes.", 2);
+      else add("Shall I help you switch to a 100% renewable electricity tariff?" + kg(2), "get_switch_options (energy): talk through the options, send them to the supplier, and record_switch once they've switched.", 2);
+    }
+    if (todo(3)) add("Would you like to try swapping a meat day for a plant-based one this week?" + kg(3), "Help them pick the day and a meal idea. Once it's a regular thing, update_answers (meals_by_day).", 3);
+    if (todo(4)) add("Shall I compare greener ways for you to get to work?" + kg(4), "Ask for their home and work postcodes, plan_commute, talk through what's realistic, and update_answers (commute_days) if they change how they travel.", 4);
+    if (todo(6)) add("Shall I help you write to your MP about something that matters to you locally?", "Ask their postcode, find_my_mp, ask what matters most, draft a short letter about their area, write_to_mp with send: false, show it, and send when they say yes.", 6);
+    if (todo(7)) {
+      const inv = s.invite || {};
+      add("Shall I help you invite friends to CO2 Counter? " + (inv.friends_finished || 0) + " of 7 have taken the survey so far.", "get_invite, then write a short personal message for each friend they name, with their link, for them to send.", 7);
+    }
+    let habits: any = null;
+    try { habits = habitSummary(s, await habitDays(w.user_id, addDays(ukDay(), -2))); } catch (e) { habits = null; }
+    if ((s.habits || []).length && habits && !habits.ticked_today.length) add("Did you do any of your daily habits today? I can tick them for you.", "get_daily_habits, ask which, and log_daily_habit for each.");
+    if (s.weekly_email_on === false) add("Would you like a short email each week with your next Act?", "set_weekly_email with on: true.");
+    return {
+      steps,
+      all_acts_done: acts.length > 0 && acts.every((x: any) => x.state === "done"),
+      how_to_use: "Ask the first question as a simple yes or no. Yes: do it. No: ask the next one. One at a time.",
+      ...asOf(w),
+    };
+  }
+  if (name === "update_answers") {
+    const rows = await db("survey_responses?select=survey_data&user_id=eq." + w.user_id);
+    if (!rows || !rows.length) throw new ToolError("They haven't saved a survey yet. They can take it at " + SITE);
+    const data = rows[0].survey_data || {};
+    const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const dayOf = (d: string) => DAY.find((x) => x.toLowerCase() === String(d).slice(0, 3).toLowerCase());
+    const num = (v: any, lo: number, hi: number, what: string) => { const n = Number(v); if (!isFinite(n) || n < lo || n > hi) throw new ToolError("Check " + what + ": it should be between " + lo + " and " + hi + "."); return n; };
+    const changed: string[] = [];
+    if (args.commute_km_each_way != null) { data.commute = { ...(data.commute || {}), distance: Math.round(num(args.commute_km_each_way, 0, 400, "the commute distance") * 10) / 10 }; changed.push("commute " + data.commute.distance + " km each way"); }
+    if (args.commute_days && typeof args.commute_days === "object") {
+      const MODES = ["wfh", "walk_bike", "train", "tube", "bus", "ev", "car_petrol", "car_diesel", "motorcycle", "none"];
+      const c = { ...(data.commute || {}) };
+      for (const [k, v] of Object.entries(args.commute_days)) {
+        const d = dayOf(k); if (!d) throw new ToolError("Days are Mon to Sun.");
+        if (!MODES.includes(String(v))) throw new ToolError("Ways to work: " + MODES.join(", ") + ".");
+        if (v === "none") delete c[d]; else c[d] = v;
+        changed.push(d + ": " + v);
+      }
+      data.commute = c;
+    }
+    const MEALS = ["vegan", "veggie", "fish", "chicken", "pork", "beef", "lamb"];
+    const DIET_MEAL: Record<string, string | null> = { vegan: "vegan", veggie: "veggie", pescatarian: "fish", meat_eater: null };
+    if (args.diet != null || (args.meals_by_day && typeof args.meals_by_day === "object")) {
+      const m = { ...(data.meals || {}) };
+      if (args.diet != null) {
+        if (!(String(args.diet) in DIET_MEAL)) throw new ToolError("Diets: vegan, veggie, pescatarian or meat_eater.");
+        if (args.diet !== m.diet) m.monthly = {};
+        m.diet = args.diet;
+        const meal = DIET_MEAL[args.diet];
+        if (meal) { DAY.forEach((d) => (m[d] = meal)); delete m.weekMix; }
+        changed.push("diet: " + args.diet);
+      }
+      if (args.meals_by_day && typeof args.meals_by_day === "object") {
+        const days = Object.entries(args.meals_by_day);
+        if (m.weekMix && days.length < 7) throw new ToolError("Their food is saved as a weekly mix, so give all seven days (Mon to Sun).");
+        for (const [k, v] of days) {
+          const d = dayOf(k); if (!d) throw new ToolError("Days are Mon to Sun.");
+          if (!MEALS.includes(String(v))) throw new ToolError("Meals: " + MEALS.join(", ") + ".");
+          m[d] = v; changed.push(d + ": " + v);
+        }
+        delete m.weekMix;
+        const all = DAY.map((d) => m[d]).filter(Boolean);
+        m.diet = all.length && all.every((x) => x === "vegan") ? "vegan" : all.length && all.every((x) => x === "vegan" || x === "veggie") ? "veggie" : all.length && all.every((x) => ["vegan", "veggie", "fish"].includes(x)) ? "pescatarian" : "meat_eater";
+        m.monthly = {};
+      }
+      data.meals = m;
+    }
+    const e = { ...(data.energy || {}) };
+    if (args.electricity_kwh_month != null) { e.electricityKwh = Math.round(num(args.electricity_kwh_month, 0, 10000, "electricity")); changed.push("electricity " + e.electricityKwh + " kWh a month"); }
+    if (args.gas_kwh_month != null) { e.gasKwh = Math.round(num(args.gas_kwh_month, 0, 20000, "gas")); changed.push("gas " + e.gasKwh + " kWh a month"); }
+    if (args.people_at_home != null) { e.household = Math.round(num(args.people_at_home, 1, 20, "people at home")); changed.push(e.household + " at home"); }
+    data.energy = e;
+    const pets = { ...(data.pets || {}) };
+    if (args.dogs != null) { pets.dogs = Math.round(num(args.dogs, 0, 20, "dogs")); changed.push(pets.dogs + " dogs"); }
+    if (args.cats != null) { pets.cats = Math.round(num(args.cats, 0, 20, "cats")); changed.push(pets.cats + " cats"); }
+    data.pets = pets;
+    const bk = { ...(data.banking || {}) };
+    if (args.savings_gbp != null) { bk.amount = Math.round(num(args.savings_gbp, 0, 1e8, "savings")); changed.push("£" + bk.amount.toLocaleString("en-GB") + " in the bank"); }
+    if (args.pension_pot_gbp != null) { bk.pensionPot = Math.round(num(args.pension_pot_gbp, 0, 1e8, "the pension pot")); changed.push("£" + bk.pensionPot.toLocaleString("en-GB") + " pension pot"); }
+    data.banking = bk;
+    if (!changed.length) throw new ToolError("Nothing to change: pass only what's different.");
+    await db("survey_responses?user_id=eq." + w.user_id, { method: "PATCH", body: JSON.stringify({ survey_data: data, updated_at: new Date().toISOString() }) });
+    return { updated: changed, note: "Saved. Their footprint, Acts and Results update the next time they open CO2 Counter (" + SITE + "#/results)." };
+  }
+  if (name === "email_pension_scheme") {
+    const to = clean(args.to_email, 200).toLowerCase(), who = clean(args.name, 80), message = clean(args.message, 5000), member = clean(args.member_number, 40);
+    if (!EMAIL.test(to)) throw new ToolError("Check the pension scheme's or HR's email address.");
+    if (w.email && to === w.email.toLowerCase()) throw new ToolError("That's their own email address: it needs to go to the scheme or HR.");
+    if (/^[A-Z]{2}\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]$/i.test(member)) throw new ToolError("That looks like a National Insurance number. Use their pension member or policy number instead, or leave it out.");
+    letterChecks(who, message);
+    const subject = "Request: moving my pension to a climate-focused fund" + (member ? " (member " + member + ")" : "");
+    const footer = "\n\n--\nSent with CO2 Counter (" + SITE + ") on behalf of " + who + ". Replies go straight to them.";
+    const full = message + "\n\n" + who + (member ? "\nMember number: " + member : "") + footer;
+    if (args.send !== true) {
+      return { preview: true, to, subject, email: full, replies_go_to: w.email, next: "Show them this exactly as it will be sent. Only call again with send: true once they say to send it." };
+    }
+    if (!w.email) throw new ToolError("Their account has no email address for replies. They can send it from their own email instead.");
+    if ((await sentSince(w.user_id, "pension", 86400000)) >= 3) throw new ToolError("They've sent three of these today. Try again tomorrow.");
+    await sendEmail({ to: [to], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
+    await sendCopy(w.email, to, subject, full, htmlFor(full));
+    await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "pension" }) });
+    return { sent: true, to, note: "Replies go to them. Once they've moved, record_switch (pension) records it." };
+  }
+  if (name === "get_invite") {
+    const s = needSnap(w);
+    const inv = s.invite || {};
+    // The link needs their referral code (that's how friends count towards Act 7).
+    let link = inv.link && /[?&]ref=/.test(inv.link) ? inv.link : "";
+    if (!link) {
+      const rc = await db("referral_codes?select=code&user_id=eq." + w.user_id).catch(() => []);
+      link = rc && rc[0] && rc[0].code ? SITE + "?ref=" + encodeURIComponent(rc[0].code) : "";
+    }
+    if (!link) throw new ToolError("Their invite link isn't ready yet. Open CO2 Counter's My Habits once, then ask again.");
+    return {
+      link, friends_finished: inv.friends_finished || 0, friends_joined: inv.friends_joined || 0, of: 7,
+      act_7_done: !!(s.acts || []).find((a: any) => a.n === 7 && a.state === "done"),
+      how: "They send it themselves (text, WhatsApp, email). Write a short personal message for each friend they name: why it matters to them, that the survey takes 5 minutes and is free, and the link. Act 7 is done when seven people have taken the survey.",
+    };
+  }
+  if (name === "set_weekly_email") {
+    const on = args.on === true;
+    try {
+      await db("weekly_emails?on_conflict=user_id", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(on ? { user_id: w.user_id, opted_in: true, opted_at: new Date().toISOString(), updated_at: new Date().toISOString() } : { user_id: w.user_id, opted_in: false, updated_at: new Date().toISOString() }) });
+    } catch (e) {
+      throw new ToolError("The weekly email isn't set up yet.");
+    }
+    return { weekly_email: on ? "on" : "off", note: on ? "They'll get their next Act by email once a week, from CO2 Counter." : "No more weekly emails." };
+  }
   throw new ToolError("Unknown tool: " + name);
 }
 
@@ -403,7 +572,7 @@ async function handleMessage(w: Who, m: any) {
       const asked = m.params && m.params.protocolVersion;
       return ok({
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
-        capabilities: { tools: { listChanged: false } },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: { name: "co2-counter", title: "CO2 Counter", version: "1.0.0" },
         instructions: INSTRUCTIONS + (w.name ? " The person's name is " + w.name + "." : ""),
       });
@@ -427,7 +596,12 @@ async function handleMessage(w: Who, m: any) {
     case "resources/list":
       return ok({ resources: [] });
     case "prompts/list":
-      return ok({ prompts: [] });
+      return ok({ prompts: PROMPTS.map(({ name, title, description }) => ({ name, title, description })) });
+    case "prompts/get": {
+      const p = PROMPTS.find((x) => x.name === (m.params && m.params.name));
+      if (!p) return fail(-32602, "Unknown prompt");
+      return ok({ description: p.description, messages: [{ role: "user", content: { type: "text", text: p.text } }] });
+    }
     default:
       return fail(-32601, "Method not found: " + m.method);
   }
