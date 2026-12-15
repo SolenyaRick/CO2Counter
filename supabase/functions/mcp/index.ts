@@ -64,11 +64,17 @@ const TOOLS = [
   { name: "get_biggest_moves", title: "Biggest moves", description: "The person's three biggest realistic changes, with what each would save a year.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Biggest moves", ...READ } },
   { name: "get_history", title: "Survey history", description: "Their footprint each time they've taken or updated the survey, newest first, to see how it has changed.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Survey history", ...READ } },
   { name: "get_daily_habits", title: "Daily habits", description: "The small daily habits they track (with keys to log them), what's ticked today, this week day by day, points this week (10 a tick) and their streak.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Daily habits", ...READ } },
+  { name: "my_switches", title: "Their switches", description: "Every switch and request they've started (bank, energy, pension, landlord or bill payer, MP), with its status, what's next, when to check again, and whether a chase is due. Use it when they ask how things are going, and before starting a new switch.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Their switches", ...READ } },
+  { name: "start_switch", title: "Start a switch", description: "Open a tracked switch and get the plan: the steps, what they'll need, links, and what CO2 Counter can send for them. Kinds: bank (a greener bank, by name), energy_new (sign up with a greener supplier, by name), energy_tariff (ask their current supplier for its 100% renewable tariff; provider is their supplier), pension (ask their scheme to move to its climate-focused fund; provider is the scheme), landlord (ask their landlord or letting agent about green energy or improvements), mp (a letter to their MP). It reuses an open switch of the same kind rather than starting a second.", inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["bank", "energy_new", "energy_tariff", "pension", "landlord", "mp"] }, provider: { type: "string", description: "The bank, supplier, pension scheme or landlord" } }, required: ["kind"], additionalProperties: false }, annotations: { title: "Start a switch", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: "update_switch", title: "Update a switch", description: "Record what's happened with a switch: they've done their step, a reply came back, it's done (a bank, new supplier or green tariff is then recorded in their answers too), or they've dropped it. Optionally when to check again.", inputSchema: { type: "object", properties: { case_id: { type: "string" }, status: { type: "string", enum: ["open", "waiting_on_you", "waiting_reply", "done", "closed"] }, note: { type: "string", description: "What happened, in a few words (it becomes the next step if there is one)" }, check_again_in_days: { type: "integer", minimum: 1, maximum: 90 } }, required: ["case_id"], additionalProperties: false }, annotations: { title: "Update a switch", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: "chase_switch", title: "Chase a reply", description: "Send a polite follow-up about a switch whose reply is overdue, to the same address, as a reply to the first email. Call with send: false first, show it, and send only once they approve. At most three chases a switch, at least 5 days apart (14 for an MP).", inputSchema: { type: "object", properties: { case_id: { type: "string" }, name: { type: "string", description: "Their full name, to sign it" }, message: { type: "string", description: "The follow-up in their words" }, send: { type: "boolean" } }, required: ["case_id", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Chase a reply", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "get_switch_options", title: "Switch options", description: "For one of the big switches (bank, pension or energy): where the person is now, what switching would save, how the switch works, and the greener options with their links (partner_link marks links that may earn CO2 Counter a commission, at no cost to them). Use it to help them choose, then send them to the provider to switch.", inputSchema: { type: "object", properties: { area: { type: "string", enum: ["bank", "pension", "energy"] } }, required: ["area"], additionalProperties: false }, annotations: { title: "Switch options", ...READ } },
   { name: "record_switch", title: "Record a switch", description: "Once they've actually switched, record it in their CO2 Counter answers: their new bank (or pension provider) by name, or that they're now on a 100% renewable electricity tariff. Their footprint and Acts update the next time they open CO2 Counter. Only call this after they confirm the switch is done. If someone else chooses their energy supplier, use ask_bill_payer_to_switch instead.", inputSchema: { type: "object", properties: { area: { type: "string", enum: ["bank", "pension", "energy"] }, provider: { type: "string", description: "The new bank or pension provider's name (not needed for energy)" } }, required: ["area"], additionalProperties: false }, annotations: { title: "Record a switch", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: "email_energy_supplier", title: "Ask their supplier for a green tariff", description: "Email their current energy supplier asking to move their account to its 100% renewable tariff (many suppliers can do this without a switch). They give the supplier's customer service address; their account number helps. Sent from CO2 Counter with their name, replies to them and a copy to them, and tracked so it can be chased. Call with send: false first, show the exact email, and send only once they approve. Three a day.", inputSchema: { type: "object", properties: { case_id: { type: "string", description: "The switch this is for, from start_switch or my_switches (optional)" }, supplier_name: { type: "string" }, to_email: { type: "string" }, name: { type: "string", description: "Their full name, as on the account" }, account_number: { type: "string" }, supply_address: { type: "string", description: "The address the account is for" }, message: { type: "string", description: "The request in their words" }, send: { type: "boolean" } }, required: ["supplier_name", "to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask their supplier for a green tariff", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: "email_landlord", title: "Email their landlord", description: "Email their landlord or letting agent with a request: a renewable electricity tariff (if the landlord chooses the supplier), insulation, draught-proofing, better heating or a smart meter. Sent from CO2 Counter with their name, replies to them and a copy to them, tracked so it can be chased. Call with send: false first, show it, and send only once they approve. Three a day. (If the landlord pays the energy bills, ask_bill_payer_to_switch adds a link for them to confirm a switch.)", inputSchema: { type: "object", properties: { case_id: { type: "string", description: "The switch this is for (optional)" }, landlord_name: { type: "string" }, to_email: { type: "string" }, name: { type: "string", description: "Their full name" }, address: { type: "string", description: "The rented home's address" }, subject: { type: "string" }, message: { type: "string", description: "The request in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Email their landlord", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "find_my_mp", title: "Find their MP", description: "Their MP and local area (constituency, council, ward, region) from their postcode, to write a letter about climate action that's about where they live. Before drafting, ask what matters most to them (for example buses and trains, cycle routes, home insulation and bills, flooding, air quality, green jobs, nature), then relate it to their area. The postcode isn't saved.", inputSchema: { type: "object", properties: { postcode: { type: "string" } }, required: ["postcode"], additionalProperties: false }, annotations: { title: "Find their MP", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
-  { name: "write_to_mp", title: "Write to their MP", description: "Email their letter to their MP from CO2 Counter, signed with their name and address (MPs only reply to constituents), with replies going straight to them and a copy to them. Call first with send: false to get the exact email, show it to them in full, and only call again with send: true once they've read it and said to send it. One letter a week. Sending it completes Act 6.", inputSchema: { type: "object", properties: { postcode: { type: "string" }, name: { type: "string", description: "Their full name, to sign the letter" }, address: { type: "string", description: "Their street address (without the postcode)" }, letter: { type: "string", description: "The letter in their words, from 'Dear ...' to the sign-off line. Their name, address and postcode are added after it." }, send: { type: "boolean", description: "false to preview, true to send (only after they've approved the exact text)" } }, required: ["postcode", "name", "address", "letter", "send"], additionalProperties: false }, annotations: { title: "Write to their MP", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
-  { name: "ask_bill_payer_to_switch", title: "Ask the bill payer to switch", description: "For people who don't choose their energy supplier: email whoever does (a parent, partner, landlord or housemate) asking them to switch to a 100% renewable tariff, with a link for them to confirm once they have (which completes Act 2). Call with send: false first, show them the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { to_email: { type: "string" }, name: { type: "string", description: "Their own name, to sign it" }, message: { type: "string", description: "The message in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask the bill payer to switch", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: "write_to_mp", title: "Write to their MP", description: "Email their letter to their MP from CO2 Counter, signed with their name and address (MPs only reply to constituents), with replies going straight to them and a copy to them. Call first with send: false to get the exact email, show it to them in full, and only call again with send: true once they've read it and said to send it. One letter a week. Sending it completes Act 6.", inputSchema: { type: "object", properties: { case_id: { type: "string", description: "The switch this is for, from start_switch or my_switches (optional)" }, postcode: { type: "string" }, name: { type: "string", description: "Their full name, to sign the letter" }, address: { type: "string", description: "Their street address (without the postcode)" }, letter: { type: "string", description: "The letter in their words, from 'Dear ...' to the sign-off line. Their name, address and postcode are added after it." }, send: { type: "boolean", description: "false to preview, true to send (only after they've approved the exact text)" } }, required: ["postcode", "name", "address", "letter", "send"], additionalProperties: false }, annotations: { title: "Write to their MP", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: "ask_bill_payer_to_switch", title: "Ask the bill payer to switch", description: "For people who don't choose their energy supplier: email whoever does (a parent, partner, landlord or housemate) asking them to switch to a 100% renewable tariff, with a link for them to confirm once they have (which completes Act 2). Call with send: false first, show them the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { case_id: { type: "string", description: "The switch this is for, from start_switch or my_switches (optional)" }, to_email: { type: "string" }, name: { type: "string", description: "Their own name, to sign it" }, message: { type: "string", description: "The message in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask the bill payer to switch", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "plan_commute", title: "Ways to get to work", description: "Compare ways to get to work from their home and work postcodes: the distance, and for each way (walking, cycling, e-bike, bus, train, electric and petrol car...) the CO₂ a day and a year for their working week, a rough journey time and whether it's realistic at that distance, alongside their current commute. Then talk through what's feasible for them (bike storage and showers, hours, health, caring, cost, local buses and trains) and suggest a realistic mix. Postcodes aren't saved. Times are rough: check real routes and timetables.", inputSchema: { type: "object", properties: { home_postcode: { type: "string" }, work_postcode: { type: "string" } }, required: ["home_postcode", "work_postcode"], additionalProperties: false }, annotations: { title: "Ways to get to work", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
   { name: "update_answers", title: "Update their answers", description: "Change their CO2 Counter answers when something has changed, so their footprint and Acts stay right without retaking the survey. Pass only what changed: their commute (km each way, and the way they travel on each day), food (a whole diet, or the main meal on each day), home energy, pets, or money. Check get_switch_options for banks and energy tariffs (use record_switch for those). Confirm the change with them first. Their figures update the next time they open CO2 Counter.", inputSchema: { type: "object", properties: {
       commute_km_each_way: { type: "number", minimum: 0, maximum: 400 },
@@ -83,23 +89,24 @@ const TOOLS = [
       savings_gbp: { type: "number", minimum: 0, maximum: 100000000 },
       pension_pot_gbp: { type: "number", minimum: 0, maximum: 100000000 },
     }, additionalProperties: false }, annotations: { title: "Update their answers", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
-  { name: "email_pension_scheme", title: "Ask to move their pension", description: "Email their pension scheme, or their employer's HR or pensions team, asking to move their pension into the scheme's climate-focused or ethical fund (or how to). They give the address. Sent from CO2 Counter with their name, replies to them and a copy to them. Call with send: false first, show the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { to_email: { type: "string" }, name: { type: "string", description: "Their full name, to sign it" }, member_number: { type: "string", description: "Their pension member or policy number, if they have it (never a National Insurance number)" }, message: { type: "string", description: "The request in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask to move their pension", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+  { name: "email_pension_scheme", title: "Ask to move their pension", description: "Email their pension scheme, or their employer's HR or pensions team, asking to move their pension into the scheme's climate-focused or ethical fund (or how to). They give the address. Sent from CO2 Counter with their name, replies to them and a copy to them. Call with send: false first, show the exact email, and send only once they approve. Three a day at most.", inputSchema: { type: "object", properties: { case_id: { type: "string", description: "The switch this is for, from start_switch or my_switches (optional)" }, scheme_name: { type: "string", description: "The name of the pension scheme" }, to_email: { type: "string" }, name: { type: "string", description: "Their full name, to sign it" }, member_number: { type: "string", description: "Their pension member or policy number, if they have it (never a National Insurance number)" }, message: { type: "string", description: "The request in their words" }, send: { type: "boolean" } }, required: ["to_email", "name", "message", "send"], additionalProperties: false }, annotations: { title: "Ask to move their pension", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: "get_invite", title: "Invite friends (Act 7)", description: "Their personal invite link for Act 7 (Motivate seven other people) and how many friends have joined and finished the survey. Offer to write a short personal message for each friend, with the link, for them to send themselves by text, WhatsApp or email.", inputSchema: { type: "object", properties: {}, additionalProperties: false }, annotations: { title: "Invite friends", ...READ } },
   { name: "set_weekly_email", title: "Weekly email on or off", description: "Turn CO2 Counter's weekly email (their next Act, once a week) on or off, when they ask.", inputSchema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"], additionalProperties: false }, annotations: { title: "Weekly email on or off", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: "log_daily_habit", title: "Tick a daily habit", description: "Tick one of their daily habits for today (UK time). Pass its key from get_daily_habits (like \"a3:meatfree\") or its name. Ticking twice changes nothing. To untick, they use the app.", inputSchema: { type: "object", properties: { habit: { type: "string", description: "The habit's key from get_daily_habits, or its name" } }, required: ["habit"], additionalProperties: false }, annotations: { title: "Tick a daily habit", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
 ];
 const INSTRUCTIONS =
-  "CO2 Counter tracks this person's carbon footprint (kg of CO₂e a year, estimates) from their survey, Real Zero's 7 Acts, and small daily habits. " +
+  "CO2 Counter's connector is this person's switching assistant: it does the legwork of their greener switches (bank, energy, pension), sends requests and letters for them (their energy supplier, pension scheme, landlord or whoever pays the bills, their MP), and follows each one up until it's done. " +
+  "Every switch is a tracked case: start_switch opens one with a plan, my_switches shows them all, chase_switch follows up an overdue reply, and update_switch records what's happened (done also records the switch in their answers). " +
   "Lead the way: when they open a chat without a specific request, or ask what to do, call get_next_steps and ask its first question as a simple yes or no. Yes: do it (the step says which tools). No: ask the next one. One question at a time, short and friendly. " +
-  "Use get_acts for what to do next and get_biggest_moves for the biggest cuts. To log a habit, call get_daily_habits first and pass one of its keys to log_daily_habit. " +
-  "For a switch (bank, pension, energy), use get_switch_options, help them choose, send them to the provider, and record_switch once they've done it. " +
-  "To write to their MP: find_my_mp, ask what matters most to them, draft a short letter in their voice that relates it to their area (don't invent local facts), then write_to_mp with send: false, show the exact email, and send only when they say so. " +
-  "For their commute, plan_commute and talk through what's feasible. When something has changed (their commute, food, home, pets, money), confirm it and use update_answers. " +
-  "Anything sent by email is always shown to them in full first, and sent only when they say yes. Daily habit choices and flights are changed in the app: " + SITE;
+  "Anything sent by email is shown to them in full first, and sent only when they say yes. Replies go to their own inbox, so ask what came back. " +
+  "A new bank account or energy supplier needs them to sign up themselves (identity checks and payment details). If you can use a web browser, offer to fill in the sign-up form with them, with them entering their own identity, bank and payment details; never ask for passwords. " +
+  "For pensions, show options and send their own request: don't recommend a particular fund, which would be financial advice. " +
+  "There are also tools for their footprint, daily habits, commute and food, and update_answers for anything else that's changed. Daily habit choices and flights are changed in the app: " + SITE;
 
 // Ready-made starts, shown in Claude's + menu under CO2 Counter.
 const PROMPTS = [
-  { name: "next_act", title: "Do my next Act", description: "CO2 Counter suggests your next action and asks yes or no", text: "Using CO2 Counter, help me with my next Act. Call get_next_steps, then ask me its first question as a yes or no. If I say yes, do it; if I say no, ask the next one. One at a time, please." },
+  { name: "next_act", title: "Do my next switch", description: "CO2 Counter suggests your next switch or action and asks yes or no", text: "Using CO2 Counter, help me with my next switch. Call get_next_steps, then ask me its first question as a yes or no. If I say yes, do it; if I say no, ask the next one. One at a time, please." },
+  { name: "my_switches", title: "Check my switches", description: "See how each switch is going, and chase or update them", text: "Using CO2 Counter, check my switches: show how each one is going, offer to chase any that are overdue (show me the email first), and ask me about the ones waiting on me." },
   { name: "check_in", title: "Weekly check-in", description: "Tick today's habits, see your week, then your next step", text: "Using CO2 Counter, do my weekly check-in: show how my daily habits went this week, ask which I've done today and tick them, ask whether anything has changed (commute, food, home) and update my answers if so, then suggest my next Act as a yes or no." },
   { name: "write_to_mp", title: "Write to my MP", description: "A short letter about what matters to you locally", text: "Using CO2 Counter, help me write to my MP. Ask for my postcode and what matters most to me, draft a short letter that relates it to my area, show me the exact email, and send it only when I say yes." },
 ];
@@ -180,6 +187,88 @@ function letterChecks(name: string, text: string) {
   if (name.length < 2) throw new ToolError("Add their name to sign it.");
   if (text.length < 20) throw new ToolError("The message is too short. Write a little more, in their words.");
   if (/\[[^\]]{2,60}\]/.test(text)) throw new ToolError("Fill in the parts in [square brackets] with their own words first.");
+}
+
+// ---------- switch cases ----------
+// Each switch or request is a case (supabase/2026-12-switch-cases.sql), so
+// nothing is forgotten: what's been sent, what's next, and when to look again.
+const CASE_STARTS = ["bank", "energy_new", "energy_tariff", "pension", "landlord", "mp"];
+const CHASE_DAYS: Record<string, number> = { energy_tariff: 7, pension: 10, landlord: 10, bill_payer: 7, mp: 21 };
+const OPEN_STATUSES = ["open", "waiting_on_you", "waiting_reply"];
+const CASE_COLS = "id,kind,title,provider,recipient_email,status,next_step,check_on,last_subject,last_sent_at,chases,log,created_at,updated_at";
+const NO_CASES = "Switch tracking isn't set up yet (the 2026-12-switch-cases.sql step).";
+async function casesOf(userId: string, extra = "") {
+  return (await db("switch_cases?select=" + CASE_COLS + "&user_id=eq." + userId + extra + "&order=updated_at.desc&limit=40")) || [];
+}
+async function openCaseOf(userId: string, kind: string) {
+  const rows = await casesOf(userId, "&kind=eq." + kind + "&status=in.(" + OPEN_STATUSES.join(",") + ")");
+  return rows[0] || null;
+}
+const logged = (c: any, what: string) => [...(c && Array.isArray(c.log) ? c.log : []), { at: new Date().toISOString(), what }].slice(-30);
+async function newCase(userId: string, f: any, what: string) {
+  const rows = await db("switch_cases", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ user_id: userId, ...f, log: logged(null, what) }) });
+  return rows[0];
+}
+async function patchCase(c: any, f: any, what: string) {
+  const rows = await db("switch_cases?id=eq." + c.id, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ ...f, log: logged(c, what), updated_at: new Date().toISOString() }) });
+  return rows && rows[0] ? rows[0] : { ...c, ...f };
+}
+async function caseById(userId: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id || ""))) throw new ToolError("That isn't a switch ID. my_switches lists them.");
+  let rows: any[] = [];
+  try { rows = await casesOf(userId, "&id=eq." + id); } catch (e) { throw new ToolError(NO_CASES); }
+  if (!rows.length) throw new ToolError("Couldn't find that switch. my_switches lists them.");
+  return rows[0];
+}
+const niceDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Europe/London" });
+const daysSince = (t: string | null) => (t ? Math.floor((Date.now() - Date.parse(t)) / 86400000) : 0);
+// After an email is sent for a case: waiting for a reply, and when to chase.
+async function caseSent(w: Who, kind: string, pre: any, f: { title: string; provider: string; to: string; subject: string }) {
+  const chaseOn = addDays(ukDay(), CHASE_DAYS[kind] || 7);
+  const fields = { provider: f.provider, recipient_email: f.to, status: "waiting_reply", last_subject: f.subject, last_sent_at: new Date().toISOString(), check_on: chaseOn,
+    next_step: "Wait for their reply (it goes to your inbox). If nothing by " + niceDay(chaseOn) + ", send a polite chase." };
+  const what = "Sent \"" + f.subject + "\" to " + f.to;
+  try {
+    const c = pre || (await openCaseOf(w.user_id, kind));
+    const out = c ? await patchCase(c, fields, what) : await newCase(w.user_id, { kind, title: f.title, ...fields }, what);
+    return { case_id: out.id, tracked: "Tracked in my_switches; chase from " + chaseOn + " if there's no reply." };
+  } catch (e) {
+    console.log("mcp: case not saved", String(e)); // the email still went
+    return null;
+  }
+}
+// Record a switch in their answers (and mark the matching switches done).
+async function recordSwitch(w: Who, area: string, provider: string) {
+  const s = needSnap(w);
+  if (area === "energy" && s.switches && s.switches.energy && s.switches.energy.bill_payer === "someone else") throw new ToolError("Someone else chooses their supplier, so Act 2 is confirmed by them: use ask_bill_payer_to_switch.");
+  const rows = await db("survey_responses?select=survey_data&user_id=eq." + w.user_id);
+  if (!rows || !rows.length) throw new ToolError("They haven't saved a survey yet. They can take it at " + SITE);
+  const data = rows[0].survey_data || {};
+  let what = "";
+  const snap = JSON.parse(JSON.stringify(s));
+  if (area === "bank") {
+    const b = pick(s.banks || [], clean(provider, 80), "bank");
+    data.banking = { ...(data.banking || {}), bank: b.key };
+    if (snap.switches && snap.switches.bank) { snap.switches.bank.current = b; snap.switches.bank.done = b.rating === "Very good"; }
+    what = "Their bank is now " + b.name + " (rated " + (b.rating || "unrated").toLowerCase() + " for fossil-fuel finance).";
+  } else if (area === "pension") {
+    const p = pick(s.pensions || [], clean(provider, 80), "pension provider");
+    data.banking = { ...(data.banking || {}), pensionProvider: p.key };
+    if (snap.switches && snap.switches.pension) snap.switches.pension.current = p;
+    what = "Their pension provider is now " + p.name + ".";
+  } else {
+    data.energy = { ...(data.energy || {}), greenTariff: true };
+    if (snap.switches && snap.switches.energy) { snap.switches.energy.green_tariff = true; snap.switches.energy.done = true; }
+    what = "They're now on a 100% renewable electricity tariff.";
+  }
+  await db("survey_responses?user_id=eq." + w.user_id, { method: "PATCH", body: JSON.stringify({ survey_data: data, updated_at: new Date().toISOString() }) });
+  await db("ai_snapshots?user_id=eq." + w.user_id, { method: "PATCH", body: JSON.stringify({ data: snap }) }).catch(() => null);
+  const kinds = area === "bank" ? ["bank"] : area === "energy" ? ["energy_new", "energy_tariff"] : ["pension"];
+  try {
+    const open = await casesOf(w.user_id, "&kind=in.(" + kinds.join(",") + ")&status=in.(" + OPEN_STATUSES.join(",") + ")");
+    for (const c of open) await patchCase(c, { status: "done", check_on: null, next_step: "Done." }, "Switch recorded: " + what);
+  } catch (e) { /* no switch tracking yet */ }
+  return what;
 }
 
 // ---------- the commute ----------
@@ -290,33 +379,10 @@ async function callTool(w: Who, name: string, args: any) {
     return out;
   }
   if (name === "record_switch") {
-    const s = needSnap(w);
     const area = String(args.area || "");
     if (!["bank", "pension", "energy"].includes(area)) throw new ToolError("Choose bank, pension or energy.");
-    if (area === "energy" && s.switches && s.switches.energy && s.switches.energy.bill_payer === "someone else") throw new ToolError("Someone else chooses their supplier, so Act 2 is confirmed by them: use ask_bill_payer_to_switch.");
-    const rows = await db("survey_responses?select=survey_data&user_id=eq." + w.user_id);
-    if (!rows || !rows.length) throw new ToolError("They haven't saved a survey yet. They can take it at " + SITE);
-    const data = rows[0].survey_data || {};
-    let what = "";
-    const snap = JSON.parse(JSON.stringify(s));
-    if (area === "bank") {
-      const b = pick(s.banks || [], clean(args.provider, 80), "bank");
-      data.banking = { ...(data.banking || {}), bank: b.key };
-      if (snap.switches && snap.switches.bank) { snap.switches.bank.current = b; snap.switches.bank.done = b.rating === "Very good"; }
-      what = "Their bank is now " + b.name + " (rated " + (b.rating || "unrated").toLowerCase() + " for fossil-fuel finance).";
-    } else if (area === "pension") {
-      const p = pick(s.pensions || [], clean(args.provider, 80), "pension provider");
-      data.banking = { ...(data.banking || {}), pensionProvider: p.key };
-      if (snap.switches && snap.switches.pension) snap.switches.pension.current = p;
-      what = "Their pension provider is now " + p.name + ".";
-    } else {
-      data.energy = { ...(data.energy || {}), greenTariff: true };
-      if (snap.switches && snap.switches.energy) { snap.switches.energy.green_tariff = true; snap.switches.energy.done = true; }
-      what = "They're now on a 100% renewable electricity tariff.";
-    }
-    await db("survey_responses?user_id=eq." + w.user_id, { method: "PATCH", body: JSON.stringify({ survey_data: data, updated_at: new Date().toISOString() }) });
-    await db("ai_snapshots?user_id=eq." + w.user_id, { method: "PATCH", body: JSON.stringify({ data: snap }) }).catch(() => null);
-    return { recorded: true, what, note: "Their footprint and Acts update the next time they open CO2 Counter (" + SITE + "#/habits)." };
+    const what = await recordSwitch(w, area, String(args.provider || ""));
+    return { recorded: true, what, note: "Their footprint and Acts update the next time they open CO2 Counter (" + SITE + "#/habits). Any open switch for this is marked done." };
   }
   if (name === "find_my_mp") {
     const pc = pcOf(args.postcode);
@@ -348,11 +414,13 @@ async function callTool(w: Who, name: string, args: any) {
         next: "Show them this email exactly as it will be sent. Only call write_to_mp again with send: true once they've read it and said to send it." };
     }
     if (await sentSince(w.user_id, "mp", 7 * 86400000)) throw new ToolError("They've already sent a letter to their MP this week. They can send another after a week.");
+    const pre = args.case_id ? await caseById(w.user_id, String(args.case_id)) : null;
     await sendEmail({ to: [mp.email], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
     await sendCopy(w.email, mp.name, subject, full, htmlFor(full));
     await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "mp" }) });
     await db("act_verifications", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates" }, body: JSON.stringify({ user_id: w.user_id, act: "mobilise" }) });
-    return { sent: true, to: mp.name, copy_sent_to: w.email, note: "Act 6 is done. MPs usually reply within a few weeks." };
+    const tracked = await caseSent(w, "mp", pre, { title: "Letter to " + mp.name, provider: mp.name + " MP", to: mp.email, subject });
+    return { sent: true, to: mp.name, copy_sent_to: w.email, note: "Act 6 is done. MPs usually reply within a few weeks.", ...(tracked || {}) };
   }
   if (name === "ask_bill_payer_to_switch") {
     const s = needSnap(w);
@@ -370,6 +438,7 @@ async function callTool(w: Who, name: string, args: any) {
     }
     if (!w.email) throw new ToolError("Their account has no email address for replies. They can send it from CO2 Counter instead.");
     if ((await sentSince(w.user_id, "energy", 86400000)) >= 3) throw new ToolError("They've sent three of these today. Try again tomorrow.");
+    const pre = args.case_id ? await caseById(w.user_id, String(args.case_id)) : null;
     const tokRows = await db("energy_asks?select=token&user_id=eq." + w.user_id);
     let token = tokRows && tokRows[0] && tokRows[0].token;
     if (!token) {
@@ -384,7 +453,8 @@ async function callTool(w: Who, name: string, args: any) {
     await sendEmail({ to: [to], reply_to: w.email, subject, text, html }, who);
     await sendCopy(w.email, to, subject, message + footer, htmlFor(message + footer));
     await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "energy" }) });
-    return { sent: true, to, note: "Act 2 completes when they tap the link to confirm they've switched." };
+    const tracked = await caseSent(w, "bill_payer", pre, { title: "Ask " + to + " to switch to renewable electricity", provider: to, to, subject });
+    return { sent: true, to, note: "Act 2 completes when they tap the link to confirm they've switched.", ...(tracked || {}) };
   }
   if (name === "plan_commute") {
     const home = pcOf(args.home_postcode), work = pcOf(args.work_postcode);
@@ -421,29 +491,44 @@ async function callTool(w: Who, name: string, args: any) {
     const todo = (n: number) => a(n).state === "to do";
     const kg = (n: number) => (a(n).kg_per_year ? " It could cut about " + Number(a(n).kg_per_year).toLocaleString("en-GB") + " kg of CO₂e a year." : "");
     const sw = s.switches || {}, steps: any[] = [];
-    const add = (ask: string, then: string, act?: number) => steps.push({ ask, if_yes: then, ...(act ? { act } : {}) });
-    if (todo(1)) {
-      const bank = sw.bank && sw.bank.current && sw.bank.current.rating !== "Very good";
-      if (bank || !sw.bank || !sw.bank.current) add("Shall I help you move your money to a greener bank" + (sw.bank && sw.bank.current ? ", away from " + sw.bank.current.name : "") + "?" + kg(1), "get_switch_options (bank): talk through the options, send them to the one they pick, and record_switch once they've switched.", 1);
-      if (sw.pension && sw.pension.pot_gbp > 0) add("Shall I write to your pension scheme asking to move your pension into its climate-focused fund?", "Ask for the scheme's or HR's email (and member number if they have it), draft it, email_pension_scheme with send: false, show it, and send when they say yes.", 1);
+    const add = (ask: string, then: string, extra: any = {}) => steps.push({ ask, if_yes: then, ...extra });
+    // 1. Switches under way: overdue replies to chase, and steps waiting on them.
+    let all: any[] = [], tracking = true;
+    try { all = await casesOf(w.user_id); } catch (e) { tracking = false; }
+    const cases = all.filter((c: any) => OPEN_STATUSES.includes(c.status));
+    const today = ukDay();
+    const openKind = (k: string) => cases.some((c: any) => c.kind === k);
+    for (const c of cases) {
+      const due = !!c.check_on && c.check_on <= today;
+      if (c.status === "waiting_reply" && due && c.recipient_email && (c.chases || 0) < 3) add("No reply yet from " + c.provider + " about \"" + c.title + "\" (sent " + daysSince(c.last_sent_at) + " days ago). Shall I send a polite chase?", "Ask first whether a reply came. If not: chase_switch (case " + c.id + ") with send: false, show it, and send when they say yes. If it did: update_switch with what happened.", { case_id: c.id });
+      else if (c.status === "waiting_on_you" && due) add("Have you done this yet: " + (c.next_step || c.title) + "?", "If it's complete: update_switch (case " + c.id + ") status done, which records it. If they're stuck, help (with a browser you can fill in the sign-up with them). If not yet: update_switch with check_again_in_days.", { case_id: c.id });
+      else if (c.status === "open") add("Shall we carry on with \"" + c.title + "\"? Next: " + (c.next_step || "the next step") + ".", "Do the next step for case " + c.id + ".", { case_id: c.id });
     }
-    if (todo(2)) {
-      if (sw.energy && sw.energy.bill_payer === "someone else") add("Shall I write to whoever pays your energy bills, asking them to switch to 100% renewable electricity?", "Ask who and their email, draft it in their voice, ask_bill_payer_to_switch with send: false, show it, and send when they say yes.", 2);
-      else add("Shall I help you switch to a 100% renewable electricity tariff?" + kg(2), "get_switch_options (energy): talk through the options, send them to the supplier, and record_switch once they've switched.", 2);
+    // 2. Switches not started yet.
+    if (todo(1) && !openKind("bank") && !(sw.bank && sw.bank.current && sw.bank.current.rating === "Very good")) add("Shall I help you move your money to a greener bank" + (sw.bank && sw.bank.current ? ", away from " + sw.bank.current.name : "") + "? I'll track it until it's done." + kg(1), "get_switch_options (bank), help them choose, start_switch (bank) with their pick, then walk them through the sign-up (or fill it in with them if you can use a browser).", { act: 1 });
+    if (todo(2) && sw.energy && sw.energy.bill_payer === "someone else") {
+      if (!openKind("bill_payer")) add("Shall I write to whoever pays your energy bills, asking them to switch to 100% renewable electricity?", "Ask who and their email, draft it in their voice, ask_bill_payer_to_switch with send: false, show it, and send when they say yes. If it's their landlord, that's the right tool too.", { act: 2 });
+    } else if (todo(2) && !openKind("energy_new") && !openKind("energy_tariff")) {
+      add("Shall I get you onto 100% renewable electricity? I can ask your current supplier for its green tariff, or help you switch to a greener supplier." + kg(2), "Ask which they'd prefer. Current supplier: start_switch (energy_tariff, their supplier), then email_energy_supplier. New supplier: get_switch_options (energy), start_switch (energy_new), and help them sign up.", { act: 2 });
     }
-    if (todo(3)) add("Would you like to try swapping a meat day for a plant-based one this week?" + kg(3), "Help them pick the day and a meal idea. Once it's a regular thing, update_answers (meals_by_day).", 3);
-    if (todo(4)) add("Shall I compare greener ways for you to get to work?" + kg(4), "Ask for their home and work postcodes, plan_commute, talk through what's realistic, and update_answers (commute_days) if they change how they travel.", 4);
-    if (todo(6)) add("Shall I help you write to your MP about something that matters to you locally?", "Ask their postcode, find_my_mp, ask what matters most, draft a short letter about their area, write_to_mp with send: false, show it, and send when they say yes.", 6);
+    if (sw.pension && sw.pension.pot_gbp > 0 && !all.some((c: any) => c.kind === "pension")) add("Shall I ask your pension scheme to move your pension into its climate-focused fund?", "start_switch (pension, their scheme), ask for the scheme's or HR's email (and member number), draft it, email_pension_scheme with send: false, show it, and send when they say yes.", { act: 1 });
+    if (!all.some((c: any) => c.kind === "landlord")) add("Do you rent? I can email your landlord or letting agent about insulation, draught-proofing or a green energy tariff.", "If they rent: ask what matters most, start_switch (landlord), draft it, email_landlord with send: false, show it, and send when they say yes.");
+    if (todo(6) && !openKind("mp")) add("Shall I help you write to your MP about something that matters to you locally?", "Ask their postcode, find_my_mp, ask what matters most, draft a short letter about their area, write_to_mp with send: false, show it, and send when they say yes.", { act: 6 });
+    // 3. Everything else.
+    if (todo(4)) add("Shall I compare greener ways for you to get to work?" + kg(4), "Ask for their home and work postcodes, plan_commute, talk through what's realistic, and update_answers (commute_days) if they change how they travel.", { act: 4 });
+    if (todo(3)) add("Would you like to try swapping a meat day for a plant-based one this week?" + kg(3), "Help them pick the day and a meal idea. Once it's a regular thing, update_answers (meals_by_day).", { act: 3 });
     if (todo(7)) {
       const inv = s.invite || {};
-      add("Shall I help you invite friends to CO2 Counter? " + (inv.friends_finished || 0) + " of 7 have taken the survey so far.", "get_invite, then write a short personal message for each friend they name, with their link, for them to send.", 7);
+      add("Shall I help you invite friends to CO2 Counter? " + (inv.friends_finished || 0) + " of 7 have taken the survey so far.", "get_invite, then write a short personal message for each friend they name, with their link, for them to send.", { act: 7 });
     }
     let habits: any = null;
     try { habits = habitSummary(s, await habitDays(w.user_id, addDays(ukDay(), -2))); } catch (e) { habits = null; }
     if ((s.habits || []).length && habits && !habits.ticked_today.length) add("Did you do any of your daily habits today? I can tick them for you.", "get_daily_habits, ask which, and log_daily_habit for each.");
-    if (s.weekly_email_on === false) add("Would you like a short email each week with your next Act?", "set_weekly_email with on: true.");
+    if (s.weekly_email_on === false) add("Would you like a short email each week with your next switch?", "set_weekly_email with on: true.");
     return {
       steps,
+      switches_in_progress: cases.length,
+      ...(tracking ? {} : { note: NO_CASES }),
       all_acts_done: acts.length > 0 && acts.every((x: any) => x.state === "done"),
       how_to_use: "Ask the first question as a simple yes or no. Yes: do it. No: ask the next one. One at a time.",
       ...asOf(w),
@@ -527,10 +612,13 @@ async function callTool(w: Who, name: string, args: any) {
     }
     if (!w.email) throw new ToolError("Their account has no email address for replies. They can send it from their own email instead.");
     if ((await sentSince(w.user_id, "pension", 86400000)) >= 3) throw new ToolError("They've sent three of these today. Try again tomorrow.");
+    const pre = args.case_id ? await caseById(w.user_id, String(args.case_id)) : null;
     await sendEmail({ to: [to], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
     await sendCopy(w.email, to, subject, full, htmlFor(full));
     await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "pension" }) });
-    return { sent: true, to, note: "Replies go to them. Once they've moved, record_switch (pension) records it." };
+    const scheme = clean(args.scheme_name, 80) || (pre && pre.provider) || to.split("@")[1] || "their scheme";
+    const tracked = await caseSent(w, "pension", pre, { title: "Climate fund with " + scheme, provider: scheme, to, subject });
+    return { sent: true, to, note: "Replies go to them. If they move to a different provider, record_switch (pension) records it.", ...(tracked || {}) };
   }
   if (name === "get_invite") {
     const s = needSnap(w);
@@ -556,6 +644,162 @@ async function callTool(w: Who, name: string, args: any) {
       throw new ToolError("The weekly email isn't set up yet.");
     }
     return { weekly_email: on ? "on" : "off", note: on ? "They'll get their next Act by email once a week, from CO2 Counter." : "No more weekly emails." };
+  }
+  if (name === "my_switches") {
+    let rows: any[] = [];
+    try { rows = await casesOf(w.user_id); } catch (e) { throw new ToolError(NO_CASES); }
+    const today = ukDay();
+    const recent = rows.filter((c: any) => OPEN_STATUSES.includes(c.status) || daysSince(c.updated_at) <= 90);
+    return {
+      switches: recent.map((c: any) => ({
+        case_id: c.id, kind: c.kind, title: c.title, with: c.provider, status: c.status, next_step: c.next_step, check_on: c.check_on,
+        chase_due: c.status === "waiting_reply" && !!c.check_on && c.check_on <= today && (c.chases || 0) < 3, chases_sent: c.chases || 0,
+        last_sent: c.last_sent_at ? String(c.last_sent_at).slice(0, 10) : null, history: (c.log || []).slice(-4),
+      })),
+      ...(recent.length ? {} : { none: "No switches yet. get_next_steps suggests where to start." }),
+    };
+  }
+  if (name === "start_switch") {
+    const s = needSnap(w);
+    const kind = String(args.kind || "");
+    if (!CASE_STARTS.includes(kind)) throw new ToolError("Kinds: bank, energy_new, energy_tariff, pension, landlord, mp.");
+    const sw = s.switches || {};
+    const prov = clean(args.provider, 80);
+    const use = (s.answers && s.answers.energy) || {};
+    let f: any, plan: any = {}, link = "";
+    if (kind === "bank") {
+      const b = pick(s.banks || [], prov, "bank");
+      const opt = ((sw.bank && sw.bank.options) || []).find((o: any) => norm(o.name) === norm(b.name));
+      link = opt ? opt.url : "";
+      f = { title: "Move to " + b.name, provider: b.name, status: "waiting_on_you", check_on: addDays(ukDay(), 3), next_step: "Open a " + b.name + " current account and choose to switch your old one (the Current Account Switch Service)" };
+      plan = { steps: ["Open a current account with " + b.name + (link ? " (" + link + ")" : "") + " and choose to switch your old account when asked.", "Pick a switch date: your balance, direct debits, standing orders and salary move automatically, in 7 working days, guaranteed.", "Your old account closes on the switch date, and payments to it are redirected for 3 years."],
+        have_ready: ["Photo ID and your address history", "Your old account's sort code and account number, for the switch form (no need to share these in chat)"] };
+    } else if (kind === "energy_new") {
+      if (sw.energy && sw.energy.bill_payer === "someone else") throw new ToolError("Someone else chooses their supplier: use ask_bill_payer_to_switch.");
+      const opts = ((sw.energy && sw.energy.options) || []).map((o: any) => ({ ...o, key: o.name }));
+      const o = pick(opts, prov, "supplier CO2 Counter suggests");
+      link = o.url;
+      f = { title: "Switch to " + o.name, provider: o.name, status: "waiting_on_you", check_on: addDays(ukDay(), 4), next_step: "Sign up with " + o.name + " on a 100% renewable tariff" };
+      plan = { steps: ["Get a quote and sign up at " + o.url + " on a 100% renewable tariff.", "The new supplier arranges everything with the old one. It usually takes about 5 working days, and the power never goes off.", "Give a meter reading when they ask, around switch day."],
+        have_ready: ["Address and postcode", "Roughly what they use: CO2 Counter has " + (use.electricity_kwh_month || "?") + " kWh electricity and " + (use.gas_kwh_month || "?") + " kWh gas a month", "Bank details for the direct debit"] };
+    } else if (kind === "energy_tariff") {
+      if (sw.energy && sw.energy.bill_payer === "someone else") throw new ToolError("Someone else chooses their supplier: use ask_bill_payer_to_switch.");
+      if (!prov) throw new ToolError("Say who their current energy supplier is.");
+      f = { title: "Green tariff with " + prov, provider: prov, status: "open", next_step: "Email " + prov + " asking to move to its 100% renewable tariff (email_energy_supplier)" };
+      plan = { steps: ["Many suppliers can move them to a renewable tariff without switching supplier: sometimes in their app or online account in a minute, otherwise by asking.", "CO2 Counter can email them for you (email_energy_supplier) and chase if there's no reply."], have_ready: ["Their account number (on a bill)", prov + "'s customer service email (on its website or a bill)"] };
+    } else if (kind === "pension") {
+      const p = prov || (sw.pension && sw.pension.current && sw.pension.current.name) || "";
+      if (!p) throw new ToolError("Say which pension scheme (or which employer's scheme).");
+      f = { title: "Climate fund with " + p, provider: p, status: "open", next_step: "Email " + p + " (or HR) asking to move to its climate-focused fund (email_pension_scheme)" };
+      plan = { steps: ["Most schemes have a climate-focused or ethical fund. Some let you switch online in minutes; otherwise ask them.", "CO2 Counter can email the scheme or HR for you (email_pension_scheme) and chase."], have_ready: ["The scheme's or HR's email address", "Their member or policy number (never a National Insurance number)"],
+        note: "CO2 Counter shows options and sends their own request, but can't advise which fund is right for them." };
+    } else if (kind === "landlord") {
+      f = { title: "Ask " + (prov || "the landlord") + " about green improvements", provider: prov || "Landlord", status: "open", next_step: "Email the landlord or letting agent (email_landlord)" };
+      plan = { steps: ["Ask what matters most: a renewable tariff, insulation, draught-proofing, better heating or a smart meter.", "CO2 Counter emails the landlord or agent for them (email_landlord) and chases if there's no reply."], have_ready: ["The landlord's or letting agent's email address"] };
+    } else {
+      f = { title: "Letter to their MP", provider: "MP", status: "open", next_step: "Find the MP (find_my_mp), ask what matters most, then write_to_mp" };
+      plan = { steps: ["find_my_mp with their postcode", "Ask what matters most to them locally and draft a short letter", "write_to_mp: show it, and send when they say yes"] };
+    }
+    let c: any;
+    try {
+      c = await openCaseOf(w.user_id, kind);
+      if (c && norm(c.provider || "") !== norm(f.provider || "")) c = await patchCase(c, f, "Changed to " + f.title);
+      if (!c) c = await newCase(w.user_id, { kind, ...f }, "Started: " + f.title);
+    } catch (e) { throw new ToolError(NO_CASES); }
+    return {
+      case_id: c.id, title: c.title, status: c.status, next_step: c.next_step, ...plan, ...(link ? { link } : {}),
+      ...(kind === "bank" || kind === "energy_new" ? { browser_help: "If you can use a web browser, offer to fill in the sign-up with them" + (link ? " at " + link : "") + ": they enter their own identity, bank and payment details. Never ask for passwords. Afterwards, update_switch with check_again_in_days, then done once it's complete." } : {}),
+    };
+  }
+  if (name === "update_switch") {
+    const c = await caseById(w.user_id, String(args.case_id || ""));
+    const st = args.status != null ? String(args.status) : "";
+    if (st && ![...OPEN_STATUSES, "done", "closed"].includes(st)) throw new ToolError("Statuses: open, waiting_on_you, waiting_reply, done, closed.");
+    const note = clean(args.note, 300);
+    const days = args.check_again_in_days != null ? Math.max(1, Math.min(90, Math.round(Number(args.check_again_in_days) || 7))) : 0;
+    const fields: any = {};
+    if (st) fields.status = st;
+    if (note && st !== "done" && st !== "closed") fields.next_step = note;
+    if (st === "done" || st === "closed") { fields.check_on = null; fields.next_step = st === "done" ? "Done." : "Closed."; }
+    else if (days) fields.check_on = addDays(ukDay(), days);
+    else if (st === "waiting_on_you" || st === "waiting_reply") fields.check_on = addDays(ukDay(), 7);
+    if (!Object.keys(fields).length) throw new ToolError("Say what changed: a status, a note or when to check again.");
+    const out = await patchCase(c, fields, note || "Status: " + st);
+    let recorded = "";
+    if (st === "done") {
+      try {
+        if (c.kind === "bank") recorded = await recordSwitch(w, "bank", c.provider || "");
+        else if (c.kind === "energy_new" || c.kind === "energy_tariff") recorded = await recordSwitch(w, "energy", "");
+      } catch (e) { recorded = e instanceof ToolError ? "Not recorded in their answers: " + e.message : ""; }
+    }
+    return { case_id: out.id, title: out.title, status: out.status, next_step: out.next_step, check_on: out.check_on, ...(recorded ? { recorded } : {}) };
+  }
+  if (name === "chase_switch") {
+    const c = await caseById(w.user_id, String(args.case_id || ""));
+    if (!c.recipient_email || !c.last_subject) throw new ToolError("Nothing has been emailed for this switch yet, so there's nothing to chase.");
+    if (c.status === "done" || c.status === "closed") throw new ToolError("This switch is " + c.status + ".");
+    const wait = c.kind === "mp" ? 14 : 5, since = daysSince(c.last_sent_at);
+    if (since < wait) throw new ToolError("It's only been " + since + " days since the last email. Chase from " + addDays(String(c.last_sent_at).slice(0, 10), wait) + ".");
+    if ((c.chases || 0) >= 3) throw new ToolError("They've chased three times already. Suggest phoning or writing to them, or another route.");
+    const who = clean(args.name, 80), message = clean(args.message, 3000);
+    letterChecks(who, message);
+    const subject = "Re: " + String(c.last_subject).replace(/^(Re:\s*)+/i, "");
+    const footer = "\n\n--\nSent with CO2 Counter (" + SITE + ") on behalf of " + who + ". Replies go straight to them.";
+    let full = message + "\n\n" + who + footer;
+    if (c.kind === "bill_payer") {
+      const tok = await db("energy_asks?select=token&user_id=eq." + w.user_id).catch(() => []);
+      if (tok && tok[0]) full = message + "\n\nOnce we've switched, please tap this link to let " + who + " know (no account needed):\n" + SITE + "#/confirm/energy?t=" + tok[0].token + "\n\n" + who + footer;
+    }
+    if (args.send !== true) return { preview: true, to: c.recipient_email, subject, email: full, next: "Show them this exactly as it will be sent. Only call again with send: true once they say to send it." };
+    if (!w.email) throw new ToolError("Their account has no email address for replies.");
+    if ((await sentSince(w.user_id, "chase", 86400000)) >= 5) throw new ToolError("They've sent five chasers today. Try again tomorrow.");
+    await sendEmail({ to: [c.recipient_email], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
+    await sendCopy(w.email, c.recipient_email, subject, full, htmlFor(full));
+    await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "chase" }) });
+    const next = addDays(ukDay(), CHASE_DAYS[c.kind] || 7);
+    const out = await patchCase(c, { chases: (c.chases || 0) + 1, last_sent_at: new Date().toISOString(), status: "waiting_reply", check_on: next, next_step: "Wait for their reply. Chase again from " + niceDay(next) + " if needed." }, "Chased " + c.recipient_email);
+    return { sent: true, to: c.recipient_email, chases_sent: out.chases, check_again: next };
+  }
+  if (name === "email_energy_supplier") {
+    const s = needSnap(w);
+    if (s.switches && s.switches.energy && s.switches.energy.bill_payer === "someone else") throw new ToolError("Someone else chooses their supplier: use ask_bill_payer_to_switch.");
+    const supplier = clean(args.supplier_name, 80), to = clean(args.to_email, 200).toLowerCase(), who = clean(args.name, 80), message = clean(args.message, 5000);
+    const acct = clean(args.account_number, 30).replace(/[^A-Za-z0-9 -]/g, ""), addr = clean(args.supply_address, 200);
+    if (!supplier) throw new ToolError("Say which supplier.");
+    if (!EMAIL.test(to)) throw new ToolError("Check the supplier's email address.");
+    if (w.email && to === w.email.toLowerCase()) throw new ToolError("That's their own email address: it needs to go to the supplier.");
+    letterChecks(who, message);
+    const subject = "Request: moving my account to your 100% renewable tariff" + (acct ? " (account " + acct + ")" : "");
+    const footer = "\n\n--\nSent with CO2 Counter (" + SITE + ") on behalf of " + who + ", the account holder. Please reply to them directly.";
+    const full = message + "\n\n" + who + (addr ? "\n" + addr : "") + (acct ? "\nAccount number: " + acct : "") + footer;
+    if (args.send !== true) return { preview: true, to, subject, email: full, replies_go_to: w.email, next: "Show them this exactly as it will be sent. Only call again with send: true once they say to send it." };
+    if (!w.email) throw new ToolError("Their account has no email address for replies.");
+    if ((await sentSince(w.user_id, "supplier", 86400000)) >= 3) throw new ToolError("They've sent three of these today. Try again tomorrow.");
+    const pre = args.case_id ? await caseById(w.user_id, String(args.case_id)) : null;
+    await sendEmail({ to: [to], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
+    await sendCopy(w.email, to, subject, full, htmlFor(full));
+    await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "supplier" }) });
+    const tracked = await caseSent(w, "energy_tariff", pre, { title: "Green tariff with " + supplier, provider: supplier, to, subject });
+    return { sent: true, to, note: "Replies go to them. Once the tariff has changed, update_switch (done) records it.", ...(tracked || {}) };
+  }
+  if (name === "email_landlord") {
+    const to = clean(args.to_email, 200).toLowerCase(), who = clean(args.name, 80), message = clean(args.message, 5000);
+    const landlord = clean(args.landlord_name, 80) || "the landlord", addr = clean(args.address, 200);
+    if (!EMAIL.test(to)) throw new ToolError("Check the landlord's or letting agent's email address.");
+    if (w.email && to === w.email.toLowerCase()) throw new ToolError("That's their own email address: it needs to go to the landlord or agent.");
+    letterChecks(who, message);
+    const subject = clean(args.subject, 120) || "A request about energy at " + (addr || "the property");
+    const footer = "\n\n--\nSent with CO2 Counter (" + SITE + ") on behalf of " + who + ". Replies go straight to them.";
+    const full = message + "\n\n" + who + (addr ? "\n" + addr : "") + footer;
+    if (args.send !== true) return { preview: true, to, subject, email: full, replies_go_to: w.email, next: "Show them this exactly as it will be sent. Only call again with send: true once they say to send it." };
+    if (!w.email) throw new ToolError("Their account has no email address for replies.");
+    if ((await sentSince(w.user_id, "landlord", 86400000)) >= 3) throw new ToolError("They've sent three of these today. Try again tomorrow.");
+    const pre = args.case_id ? await caseById(w.user_id, String(args.case_id)) : null;
+    await sendEmail({ to: [to], reply_to: w.email, subject, text: full, html: htmlFor(full) }, who);
+    await sendCopy(w.email, to, subject, full, htmlFor(full));
+    await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "landlord" }) });
+    const tracked = await caseSent(w, "landlord", pre, { title: "Ask " + landlord + " about green improvements", provider: landlord, to, subject });
+    return { sent: true, to, note: "Replies go to them.", ...(tracked || {}) };
   }
   throw new ToolError("Unknown tool: " + name);
 }

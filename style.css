@@ -9382,3 +9382,17 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 @media (max-width: 640px) { .ai-row { margin-top: 12px; padding: 14px; border-radius: 20px; } .ai-row-body { padding-left: 0; } }
 @media (prefers-color-scheme: dark) { .ai-row-head p { color: #cbc7be; } .ai-row-ic { background: rgba(127, 163, 174, 0.16); color: #9fc3d6; } }
 .hb3 > .ai-row, .hbf > .ai-row { margin-left: 0; margin-right: 0; }
+/* My Habits: switches the assistant is handling */
+.ai-cases { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.ai-case { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(46, 42, 34, 0.04); border-left: 3px solid var(--viz-them, #b9c6b0); }
+.ai-case b { display: block; font-size: 14px; }
+.ai-case-st { display: block; margin-top: 2px; font-size: 12px; font-weight: 800; color: var(--ink-3, #5c5649); }
+.ai-case small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--ink-faint, #8a8273); }
+.ai-case.waiting_on_you, .ai-case.due { border-left-color: var(--rank-1, #d9a21f); }
+.ai-case.waiting_on_you .ai-case-st, .ai-case.due .ai-case-st { color: var(--rank-1-deep, #7a5608); }
+.ai-case.done { border-left-color: var(--viz-good, #2e6b3a); opacity: 0.75; }
+.ai-case.done .ai-case-st { color: var(--viz-good-text, #2e6b3a); }
+.ai-case.closed { opacity: 0.55; }
+.ai-case-acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.ai-case-acts .link-btn { font-size: 13px; }
+@media (prefers-color-scheme: dark) { .ai-case { background: rgba(236, 235, 233, 0.05); } .ai-case-st { color: #cbc7be; } .ai-case small { color: #a8a194; } }

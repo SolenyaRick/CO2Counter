@@ -6268,8 +6268,8 @@
     if (!c.allowed && !CONNECTOR_PAYMENT_LINK) return "";
     const on = !!(c.allowed && c.link_at);
     const head =
-      '<div class="ai-row-head"><span class="ai-row-ic" aria-hidden="true">' + icon("chat") + '</span><div class="min0 grow"><h2 id="hb-ai" class="display">Do your Acts with AI</h2>' +
-      "<p>" + (on ? "On: Claude or ChatGPT can suggest your next Act, ask yes or no, and do it with you." : "Connect CO2 Counter to Claude or ChatGPT: it suggests your next Act, asks yes or no, and does it with you.") + "</p></div>" +
+      '<div class="ai-row-head"><span class="ai-row-ic" aria-hidden="true">' + icon("chat") + '</span><div class="min0 grow"><h2 id="hb-ai" class="display">Your switching assistant</h2>' +
+      "<p>" + (on ? "On: Claude or ChatGPT handles your greener switches with you, sends the emails (once you say yes) and chases replies." : "Connect CO2 Counter to Claude or ChatGPT: it handles your bank, energy and pension switches with you, emails your supplier, landlord or MP, and chases replies.") + "</p></div>" +
       (c.allowed
         ? '<button type="button" class="notif-switch' + (on ? " on" : "") + '" role="switch" aria-checked="' + on + '" aria-labelledby="hb-ai" data-action="' + (on ? "ai-remove" : "ai-new") + '"><span></span></button>'
         : "") + "</div>";
@@ -6287,8 +6287,35 @@
       body = '<div class="chip-row"><a class="btn btn-green btn-sm" href="' + CLAUDE_START + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
         '<a class="link-btn" href="#/account">Set up another assistant</a></div>';
     }
+    if (c.allowed) body += casesListHtml();
     return '<section class="glass ai-row" aria-labelledby="hb-ai">' + head + (body ? '<div class="ai-row-body">' + body + "</div>" : "") +
       (ui.connectorErr ? '<p class="auth-note error" role="alert">' + esc(ui.connectorErr) + "</p>" : "") + "</section>";
+  }
+  // Switches the assistant is handling (switch_cases): what's next for each,
+  // and done or close by hand. Loaded for people with the connector.
+  const CASE_STATUS = { open: "In progress", waiting_on_you: "Your turn", waiting_reply: "Waiting for a reply", done: "Done", closed: "Closed" };
+  function loadCases() {
+    if (!sb || !currentUser || (ui.cases && ui.cases.loading)) return;
+    ui.cases = { loading: true };
+    sb.from("switch_cases").select("id, kind, title, provider, status, next_step, check_on, last_sent_at, chases, updated_at").order("updated_at", { ascending: false }).limit(20)
+      .then(({ data, error }) => {
+        ui.cases = error ? { missing: true } : { rows: data || [] };
+        if (["/habits", "/check-in"].includes(currentPath())) render();
+      }, () => { ui.cases = { missing: true }; });
+  }
+  function casesListHtml() {
+    if (!ui.cases) loadCases();
+    const rows = ((ui.cases && ui.cases.rows) || []).filter((c) => !["done", "closed"].includes(c.status) || Date.now() - Date.parse(c.updated_at) < 14 * 864e5);
+    if (!rows.length) return "";
+    const day = (d) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const today = localDay(new Date());
+    return '<ul class="ai-cases" aria-label="Your switches">' + rows.map((c) => {
+      const open = !["done", "closed"].includes(c.status);
+      const due = open && c.check_on && c.check_on <= today;
+      return '<li class="ai-case ' + c.status + (due ? " due" : "") + '"><div class="min0 grow"><b>' + esc(c.title) + '</b><span class="ai-case-st">' + CASE_STATUS[c.status] + (due ? " · check now" : c.check_on && open ? " · " + day(c.check_on) : "") + "</span>" +
+        (open && c.next_step ? "<small>" + esc(c.next_step) + "</small>" : "") + "</div>" +
+        (open ? '<div class="ai-case-acts"><button type="button" class="link-btn" data-action="case-done" data-id="' + c.id + '">Done</button><button type="button" class="link-btn muted" data-action="case-close" data-id="' + c.id + '">Close</button></div>' : "") + "</li>";
+    }).join("") + "</ul>";
   }
   // Account (website only): buy it, make your private link, and set it up.
   function connectorCard() {
@@ -6302,8 +6329,8 @@
     let body;
     if (!c.allowed) {
       body =
-        '<p class="ai-p">Connect CO2 Counter to Claude, ChatGPT or another AI assistant, and do your Acts by chatting.</p>' +
-        '<ul class="ai-perks"><li>' + icon("check") + "Helps you pick a greener bank, pension or energy tariff, and records the switch</li><li>" + icon("check") + "Writes to your MP with you about what matters in your area. Nothing is sent until you say so</li><li>" + icon("check") + "Compares ways to get to work from your postcodes, and what's realistic for you</li><li>" + icon("check") + "Knows your footprint, Acts and habits, and can tick a habit for you</li><li>" + icon("check") + "A private link you can reset or remove at any time</li></ul>" +
+        '<p class="ai-p">Your switching assistant: connect CO2 Counter to Claude, ChatGPT or another AI assistant, and it does the legwork of your greener switches with you.</p>' +
+        '<ul class="ai-perks"><li>' + icon("check") + "Helps you move your bank, pension and energy, tracks each switch and chases replies until it's done</li><li>" + icon("check") + "Emails your energy supplier, pension scheme, landlord or MP for you. Nothing is sent until you say yes</li><li>" + icon("check") + "Compares ways to get to work from your postcodes, and what's realistic for you</li><li>" + icon("check") + "Knows your footprint, Acts and habits, and can tick a habit for you</li><li>" + icon("check") + "A private link you can reset or remove at any time</li></ul>" +
         '<a class="btn btn-green ai-buy" href="' + esc(connectorPayUrl()) + '">' + icon("link") + " Get the AI connector" + (CONNECTOR_PRICE_TEXT ? " · " + esc(CONNECTOR_PRICE_TEXT) : "") + "</a>" +
         '<p class="ai-fine">Secure payment by Stripe. Cancel any time. Come back here afterwards to make your link.</p>';
     } else if (ui.connectorSecret) {
@@ -11337,7 +11364,7 @@
             "<strong>Home-screen widget (app only)</strong>: your streak, today's habits and this week's totals are copied to the widget on your phone, and stay on your phone.",
             "<strong>Notifications (app only)</strong>: Sunday reminders and daily habit reminders are scheduled on your phone, and nothing about them is sent to us. If you turn on notifications about friends' activity, we store your phone's push token (an address Apple gives your phone for notifications) until you turn them off, sign out or delete your account.",
             "<strong>Weekly email (website, optional)</strong>: if you switch on the weekly email, we keep that choice, your next Act and what it would save (worked out from your answers), and when we last emailed you. Each email has an unsubscribe link, and you can switch it off on the Account page at any time. The legal basis is your consent.",
-            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves, your daily habits, your bank, pension and energy options and your commute) for the assistant you connect to read, and a scrambled (hashed) copy of your link. If you ask it to, your assistant can tick habits, update your answers (such as your commute, food or home) and record a switch (your new bank, pension provider or green tariff), turn the weekly email on or off, and send a letter to your MP, a message to whoever pays your energy bills or a request to your pension scheme or HR, which goes the same way as letters sent from the app (below), only once you've approved it. Postcodes you give it are looked up with postcodes.io and Parliament's members service and aren't saved. What you share with your assistant, and what it reads, goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
+            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves, your daily habits, your bank, pension and energy options and your commute) for the assistant you connect to read, and a scrambled (hashed) copy of your link. If you ask it to, your assistant can tick habits, update your answers (such as your commute, food or home) and record a switch (your new bank, pension provider or green tariff), turn the weekly email on or off, and send a letter to your MP, or a request to your energy supplier, pension scheme, landlord, HR or whoever pays your energy bills, which goes the same way as letters sent from the app (below), only once you've approved it. Each switch or request is kept as a record you can see on My Habits (who it's with, the address it went to, what's been sent and when, and what's next) so it can be followed up; you can close any of them, and they're deleted with your account. Postcodes you give it are looked up with postcodes.io and Parliament's members service and aren't saved. What you share with your assistant, and what it reads, goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
             "<strong>Reports and blocks</strong>: if you report someone or a group, we keep the report (the reason, anything you add, and the name at the time) so we can review it. If you block someone, we keep that so they can't contact you. The person you report or block isn't told.",
             "<strong>Partner link clicks</strong>: if you're signed in and open one of the partner sites we suggest (such as an energy supplier or bank), we record which link you opened and whether it was an affiliate link, once per link.",
             "<strong>Support details</strong>: if you choose to support CO2 Counter, the status and renewal date of your support and a reference to your customer record at Stripe. We never see or store your card details.",
@@ -11423,7 +11450,7 @@
             "CO2 Counter is free to use, including the survey, your full results, tips and guides. You can optionally support it for <strong>£2 a year</strong>, paid through Stripe. Supporting doesn't change what you can use.",
             "Support <strong>renews automatically each year</strong> until you cancel. You can cancel at any time with <em>Manage subscription</em> on the Account page.",
             "If we change the price, we'll tell you at least 30 days before your next renewal, and you can cancel before it applies.",
-            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures, tick your daily habits, update your answers, record switches you've made, and send letters you've approved to your MP, your energy bill payer or your pension scheme. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
+            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures, tick your daily habits, update your answers, keep track of your switches, and send and follow up letters and requests you've approved (to your MP, energy supplier, pension scheme, landlord or energy bill payer). It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
             "<strong>Refunds:</strong> if you change your mind, email us within 14 days of joining or renewing and we'll refund that payment in full.",
             "Deleting your account doesn't cancel your subscription. Please cancel it first.",
           ]),
@@ -13483,6 +13510,7 @@
       ui.aboutYou = null;
       ui.connector = null;
       ui.connectorSecret = "";
+      ui.cases = null;
       // The next person to use this device shouldn't see these answers.
       lsRemove(KEY_SURVEY);
       lsRemove(KEY_HB_LEVEL);
@@ -13767,6 +13795,29 @@
     "ai-copy": async (el) => {
       const inp = document.getElementById("ai-link");
       try { await navigator.clipboard.writeText(inp.value); el.innerHTML = icon("check") + " Copied"; } catch (e) { inp.select(); }
+    },
+    "case-done": async (el) => {
+      const id = el.dataset.id, c = ((ui.cases && ui.cases.rows) || []).find((x) => x.id === id);
+      const { error } = await sb.rpc("set_case_status", { p_id: id, p_status: "done" }).then((x) => x, (e) => ({ error: e }));
+      if (error) { ui.flash = "Couldn't update that just now. Please try again."; render(); return; }
+      if (c) c.status = "done";
+      // A finished bank or energy switch goes into your answers too.
+      if (c && survey && survey.completedAt) {
+        const norm = (t) => String(t || "").toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+        const bank = c.kind === "bank" ? D.BANKS.find((b) => norm(b.label) === norm(c.provider)) : null;
+        if (bank) { survey.banking = { ...survey.banking, bank: bank.key }; surveyChanged(); }
+        if (c.kind === "energy_new" || c.kind === "energy_tariff") { survey.energy = { ...survey.energy, greenTariff: true }; surveyChanged(); }
+        ui.flash = bank ? "Done: you're with " + bank.label.replace(/^The /, "") + " now." : c.kind === "energy_new" || c.kind === "energy_tariff" ? "Done: you're on a renewable tariff now." : "Marked done.";
+      }
+      render();
+    },
+    "case-close": async (el) => {
+      if (!confirm("Close this switch? Your assistant will stop following it up.")) return;
+      const id = el.dataset.id, c = ((ui.cases && ui.cases.rows) || []).find((x) => x.id === id);
+      const { error } = await sb.rpc("set_case_status", { p_id: id, p_status: "closed" }).then((x) => x, (e) => ({ error: e }));
+      if (error) { ui.flash = "Couldn't update that just now. Please try again."; render(); return; }
+      if (c) c.status = "closed";
+      render();
     },
     "ai-done": () => {
       ui.connectorSecret = "";

@@ -457,6 +457,29 @@ Until the SQL is run, the switch and the offer don't appear.
 
 ## AI connector (MCP, paid, website)
 
+**It's a switching assistant first.** Each switch or request (a greener
+bank, a new supplier or green tariff, a pension fund, a landlord or bill
+payer, an MP) is a tracked case in `switch_cases`: `start_switch` opens one
+with a plan, the email tools send requests for the person (always previewed,
+sent only on a yes) and tie them to the case, `chase_switch` follows up an
+overdue reply ("Re:" to the same address, up to three times),
+`update_switch` records what's happened (done also records a bank or green
+tariff in their answers), and `my_switches` lists them. `get_next_steps`
+leads with switches under way (overdue replies, steps waiting on them), then
+switches not started, then everything else. My Habits shows the switches
+with Done and Close, and the weekly email lists them.
+
+What it can't do: open a new bank account or sign someone up with a new
+supplier. Those need the person (identity checks and payment). The case
+gives their assistant the link, steps and what to have ready, so an
+assistant that can use a browser (Claude in Chrome, ChatGPT's agent) can fill
+in the form with them. Completing energy switches for people would need a
+partnership with an auto-switching service.
+
+Setup for switching: run `supabase/2026-12-switch-cases.sql` (after
+`2026-12-ai-connector.sql`), redeploy `mcp`, and redeploy `weekly-next-act`
+if it's deployed (so the weekly email lists switches).
+
 A paid extra: people connect CO2 Counter to Claude, ChatGPT, Cursor or another
 AI assistant through an MCP server (the `mcp` Edge Function). Its tools:
 
