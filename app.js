@@ -170,6 +170,7 @@
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.6-5.1A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
     link: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -6235,7 +6236,7 @@
     ui.connector = { loading: true };
     sb.rpc("my_connector").then(({ data, error }) => {
       ui.connector = error || !data ? { missing: true } : data;
-      if (currentPath() === "/account") render();
+      if (["/account", "/habits", "/check-in"].includes(currentPath())) render();
     }, () => { ui.connector = { missing: true }; });
   }
   const connectorPayUrl = () => {
@@ -6254,6 +6255,40 @@
       '<p class="xs muted">Then just say <i>"What\'s my next Act?"</i>: it suggests one thing at a time and asks yes or no, and does it if you say yes. In Claude you can also pick <i>Do my next Act</i> from CO2 Counter in the + menu. Or ask things like <i>"Help me write to my MP about buses"</i> or <i>"What\'s the best way for me to get to work?"</i></p>' +
       "</details>"
     );
+  }
+  const CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("Using CO2 Counter, what's my next Act? Ask me one yes-or-no question at a time.");
+  // My Habits (website only): the AI connector as a switch. On makes your
+  // private link (and shows it once, with how to add it); off removes it.
+  // The same state and actions as the Account card.
+  function connectorHabitsRow() {
+    if (isNativeApp() || !currentUser || !survey || !survey.completedAt) return "";
+    if (!ui.connector) loadConnector();
+    const c = ui.connector || {};
+    if (c.loading || c.missing) return "";
+    if (!c.allowed && !CONNECTOR_PAYMENT_LINK) return "";
+    const on = !!(c.allowed && c.link_at);
+    const head =
+      '<div class="ai-row-head"><span class="ai-row-ic" aria-hidden="true">' + icon("chat") + '</span><div class="min0 grow"><h2 id="hb-ai" class="display">Do your Acts with AI</h2>' +
+      "<p>" + (on ? "On: Claude or ChatGPT can suggest your next Act, ask yes or no, and do it with you." : "Connect CO2 Counter to Claude or ChatGPT: it suggests your next Act, asks yes or no, and does it with you.") + "</p></div>" +
+      (c.allowed
+        ? '<button type="button" class="notif-switch' + (on ? " on" : "") + '" role="switch" aria-checked="' + on + '" aria-labelledby="hb-ai" data-action="' + (on ? "ai-remove" : "ai-new") + '"><span></span></button>'
+        : "") + "</div>";
+    let body = "";
+    if (!c.allowed) {
+      body = '<a class="btn btn-green btn-sm" href="#/account">' + "Get the AI connector" + (CONNECTOR_PRICE_TEXT ? " · " + esc(CONNECTOR_PRICE_TEXT) : "") + " " + icon("arrowRight") + "</a>";
+    } else if (ui.connectorSecret) {
+      body =
+        '<p class="ai-p"><b>Your private link.</b> Copy it now: it\'s only shown once. Then in Claude: Settings → Connectors → <i>Add custom connector</i>, and paste it.</p>' +
+        '<div class="ai-link"><input class="input" id="ai-link" readonly value="' + esc(connectorLink(ui.connectorSecret)) + '" aria-label="Your private connector link" />' +
+        '<button type="button" class="btn btn-green btn-sm" data-action="ai-copy">' + icon("copy") + " Copy</button></div>" +
+        '<div class="chip-row mt-2"><a class="btn btn-outline btn-sm" href="' + CLAUDE_START + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
+        '<button type="button" class="link-btn" data-action="ai-done">I\'ve saved it</button></div>';
+    } else if (on) {
+      body = '<div class="chip-row"><a class="btn btn-green btn-sm" href="' + CLAUDE_START + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
+        '<a class="link-btn" href="#/account">Set up another assistant</a></div>';
+    }
+    return '<section class="glass ai-row" aria-labelledby="hb-ai">' + head + (body ? '<div class="ai-row-body">' + body + "</div>" : "") +
+      (ui.connectorErr ? '<p class="auth-note error" role="alert">' + esc(ui.connectorErr) + "</p>" : "") + "</section>";
   }
   // Account (website only): buy it, make your private link, and set it up.
   function connectorCard() {
@@ -6282,7 +6317,7 @@
       body =
         '<p class="ai-p">Your link was made on ' + esc(day(c.link_at)) + (c.used_at ? " and last used on " + esc(day(c.used_at)) : ", and hasn\'t been used yet") + "." +
         (c.paid_until ? " Renews on " + esc(day(c.paid_until)) + "." : "") + "</p>" + connectorHowTo("") +
-        '<div class="chip-row mt-3"><a class="btn btn-green btn-sm" href="https://claude.ai/new?q=' + encodeURIComponent("Using CO2 Counter, what's my next Act? Ask me one yes-or-no question at a time.") + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
+        '<div class="chip-row mt-3"><a class="btn btn-green btn-sm" href="' + CLAUDE_START + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
         '<button type="button" class="btn btn-outline btn-sm" data-action="ai-new">' + icon("refresh") + " Make a new link</button>" +
         '<button type="button" class="btn btn-outline btn-sm" data-action="ai-remove">Remove</button>' +
         (c.paid_until && STRIPE_PORTAL_URL ? '<a class="btn btn-outline btn-sm" href="' + esc(STRIPE_PORTAL_URL) + '" target="_blank" rel="noopener">Manage subscription</a>' : "") + "</div>" +
@@ -6693,7 +6728,7 @@
     hbSheetBuild = null;
     return (
       '<div class="container hb-page hb2 hb3' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
-      party + (ready ? "" : hbStartCard()) + '<div class="hb3-top-row">' + hero + spot + "</div>" + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() +
+      party + (ready ? "" : hbStartCard()) + '<div class="hb3-top-row">' + hero + spot + "</div>" + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
       '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section>" + badges +
 
@@ -8033,7 +8068,7 @@
       '<div class="min0 hbf-lv"><h1 class="display">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " of 7 acts done</span></h1><span>Level " + (lv + 1) + " · " + (nextLv ? toNext + " to " + nextLv[1] : "Top level") + (rankTop(ui.rank) ? " · Top " + rankTop(ui.rank) + "%" : "") + "</span></div>" +
       (ready && toSave >= 0.5 ? '<div class="hbf-togo"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year to go</span></div>" : "") + '<span class="hbf-strip-go" aria-hidden="true">' + icon("chevronRight") + "</span></a>" +
       // While a new badge offers the next Act, the bar waits until it's dismissed.
-      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() +
+      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +

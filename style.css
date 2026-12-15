@@ -9369,3 +9369,16 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .ai-tag { padding: 4px 10px; border-radius: 999px; background: rgba(46, 42, 34, 0.07); color: var(--ink-3, #5c5649); font: 800 11px/1 var(--font); letter-spacing: 0.04em; text-transform: uppercase; }
 .ai-tag.on { background: color-mix(in srgb, var(--viz-you, #2e6b3a) 14%, transparent); color: var(--viz-good-text, #2e6b3a); }
 @media (prefers-color-scheme: dark) { .ai-p { color: #cbc7be; } .ai-p b { color: #f1ede4; } .ai-fine { color: #a8a194; } .ai-tag { background: rgba(236, 235, 233, 0.08); color: #cbc7be; } }
+
+/* My Habits: the AI connector switch (website) */
+.ai-row { margin-top: 16px; padding: 16px 18px; border-radius: 24px; }
+.ai-row-head { display: flex; align-items: center; gap: 12px; }
+.ai-row-ic { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--cat-commute, #346da8) 14%, transparent); color: var(--cat-commute, #346da8); }
+.ai-row-ic .icon { width: 22px; height: 22px; }
+.ai-row h2 { margin: 0; font-size: 17px; line-height: 1.2; }
+.ai-row-head p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--ink-3, #5c5649); }
+.ai-row-body { margin-top: 12px; padding-left: 54px; }
+.ai-row-body .chip-row { align-items: center; gap: 10px; }
+@media (max-width: 640px) { .ai-row { margin-top: 12px; padding: 14px; border-radius: 20px; } .ai-row-body { padding-left: 0; } }
+@media (prefers-color-scheme: dark) { .ai-row-head p { color: #cbc7be; } .ai-row-ic { background: rgba(127, 163, 174, 0.16); color: #9fc3d6; } }
+.hb3 > .ai-row, .hbf > .ai-row { margin-left: 0; margin-right: 0; }
