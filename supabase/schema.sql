@@ -3320,3 +3320,13 @@ end;
 $$;
 revoke all on function public.connector_log_habit(uuid, text) from public, anon, authenticated;
 grant execute on function public.connector_log_habit(uuid, text) to service_role;
+
+-- Emails the assistant sends to a pension scheme or HR (shown in full first,
+-- a few a day), counted alongside MP letters and energy asks.
+do $$
+begin
+  if to_regclass('public.letters_sent') is not null then
+    alter table public.letters_sent drop constraint if exists letters_sent_kind_check;
+    alter table public.letters_sent add constraint letters_sent_kind_check check (kind in ('mp', 'energy', 'pension'));
+  end if;
+end $$;

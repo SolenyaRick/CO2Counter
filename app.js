@@ -6199,6 +6199,18 @@
         options: links("commute"),
       },
       mp_letter_sent: !!act(6).done,
+      // Your answers, so the assistant can change one when something changes.
+      answers: {
+        summaries: STEPS.map((st) => ({ part: STEP_TAB[st.key], answers: answerSummary(st.key, survey).join(" · ") })),
+        meals: { diet: (survey.meals || {}).diet || "", by_day: DAYS.reduce((o, d) => ((o[d] = (survey.meals || {})[d] || null), o), {}), week_mix: (survey.meals || {}).weekMix || null, eat_out_per_week: (survey.meals || {}).eatOut || 0 },
+        energy: { electricity_kwh_month: Math.round(e.electricityKwh || 0), gas_kwh_month: Math.round(e.gasKwh || 0), people_at_home: e.household || 1, green_tariff: !!e.greenTariff },
+        pets: { dogs: (survey.pets || {}).dogs || 0, cats: (survey.pets || {}).cats || 0 },
+        money: { savings_gbp: Math.round(b.amount || 0), pension_pot_gbp: Math.round(b.pensionPot || 0) },
+      },
+      meal_options: D.MEAL_OPTIONS.map((o) => ({ key: o.key, label: o.label })),
+      diets: D.DIETS.map((x) => ({ key: x.key, label: x.label })),
+      invite: { link: inviteLink(), friends_finished: Math.min(7, (ui.actsInfo && ui.actsInfo.finished) || 0), friends_joined: Math.min(7, (ui.actsInfo && ui.actsInfo.joined) || 0) },
+      weekly_email_on: ui.weekly && "on" in ui.weekly ? !!ui.weekly.on : null,
     };
   }
   let aiSnapTimer = 0;
@@ -6239,7 +6251,8 @@
       "<li><b>ChatGPT</b>: Settings → Apps &amp; Connectors → Advanced, turn on developer mode, then create a connector with your link and no authentication.</li>" +
       "<li><b>Claude Code</b>: " + code("claude mcp add --transport http co2-counter " + (link || "YOUR-LINK")) + "</li>" +
       "<li><b>Cursor and others</b>: add an MCP server of type HTTP (streamable) with your link.</li></ol>" +
-      '<p class="xs muted">Then ask things like <i>"Help me switch to a greener bank"</i>, <i>"Help me write to my MP about buses"</i>, <i>"What\'s the best way for me to get to work?"</i> or <i>"Log a meat-free day."</i></p></details>'
+      '<p class="xs muted">Then just say <i>"What\'s my next Act?"</i>: it suggests one thing at a time and asks yes or no, and does it if you say yes. In Claude you can also pick <i>Do my next Act</i> from CO2 Counter in the + menu. Or ask things like <i>"Help me write to my MP about buses"</i> or <i>"What\'s the best way for me to get to work?"</i></p>' +
+      "</details>"
     );
   }
   // Account (website only): buy it, make your private link, and set it up.
@@ -6269,7 +6282,8 @@
       body =
         '<p class="ai-p">Your link was made on ' + esc(day(c.link_at)) + (c.used_at ? " and last used on " + esc(day(c.used_at)) : ", and hasn\'t been used yet") + "." +
         (c.paid_until ? " Renews on " + esc(day(c.paid_until)) + "." : "") + "</p>" + connectorHowTo("") +
-        '<div class="chip-row mt-3"><button type="button" class="btn btn-outline btn-sm" data-action="ai-new">' + icon("refresh") + " Make a new link</button>" +
+        '<div class="chip-row mt-3"><a class="btn btn-green btn-sm" href="https://claude.ai/new?q=' + encodeURIComponent("Using CO2 Counter, what's my next Act? Ask me one yes-or-no question at a time.") + '" target="_blank" rel="noopener">Start in Claude ' + icon("arrowRight") + "</a>" +
+        '<button type="button" class="btn btn-outline btn-sm" data-action="ai-new">' + icon("refresh") + " Make a new link</button>" +
         '<button type="button" class="btn btn-outline btn-sm" data-action="ai-remove">Remove</button>' +
         (c.paid_until && STRIPE_PORTAL_URL ? '<a class="btn btn-outline btn-sm" href="' + esc(STRIPE_PORTAL_URL) + '" target="_blank" rel="noopener">Manage subscription</a>' : "") + "</div>" +
         '<p class="ai-fine">A new link stops the old one straight away. Remove also deletes the summary your assistant reads.</p>';
@@ -11288,7 +11302,7 @@
             "<strong>Home-screen widget (app only)</strong>: your streak, today's habits and this week's totals are copied to the widget on your phone, and stay on your phone.",
             "<strong>Notifications (app only)</strong>: Sunday reminders and daily habit reminders are scheduled on your phone, and nothing about them is sent to us. If you turn on notifications about friends' activity, we store your phone's push token (an address Apple gives your phone for notifications) until you turn them off, sign out or delete your account.",
             "<strong>Weekly email (website, optional)</strong>: if you switch on the weekly email, we keep that choice, your next Act and what it would save (worked out from your answers), and when we last emailed you. Each email has an unsubscribe link, and you can switch it off on the Account page at any time. The legal basis is your consent.",
-            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves, your daily habits, your bank, pension and energy options and your commute) for the assistant you connect to read, and a scrambled (hashed) copy of your link. If you ask it to, your assistant can tick habits and record a switch (your new bank, pension provider or green tariff) in your answers, and send a letter to your MP or a message to whoever pays your energy bills, which goes the same way as letters sent from the app (below), only once you've approved it. Postcodes you give it are looked up with postcodes.io and Parliament's members service and aren't saved. What you share with your assistant, and what it reads, goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
+            "<strong>AI connector (website, optional, paid)</strong>: if you buy it and make a link, we keep a summary of your results (your footprint, the 7 Acts, your biggest moves, your daily habits, your bank, pension and energy options and your commute) for the assistant you connect to read, and a scrambled (hashed) copy of your link. If you ask it to, your assistant can tick habits, update your answers (such as your commute, food or home) and record a switch (your new bank, pension provider or green tariff), turn the weekly email on or off, and send a letter to your MP, a message to whoever pays your energy bills or a request to your pension scheme or HR, which goes the same way as letters sent from the app (below), only once you've approved it. Postcodes you give it are looked up with postcodes.io and Parliament's members service and aren't saved. What you share with your assistant, and what it reads, goes to its provider (such as Anthropic or OpenAI) under their own terms. Removing the link on the Account page deletes the summary. The legal basis is our contract with you.",
             "<strong>Reports and blocks</strong>: if you report someone or a group, we keep the report (the reason, anything you add, and the name at the time) so we can review it. If you block someone, we keep that so they can't contact you. The person you report or block isn't told.",
             "<strong>Partner link clicks</strong>: if you're signed in and open one of the partner sites we suggest (such as an energy supplier or bank), we record which link you opened and whether it was an affiliate link, once per link.",
             "<strong>Support details</strong>: if you choose to support CO2 Counter, the status and renewal date of your support and a reference to your customer record at Stripe. We never see or store your card details.",
@@ -11374,7 +11388,7 @@
             "CO2 Counter is free to use, including the survey, your full results, tips and guides. You can optionally support it for <strong>£2 a year</strong>, paid through Stripe. Supporting doesn't change what you can use.",
             "Support <strong>renews automatically each year</strong> until you cancel. You can cancel at any time with <em>Manage subscription</em> on the Account page.",
             "If we change the price, we'll tell you at least 30 days before your next renewal, and you can cancel before it applies.",
-            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures, tick your daily habits, record switches you've made, and send letters you've approved to your MP or your energy bill payer. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
+            "<strong>AI connector:</strong> an optional, separate paid subscription on the website that lets an AI assistant you choose read your figures, tick your daily habits, update your answers, record switches you've made, and send letters you've approved to your MP, your energy bill payer or your pension scheme. It renews until you cancel, the same way as support, and the refund rule below applies to it too. What your assistant does with your figures is up to it and its provider; the figures are the same estimates as in CO2 Counter.",
             "<strong>Refunds:</strong> if you change your mind, email us within 14 days of joining or renewing and we'll refund that payment in full.",
             "Deleting your account doesn't cancel your subscription. Please cancel it first.",
           ]),

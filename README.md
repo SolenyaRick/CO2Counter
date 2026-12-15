@@ -474,6 +474,23 @@ AI assistant through an MCP server (the `mcp` Edge Function). Its tools:
 - **Commute:** `plan_commute` compares ways to work from two postcodes:
   distance, CO₂ a day and a year, rough journey times and what's realistic.
 - **Habits:** `log_daily_habit` ticks a habit for today.
+- **What to do next:** `get_next_steps` gives the person's next actions in
+  Act order, each as a ready-made yes-or-no question with what to do on a
+  yes. The server's instructions tell the assistant to lead with these, one
+  at a time, whenever a chat starts without a specific request.
+- **Keeping answers current:** `update_answers` changes their commute (km
+  and how they travel each day), food (a whole diet or each day), home
+  energy, pets or money. Daily habit choices and flights stay in the app
+  (habit choices are stored on each device).
+- **Pension:** `email_pension_scheme` asks their scheme or HR to move them to
+  the climate-focused fund (preview first, three a day).
+- **Act 7 and the weekly email:** `get_invite` (their invite link and
+  progress, for personal messages they send themselves) and
+  `set_weekly_email`.
+
+Ready-made prompts (in Claude's + menu under CO2 Counter): **Do my next
+Act**, **Weekly check-in** and **Write to my MP**. The Account card also has
+a **Start in Claude** button that opens Claude with a starter message.
 
 Letters use the same sender, limits and copy-to-you as `send-letter`, so the
 `mcp` function also needs `RESEND_API_KEY` (already set). Postcodes aren't
