@@ -75,7 +75,18 @@ function nextOf(r: Row): number {
   return 0;
 }
 
-function mailFor(r: Row, oneClick: string) {
+// Switches the person's AI assistant is handling (switch_cases), if any.
+type Case = { title: string; status: string; next_step: string | null; check_on: string | null };
+async function openCases(userId: string): Promise<Case[]> {
+  try {
+    return (await db("switch_cases?select=title,status,next_step,check_on&user_id=eq." + userId + "&status=in.(open,waiting_on_you,waiting_reply)&order=check_on.asc.nullslast&limit=4")) || [];
+  } catch (e) {
+    return []; // no switch tracking yet
+  }
+}
+const CASE_WORDS: Record<string, string> = { open: "In progress", waiting_on_you: "Your turn", waiting_reply: "Waiting for a reply" };
+
+function mailFor(r: Row, oneClick: string, cases: Case[] = []) {
   const n = nextOf(r);
   if (!n || !ACTS[n]) return null;
   const act = ACTS[n];
@@ -98,6 +109,7 @@ function mailFor(r: Row, oneClick: string) {
     "",
     "You've done " + done + " of the 7 Acts.",
     "",
+    ...(cases.length ? ["Your switches:", ...cases.map((c) => "- " + c.title + ": " + (CASE_WORDS[c.status] || c.status) + (c.next_step ? ". " + c.next_step : "")), "", "See them on My Habits: " + habits, ""] : []),
     "--",
     "You're getting this weekly email because you switched it on in CO2 Counter.",
     "Unsubscribe: " + unsub,
@@ -120,6 +132,11 @@ function mailFor(r: Row, oneClick: string) {
     '<tr><td style="padding:22px 4px 0;font-size:15px;line-height:1.55">' + (first ? "Hi " + esc(first) + "," : "Hi,") + "<br><br>" + esc(act.how) + "</td></tr>" +
     '<tr><td style="padding:22px 4px"><a href="' + habits + '" style="display:inline-block;background:#2B3F28;color:#F6F1E6;text-decoration:none;font-weight:800;font-size:15px;padding:14px 22px;border-radius:14px">Open your next Act &rarr;</a></td></tr>' +
     '<tr><td style="padding:0 4px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:10px;font-size:14px;color:#5C5649">You\'ve done ' + done + " of the 7 Acts</td>" + dots + "</tr></table></td></tr>" +
+    (cases.length
+      ? '<tr><td style="padding:24px 4px 0"><div style="font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#3F5B3A">Your switches</div>' +
+        cases.map((c) => '<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFFCF5;border-left:3px solid ' + (c.status === "waiting_on_you" ? "#D9A21F" : "#B9C6B0") + '"><div style="font-size:14px;font-weight:700">' + esc(c.title) + '</div><div style="font-size:12px;font-weight:700;color:#5C5649;margin-top:2px">' + esc(CASE_WORDS[c.status] || c.status) + "</div>" + (c.next_step ? '<div style="font-size:13px;color:#8A8273;margin-top:2px">' + esc(c.next_step) + "</div>" : "") + "</div>").join("") +
+        "</td></tr>"
+      : "") +
     '<tr><td style="padding:28px 4px 0"><div style="border-top:1px solid #E4DCCB;padding-top:14px;font-size:12px;line-height:1.5;color:#8A8273">' +
     "You're getting this weekly email because you switched it on in CO2 Counter. " +
     '<a href="' + unsub + '" style="color:#5C5649">Unsubscribe</a> · <a href="' + account + '" style="color:#5C5649">Email settings</a></div></td></tr>' +
@@ -134,7 +151,7 @@ function mailFor(r: Row, oneClick: string) {
 // (Resend refused this address), or throws when Resend itself is unavailable.
 async function sendOne(r: Row, oneClick: string): Promise<string> {
   if (/@privaterelay\.appleid\.com$/i.test(r.email) && env("WEEKLY_APPLE_RELAY") !== "1") return "skip";
-  const mail = mailFor(r, oneClick);
+  const mail = mailFor(r, oneClick, await openCases(r.user_id));
   if (!mail) return "skip";
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",

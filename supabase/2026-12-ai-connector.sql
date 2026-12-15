@@ -193,6 +193,6 @@ do $$
 begin
   if to_regclass('public.letters_sent') is not null then
     alter table public.letters_sent drop constraint if exists letters_sent_kind_check;
-    alter table public.letters_sent add constraint letters_sent_kind_check check (kind in ('mp', 'energy', 'pension'));
+    alter table public.letters_sent add constraint letters_sent_kind_check check (kind in ('mp', 'energy', 'pension', 'supplier', 'landlord', 'chase'));
   end if;
 end $$;
