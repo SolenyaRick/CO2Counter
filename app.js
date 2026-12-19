@@ -3418,6 +3418,8 @@
 
   // Big totals count up from zero the first time Results is shown.
   const countedUp = new Set();
+  let lastVizKey = "";
+  const KEY_WHERE_VIEW = "co2_where_view";
   function countUp() {
     app.querySelectorAll("[data-countup]").forEach((el) => {
       const to = Number(el.dataset.countup);
@@ -3426,7 +3428,7 @@
       const key = currentPath() + "|" + to;
       const seen = countedUp.has(key);
       countedUp.add(key);
-      if (seen || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      if ((seen && !document.body.classList.contains("viz-in")) || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
         el.textContent = kgFmt(to);
         return;
       }
@@ -4526,8 +4528,7 @@
     const cmp = ukComparison(fp);
     const budget = D.BUDGET_YEARLY;
     const uk = ukAverageByKey();
-    const animate = !ui.resultsSeen;
-    ui.resultsSeen = true;
+    const animate = !!ui.vizEnter;
     if (!ui.exampleMode) syncAiSnapshot();
     const t1 = (kg) => (kg / 1000).toFixed(1);
     const snapshots = getSnapshots();
@@ -4582,29 +4583,50 @@
       bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
       '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></section>' + inside + "</div>";
 
-    // Where it comes from (free for everyone).
+    // Where it comes from (free for everyone): bars with the typical UK
+    // figure as a slim bar under each, or a pie of how it splits.
     const max = Math.max(1, ...fp.breakdown.map((b) => Math.max(b.yearly, uk[b.key] || 0)));
-    const rows = fp.breakdown.map((b) => {
+    const info = fp.breakdown.map((b, i) => {
       const u = uk[b.key];
       const share = now ? Math.round((b.yearly / now) * 100) : 0;
-      const col = CAT_VAR(b.key);
       let diff = "", dcls = "";
       if (u == null) diff = "No UK figure";
       else if (Math.abs(b.yearly - u) < Math.max(50, u * 0.05)) diff = "About the same as typical";
       else { diff = t1(Math.abs(b.yearly - u)) + " t " + (b.yearly > u ? "above" : "below") + " typical"; dcls = b.yearly > u ? " up" : " down"; }
-      return '<li><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + ' kg a year. Open how to cut it">' +
-        '<span class="r3-ic" style="background:' + CAT_TILE(b.key) + '" aria-hidden="true">' + svgPath(SW_ICONS[b.key] || SW_ICONS.meals, 20) + "</span>" +
-        '<span class="r3-name"><b>' + esc(CAT_SHORT[b.key] || b.label) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
-        '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + col + '"></i>' +
-        (u != null ? '<b class="r3-ukmark wide" style="left:' + ((u / max) * 100).toFixed(1) + '%" title="Typical UK: ' + t1(u) + ' t"></b>' : "") + "</span></span>" +
-        '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
-        '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
-        '<span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></a></li>";
+      return { b, i, u, share, diff, dcls, name: CAT_SHORT[b.key] || b.label };
+    });
+    const ic = (k) => '<span class="r3-ic" style="background:' + CAT_TILE(k) + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
+    const rows = info.map(({ b, i, u, share, diff, dcls, name }) =>
+      '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
+      '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
+      '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + CAT_VAR(b.key) + '"></i></span>' +
+      (u != null ? '<span class="r3-uk" title="Typical UK resident: ' + t1(u) + ' t"><i style="width:' + Math.max(1, (u / max) * 100).toFixed(1) + '%"></i><small class="tnum">' + t1(u) + " t</small></span>" : '<span class="r3-uk none"><small>No UK figure</small></span>') + "</span>" +
+      '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
+      '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
+      '<span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></a></li>").join("");
+    let acc = 0;
+    const gap = info.length > 1 ? 0.6 : 0;
+    const segs = info.map(({ b, i, share, name }) => {
+      const len = now ? (b.yearly / now) * 100 : 0;
+      const dash = Math.max(0.2, len - gap);
+      const out = '<a href="' + catHref(b.key) + '" aria-label="' + esc(name) + ", " + share + '%"><circle class="r3-seg" style="--i:' + i + ";stroke:" + CAT_VAR(b.key) + '" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="' + dash.toFixed(2) + " " + (100 - dash).toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"></circle></a>';
+      acc += len;
+      return out;
     }).join("");
+    const pie =
+      '<div class="r3-pie"><figure class="r3-donut"><svg viewBox="0 0 100 100" role="img" aria-label="How your footprint splits"><circle class="r3-ring" cx="50" cy="50" r="38"></circle><g transform="rotate(-90 50 50)">' + segs + "</g></svg>" +
+      '<figcaption><b class="display tnum">' + t1(now) + ' t</b><span>a year</span></figcaption></figure>' +
+      '<ul class="r3-key">' + info.map(({ b, i, share, diff, dcls, name }) =>
+        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + CAT_VAR(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + share + '%</b><span class="tnum r3-key-t">' + t1(b.yearly) + " t</span></a></li>").join("") +
+      "</ul></div>";
+    const view = ui.whereView || lsGet(KEY_WHERE_VIEW, "bars");
     const where =
-      '<section class="r3-card r3-where" aria-labelledby="r3-where-h"><div class="r3-head"><div><h2 id="r3-where-h" class="r3-h2 display">Where it comes from</h2>' +
+      '<section class="r3-card r3-where' + (view === "pie" ? " show-pie" : "") + '" aria-labelledby="r3-where-h"><div class="r3-head"><div><h2 id="r3-where-h" class="r3-h2 display">Where it comes from</h2>' +
       '<p class="xs muted">Tap one to see what drives it and how to cut it.</p></div>' +
-      '<div class="r3-legend wide" aria-hidden="true"><span><i class="you"></i>You</span><span><i class="uk"></i>Typical UK resident</span></div></div><ul class="r3-cats">' + rows + "</ul></section>";
+      '<div class="r3-switch" role="group" aria-label="Show as"><button type="button" data-action="where-view" data-view="bars" aria-pressed="' + (view !== "pie") + '">' + svgPath("M4 6h11M4 12h16M4 18h7", 16) + "Bars</button>" +
+      '<button type="button" data-action="where-view" data-view="pie" aria-pressed="' + (view === "pie") + '">' + svgPath("M12 3a9 9 0 1 0 9 9h-9z M14.5 2.8A9 9 0 0 1 21.2 9.5H14.5z", 16) + "Pie</button></div></div>" +
+      '<div class="r3-view-bars"><div class="r3-legend" aria-hidden="true"><span><i class="you"></i>You</span><span><i class="uk"></i>Typical UK resident</span></div><ul class="r3-cats">' + rows + "</ul></div>" +
+      '<div class="r3-view-pie">' + pie + "</div></section>";
 
     // One next step, then (on a computer) the whole plan.
     const nextCard = ui.exampleMode || !next ? "" :
@@ -4683,9 +4705,9 @@
     const prev = fp.breakdown[(idx + n - 1) % n];
     const next = fp.breakdown[(idx + 1) % n];
     const sMax = Math.max(item.yearly, uk || 0, 1);
-    const bar = (label, v, cls, cut) =>
-      '<div class="cx-drop-row ' + cls + '"><div class="cx-drop-k"><span>' + label + (cut > 0.5 ? ' <em class="tnum">−' + kgFmt(cut) + " kg</em>" : "") + '</span><b class="display tnum">' + kgFmt(v) + ' kg</b></div>' +
-      '<div class="cx-drop-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i>' + (uk != null ? '<span class="r3-ukmark" style="left:' + ((uk / sMax) * 100).toFixed(1) + '%"></span>' : "") + "</div></div>";
+    const bar = (label, v, cls, cut, i) =>
+      '<div class="cx-drop-row ' + cls + '" style="--i:' + i + '"><div class="cx-drop-k"><span>' + label + (cut > 0.5 ? ' <em class="tnum">−' + kgFmt(cut) + " kg</em>" : "") + '</span><b class="display tnum">' + kgFmt(v) + ' kg</b></div>' +
+      '<div class="cx-drop-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i>' + (uk != null ? '<span class="cx-ref" style="left:' + ((uk / sMax) * 100).toFixed(1) + '%" aria-hidden="true"></span>' : "") + "</div></div>";
 
     const ukDiff =
       uk == null
@@ -4694,11 +4716,11 @@
           ? "About the same as a typical UK resident"
           : (item.yearly > uk ? Math.round((item.yearly / uk - 1) * 100) + "% more" : Math.round((1 - item.yearly / uk) * 100) + "% less") + " than a typical UK resident";
     const cmpRow = (cls, label, v) =>
-      '<div class="cx-cmp-row ' + cls + '"><span>' + label + '</span><span class="cx-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i></span><b class="tnum">' + kgFmt(v) + " kg</b></div>";
+      '<div class="cx-cmp-row ' + cls + '" style="--i:' + (cls === "you" ? 0 : 1) + '"><span>' + label + '</span><span class="cx-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i></span><b class="tnum">' + kgFmt(v) + " kg</b></div>";
     const strip =
       '<div class="cx-share"><div class="cx-share-k"><span>Share of your footprint</span><b class="display tnum">' + share + '%</b></div>' +
       '<div class="cx-strip" role="img" aria-label="' + share + '% of your total footprint">' +
-      fp.breakdown.map((b) => '<i class="' + (b.key === cat ? "on" : "") + '" style="flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + CAT_VAR(b.key) + '"></i>').join("") +
+      fp.breakdown.map((b, i) => '<i class="' + (b.key === cat ? "on" : "") + '" style="--i:' + i + ';flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + CAT_VAR(b.key) + '"></i>').join("") +
       "</div></div>";
 
     let html =
@@ -4707,7 +4729,7 @@
       '<header class="cat-hero cx-hero rise"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
       '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
       '<h1 class="cat-title display">' + esc(ex.title) + '</h1><p class="cat-why">' + esc(firstSentence(ex.why)) + "</p></div>" +
-      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum">' + kgFmt(item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
+      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum" data-countup="' + Math.round(item.yearly) + '">' + kgFmt(ui.vizEnter && item.yearly >= 1 ? 0 : item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
       '<p class="cat-yours">' + esc(categorySummary(cat)) + "</p>" +
       '<div class="cx-cmp">' + cmpRow("you", "You", item.yearly) + (uk != null ? cmpRow("uk", "Typical UK resident", uk) : "") + "</div>" +
       '<p class="cx-diff">' + esc(ukDiff) + "</p>" + strip + "</div></header>";
@@ -4738,12 +4760,12 @@
         })
         .join("") +
       "</ol>" + usefulLinksCard(cat) + "</section>" +
-      '<aside class="cat-aside"><section class="cat-drop cx-drop"><h3 class="display">What this could drop to</h3><div class="stack-3 mt-4">' +
-      bar("Now", item.yearly, "now", 0) +
-      bar("Realistic", Math.max(0, item.yearly - tip.saving), "real", tip.saving) +
-      bar("All the way", Math.max(0, item.yearly - tip.maxSaving), "all", tip.maxSaving) +
+      '<aside class="cat-aside"><section class="cat-drop cx-drop"><h3 class="display">What this could drop to</h3><div class="cx-drop-bars stack-3 mt-4">' +
+      bar("Now", item.yearly, "now", 0, 0) +
+      bar("Realistic", Math.max(0, item.yearly - tip.saving), "real", tip.saving, 1) +
+      bar("All the way", Math.max(0, item.yearly - tip.maxSaving), "all", tip.maxSaving, 2) +
       "</div>" +
-      (uk != null ? '<p class="cx-legend"><i></i>Typical UK resident: <b class="tnum">' + kgFmt(uk) + " kg</b></p>" : "") +
+      (uk != null ? '<p class="cx-legend"><i></i>Typical UK resident: <b class="tnum">' + kgFmt(uk) + " kg a year</b></p>" : "") +
       (tip.saving > 0.5 ? '<p class="xs muted mt-3">Realistic: ' + esc(tip.realisticLabel || tip.title) + ".</p>" : "") +
       "</section>" +
       (ex.fact ? '<section class="cat-fact"><span class="eyebrow">Good to know</span><p class="display">' + esc(ex.fact) + "</p></section>" : "") +
@@ -8170,7 +8192,7 @@
     return '<div class="a3-stages" role="img" aria-label="Your level: ' + HB_LEVELS[lv][1] + '">' +
       [start, start + 1, start + 2].map((i) => {
         const l = HB_LEVELS[i], at = l[0];
-        return '<span class="a3-stage' + (i === lv ? " on" : i < lv ? " past" : "") + '" aria-hidden="true">' + hbTree(l[1], "st") +
+        return '<span class="a3-stage' + (i === lv ? " on" : i < lv ? " past" : "") + '" style="--i:' + (i - start) + '" aria-hidden="true">' + hbTree(l[1], "st") +
           "<b>" + l[1] + "</b><small>" + (i === lv ? "You are here" : i < lv ? "Done" : "After " + at + (at === 1 ? " act" : " acts")) + "</small></span>";
       }).join("") + "</div>";
   }
@@ -8182,7 +8204,7 @@
     return '<a class="a3-band" href="#/habits/level" aria-label="Your level and badges: ' + HB_LEVELS[lv][1] + ", " + made + ' of 7 acts done">' +
       '<span class="a3-band-l"><span class="a3-lvl">' + HB_LEVELS[lv][1] + " · level " + (lv + 1) + "</span>" +
       '<span class="a3-count"><b class="display tnum">' + made + " of 7</b><span>acts done</span></span>" +
-      '<span class="a3-seg" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < made ? "on" : "") + '"></i>').join("") + "</span>" +
+      '<span class="a3-seg" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < made ? "on" : "") + '" style="--i:' + i + '"></i>').join("") + "</span>" +
       (ready && toSave >= 0.5 && now ? '<span class="a3-togo">Do the rest of acts 1 to 4: <b class="tnum">' + (now / 1000).toFixed(1) + ' t</b> → <b class="tnum a3-after">' + (Math.max(0, now - toSave) / 1000).toFixed(1) + " t</b> a year</span>" : "") +
       "</span>" + a3Stages(lv) + "</a>";
   }
@@ -12684,6 +12706,10 @@
 
   function render() {
     const path = currentPath();
+    // Charts animate when you arrive on a page, not on every redraw. A guide
+    // panel counts as the category page it opens over.
+    const vizKey = path.replace(/^\/guide\//, "/explainer/");
+    ui.vizEnter = vizKey !== lastVizKey;
     // Never draw a footprint that's missing a flight: wait for the full
     // airport list if a survey here uses one outside the built-in list.
     if ([survey, ui.draft, ui.prevSurvey].some(needsAirports)) {
@@ -12756,6 +12782,8 @@
     document.body.classList.toggle("calm", seenPaths.has(path));
     if (html !== spinner) seenPaths.add(path);
     app.innerHTML = glyphify(fillTokens(html));
+    document.body.classList.toggle("viz-in", !!ui.vizEnter && html !== spinner);
+    if (html !== spinner) lastVizKey = vizKey;
     const stepTabs = app.querySelector(".survey-v2 .section-tabs, .cat-v2 .section-tabs"), stepOn = stepTabs && stepTabs.querySelector(".on");
     if (stepOn) stepTabs.scrollLeft = stepOn.offsetLeft - (stepTabs.clientWidth - stepOn.offsetWidth) / 2;
     shellSync();
@@ -14111,6 +14139,19 @@
         if (navigator.share) await navigator.share({ url: inviteLink() });
         else { await navigator.clipboard.writeText(inviteLink()); ui.shareMsg = "Invite link copied. Paste it into a message."; render(); }
       } catch (e) {}
+    },
+    "where-view": (el) => {
+      const view = el.dataset.view === "pie" ? "pie" : "bars";
+      ui.whereView = view;
+      lsSet(KEY_WHERE_VIEW, view);
+      const card = el.closest(".r3-where");
+      if (!card) return render();
+      card.classList.toggle("show-pie", view === "pie");
+      card.querySelectorAll(".r3-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+      // Replay the chart's entrance so the switch feels like a transition.
+      card.classList.remove("viz-play");
+      void card.offsetWidth;
+      card.classList.add("viz-play");
     },
     "r3-inside": (el, e) => {
       if (e) e.preventDefault();
