@@ -4587,25 +4587,24 @@
     const rows = fp.breakdown.map((b) => {
       const u = uk[b.key];
       const share = now ? Math.round((b.yearly / now) * 100) : 0;
-      const lead = b === fp.breakdown[0];
-      const tone = b.key === biggest ? "honey" : lead ? "moss" : "sage";
+      const col = CAT_VAR(b.key);
       let diff = "", dcls = "";
       if (u == null) diff = "No UK figure";
       else if (Math.abs(b.yearly - u) < Math.max(50, u * 0.05)) diff = "About the same as typical";
       else { diff = t1(Math.abs(b.yearly - u)) + " t " + (b.yearly > u ? "above" : "below") + " typical"; dcls = b.yearly > u ? " up" : " down"; }
       return '<li><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + ' kg a year. Open how to cut it">' +
-        '<span class="r3-ic" aria-hidden="true">' + svgPath(SW_ICONS[b.key] || SW_ICONS.meals, 20) + "</span>" +
+        '<span class="r3-ic" style="background:' + CAT_TILE(b.key) + '" aria-hidden="true">' + svgPath(SW_ICONS[b.key] || SW_ICONS.meals, 20) + "</span>" +
         '<span class="r3-name"><b>' + esc(CAT_SHORT[b.key] || b.label) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
-        '<span class="r3-bars"><span class="r3-track"><i class="' + tone + '" style="width:' + ((b.yearly / max) * 100).toFixed(1) + '%"></i></span>' +
-        (u != null ? '<span class="r3-track uk wide"><i style="width:' + ((u / max) * 100).toFixed(1) + '%"></i></span>' : "") + "</span>" +
-        '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Your biggest saving</small>' : "") +
+        '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + col + '"></i>' +
+        (u != null ? '<b class="r3-ukmark wide" style="left:' + ((u / max) * 100).toFixed(1) + '%" title="Typical UK: ' + t1(u) + ' t"></b>' : "") + "</span></span>" +
+        '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
         '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
         '<span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></a></li>";
     }).join("");
     const where =
       '<section class="r3-card r3-where" aria-labelledby="r3-where-h"><div class="r3-head"><div><h2 id="r3-where-h" class="r3-h2 display">Where it comes from</h2>' +
       '<p class="xs muted">Tap one to see what drives it and how to cut it.</p></div>' +
-      '<div class="r3-legend wide" aria-hidden="true"><span><i class="you"></i>You</span><span><i class="uk"></i>Typical UK</span></div></div><ul class="r3-cats">' + rows + "</ul></section>";
+      '<div class="r3-legend wide" aria-hidden="true"><span><i class="you"></i>You</span><span><i class="uk"></i>Typical UK resident</span></div></div><ul class="r3-cats">' + rows + "</ul></section>";
 
     // One next step, then (on a computer) the whole plan.
     const nextCard = ui.exampleMode || !next ? "" :
@@ -4623,11 +4622,12 @@
     // Picture it, in trees, to scale (on a computer).
     const tree = A.TREE_KG || 20;
     const trees = (kg) => Math.round(kg / tree);
-    const dots = (kg, cls) => '<span class="r3-dots ' + cls + '" aria-hidden="true">' + Array.from({ length: Math.min(80, Math.round(kg / tree / 10)) }, () => "<i></i>").join("") + "</span>";
+    const TREE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c-4.6 0-8 3.4-8 7.6 0 3.7 2.7 6.7 6.3 7.3V22.5h3.4v-6.1c3.6-.6 6.3-3.6 6.3-7.3 0-4.2-3.4-7.6-8-7.6Z"/></svg>';
+    const dots = (kg, cls) => '<span class="r3-dots ' + cls + '" aria-hidden="true">' + Array.from({ length: Math.min(80, Math.round(kg / tree / 10)) }, (_, i) => '<i style="--i:' + i + '">' + TREE + "</i>").join("") + "</span>";
     html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
-      '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each dot is 10 trees.</p><div class=\"r3-pic-row\">" +
+      '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each tree here stands for 10.</p><div class=\"r3-pic-row\">" +
       '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>to soak up your year now</span></p>' + dots(now, "now") + "</div>" +
-      (planKg >= 0.5 && !ui.exampleMode ? '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
+      (planKg >= 0.5 && !ui.exampleMode ? '<span class="r3-pic-arrow" aria-hidden="true">' + icon("arrowRight") + '<small class="tnum">−' + (trees(now) - trees(Math.max(0, now - planKg))).toLocaleString("en-GB") + " trees</small></span>" + '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
       "</div></section>";
 
     // Your progress over time (only once there's more than one survey).
@@ -6588,7 +6588,7 @@
     // The first look at your actions, straight after the survey, is quiet:
     // what the survey ticked isn't something you've just done. After that,
     // each newly finished act gets the full-screen moment once.
-    if (!lsGet(KEY_HB_QUIET, 0)) {
+    if (ready && !lsGet(KEY_HB_QUIET, 0)) {
       lsSet(KEY_HB_QUIET, 1);
       ui.levelUp = null;
       ui.hbWin.list = [];
@@ -6841,11 +6841,11 @@
     return (
       '<div class="container hb-page hb2 hb3' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
       (ready ? "" : hbStartCard()) + '<div class="a3-cols"><div class="a3-main">' +
-      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The 7 Acts by Real Zero, ranked for you. Start with the one that cuts the most.</p></div>' +
+      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The 7 Acts by Real Zero, ranked for you. Start with the one that cuts the most. ' + (ready ? '<a class="link-btn" href="/greener-switches/">See your switches</a>' : "") + "</p></div>" +
       a3Band({ made, lv, toSave, ready }) + spot +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
       '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section></div>" +
-      '<aside class="a3-side">' + hero + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
+      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
 
       '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.</p></div>'
     );
@@ -8171,11 +8171,12 @@
     const { made, lv, toSave, ready } = o;
     let now = 0;
     try { now = ready ? footprint(survey).totalYearly : 0; } catch (e) {}
-    return '<a class="a3-band" href="#/habits/level" aria-label="Your level and badges: ' + made + ' of 7 acts done">' +
+    return '<a class="a3-band" href="#/habits/level" aria-label="Your level and badges: ' + HB_LEVELS[lv][1] + ", " + made + ' of 7 acts done">' +
+      '<span class="a3-band-l"><span class="a3-lvl">' + HB_LEVELS[lv][1] + " · level " + (lv + 1) + "</span>" +
       '<span class="a3-count"><b class="display tnum">' + made + " of 7</b><span>acts done</span></span>" +
-      '<span class="a3-track" aria-hidden="true"><i style="width:' + Math.max(3, Math.round((made / 7) * 100)) + '%"></i></span>' +
+      '<span class="a3-seg" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < made ? "on" : "") + '"></i>').join("") + "</span>" +
       (ready && toSave >= 0.5 && now ? '<span class="a3-togo">Do the rest of acts 1 to 4: <b class="tnum">' + (now / 1000).toFixed(1) + ' t</b> → <b class="tnum a3-after">' + (Math.max(0, now - toSave) / 1000).toFixed(1) + " t</b> a year</span>" : "") +
-      a3Stages(lv) + "</a>";
+      "</span>" + a3Stages(lv) + "</a>";
   }
 
   function hbPhonePage(o) {

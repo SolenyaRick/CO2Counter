@@ -9589,3 +9589,89 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 @media (prefers-color-scheme: dark) { .meal-warn { background: rgba(232, 137, 95, 0.14); color: #f2a07c; } }
 /* When the side panel is taller, the hero keeps its content centred rather than a gap below. */
 .r3-top .r3-hero { justify-content: center; }
+
+/* ==================== Livelier charts (r3 / a3, round 2) ==================== */
+/* Results hero: a forest glow instead of a flat dark panel */
+.r3-hero { background: radial-gradient(90% 70% at 92% 0%, rgba(196, 229, 125, 0.22), transparent 60%), radial-gradient(70% 60% at 0% 100%, rgba(217, 164, 65, 0.16), transparent 65%), linear-gradient(160deg, #24402b 0%, #17241a 70%); }
+.r3-hero .r3-track { height: 14px; background: rgba(241, 237, 228, 0.12); }
+.r3-cmp-row.you .r3-track i { background: linear-gradient(90deg, #a8d65f, #d8f29a); box-shadow: 0 0 14px rgba(196, 229, 125, 0.45); }
+.r3-cmp-row.uk .r3-track i { background: #c9d3bc; }
+.r3-cmp-row.budget .r3-track i { background: repeating-linear-gradient(90deg, #e8c88a 0 10px, #d9a441 10px 20px); }
+.r3-cmp-row.budget { color: #f1d9a6; }
+.r3-cmp-row b { font-family: var(--display); font-size: 15px; }
+
+/* Where it comes from: each part of life in its own colour */
+.r3-ic { color: #fff; box-shadow: 0 6px 14px -8px rgba(46, 42, 34, 0.5); }
+.r3-where .r3-track { position: relative; height: 12px; overflow: visible; }
+.r3-where .r3-track i { border-radius: 999px; }
+.r3-ukmark { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 3px; background: var(--fg); opacity: 0.55; }
+.r3 .r3-ukmark.wide { display: none; }
+.r3-legend i.you { background: linear-gradient(90deg, var(--cat-meals), var(--cat-commute), var(--cat-energy), var(--cat-banking)); width: 22px; }
+.r3-legend i.uk { width: 3px; height: 14px; border-radius: 3px; background: var(--fg); opacity: 0.55; }
+.r3-val .r3-best { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: #f4e3bf; color: #6b4a12; font-size: 12px; font-weight: 800; }
+.r3-cat { transition: background 0.2s; border-radius: 14px; }
+.r3-cat:hover { background: rgba(46, 42, 34, 0.03); }
+
+/* Next step: a soft green lift */
+.r3-next { background: radial-gradient(120% 80% at 100% 0%, rgba(196, 229, 125, 0.25), transparent 60%), var(--card); border-color: rgba(63, 91, 58, 0.25); }
+
+/* Picture it: little trees, to scale */
+.r3-pic { background: radial-gradient(80% 120% at 0% 0%, rgba(196, 229, 125, 0.22), transparent 60%), linear-gradient(180deg, #f3f6ea, var(--card)); }
+.r3-pic-row { align-items: center; }
+.r3-dots { gap: 4px 6px; }
+.r3-dots i { width: 20px; height: 22px; border-radius: 0; background: none; display: block; }
+.r3-dots svg { width: 100%; height: 100%; fill: var(--em-600); }
+.r3-dots.after svg { fill: #86ae72; }
+.r3-pic-n b { color: var(--em-600); }
+.r3-pic-arrow { display: none; flex-direction: column; align-items: center; gap: 4px; color: var(--em-600); flex: 0 0 auto !important; }
+.r3-pic-arrow .icon { width: 28px; height: 28px; }
+.r3-pic-arrow small { padding: 2px 10px; border-radius: 999px; background: #c4e57d; color: #17241a; font-weight: 800; font-size: 13px; }
+@media (min-width: 900px) {
+  .r3 .r3-ukmark.wide { display: block; }
+  .r3-pic-arrow { display: flex; }
+  .r3-pic-row { flex-wrap: nowrap; }
+}
+@media (prefers-color-scheme: dark) {
+  .r3-pic { background: radial-gradient(80% 120% at 0% 0%, rgba(196, 229, 125, 0.12), transparent 60%), var(--card); }
+  .r3-dots svg { fill: #a9d68a; }
+  .r3-dots.after svg { fill: #5f8a52; }
+  .r3-pic-n b { color: var(--viz-good-text); }
+  .r3-val .r3-best { background: rgba(217, 164, 65, 0.2); color: #f2d58a; }
+  .r3-next { background: radial-gradient(120% 80% at 100% 0%, rgba(196, 229, 125, 0.1), transparent 60%), var(--card); }
+}
+
+/* Actions band: a glowing forest panel with a 7-step track and the plant */
+.a3-band { background: radial-gradient(80% 90% at 100% 0%, rgba(196, 229, 125, 0.2), transparent 60%), radial-gradient(60% 70% at 0% 100%, rgba(217, 164, 65, 0.14), transparent 65%), linear-gradient(160deg, #24402b, #17241a 70%); gap: 16px; }
+.a3-band-l { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.a3-lvl { align-self: flex-start; padding: 4px 12px; border-radius: 999px; background: rgba(196, 229, 125, 0.16); color: #c4e57d; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.a3-seg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.a3-seg i { height: 10px; border-radius: 999px; background: rgba(241, 237, 228, 0.14); }
+.a3-seg i.on { background: linear-gradient(90deg, #a8d65f, #d8f29a); box-shadow: 0 0 10px rgba(196, 229, 125, 0.45); }
+.a3-stages { position: relative; }
+.a3-stages::before { content: ""; position: absolute; left: 16%; right: 16%; top: 46px; border-top: 2px dashed rgba(196, 229, 125, 0.3); }
+.a3-stage { position: relative; }
+.a3-stage .hb3-tree { position: relative; z-index: 1; width: 72px; padding: 6px; border-radius: 999px; background: #1c2d20; }
+.a3-stage.on .hb3-tree { background: radial-gradient(circle, rgba(196, 229, 125, 0.28), #1f3523 70%); box-shadow: 0 0 0 2px rgba(196, 229, 125, 0.55), 0 0 24px rgba(196, 229, 125, 0.35); }
+@media (min-width: 900px) {
+  .a3-band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr); align-items: center; column-gap: 32px; padding: 24px 28px; }
+  .a3-band .a3-stages { border-top: 0; padding-top: 0; }
+  .a3-band .a3-stages::before { top: 46px; }
+}
+
+/* Laptop Actions: the next act as a clean white card, not a honey slab */
+.a3-main .hb3-spot { background: radial-gradient(120% 90% at 100% 0%, rgba(196, 229, 125, 0.22), transparent 60%), var(--card); border: 2px solid var(--em-600); box-shadow: var(--shadow-md); color: var(--fg); }
+.a3-main .hb3-spot .hb3-k { color: var(--em-600); }
+.a3-main .hb3-spot-main b { color: var(--fg); }
+.a3-main .hb3-spot-main span { color: var(--muted-fg); }
+.a3-main .hb-acts { margin-top: 4px; }
+.a3-head p .link-btn { font-size: 15px; white-space: nowrap; }
+.a3-side { position: sticky; top: 88px; }
+@media (max-height: 900px) { .a3-side { position: static; } }
+@media (prefers-color-scheme: dark) {
+  .a3-main .hb3-spot { background: radial-gradient(120% 90% at 100% 0%, rgba(196, 229, 125, 0.1), transparent 60%), var(--card); border-color: #7fa56c; }
+}
+.a3-main .hb3-spot-main .hb3-spot-ic { color: #fff; }
+.a3-main + .a3-side, .a3-cols { margin-bottom: 8px; }
+.a3-cols ~ .hb-credit { margin-top: 24px; }
+.r3-dots i, .r3-dots.after i { background: none; width: 22px; height: 26px; }
+@media (prefers-color-scheme: dark) { .a3-main .hb3-spot .hb3-k { color: #a9d68a; } }
