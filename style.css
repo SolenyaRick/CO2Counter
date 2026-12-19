@@ -9675,3 +9675,79 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .a3-cols ~ .hb-credit { margin-top: 24px; }
 .r3-dots i, .r3-dots.after i { background: none; width: 22px; height: 26px; }
 @media (prefers-color-scheme: dark) { .a3-main .hb3-spot .hb3-k { color: #a9d68a; } }
+
+/* ==================== Category pages (cx): same look as Results ==================== */
+/* Header: the forest glow, the category's own colour, you vs typical UK, and the share strip */
+.cat-v2.cx .cx-hero { border: 0; border-radius: 28px; padding: 28px; color: #f1ede4; background: radial-gradient(90% 70% at 92% 0%, rgba(196, 229, 125, 0.22), transparent 60%), radial-gradient(70% 60% at 0% 100%, rgba(217, 164, 65, 0.16), transparent 65%), linear-gradient(160deg, #24402b 0%, #17241a 70%); box-shadow: 0 14px 30px -16px rgba(46, 42, 34, 0.28); display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+.cx .cx-hero .cat-badge { background: var(--ct); color: #fff; box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.6); }
+.cx .cx-hero .cat-badge .icon { width: 24px; height: 24px; }
+.cx .cx-rank { font-size: 12px; line-height: 16px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #b7c2ae; }
+.cx .cx-hero .cat-hero-main { flex: none; }
+.cx .cx-hero .cat-watermark { color: var(--c); opacity: 0.16; left: -30px; top: auto; bottom: -110px; font-size: 280px; }
+.cx .cx-hero .cat-title { color: #f1ede4; }
+.cx .cx-hero .cat-why { color: #d3dacb; margin: 8px 0 0; max-width: 560px; }
+.cx .cx-side { position: relative; display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 12px; width: auto; min-width: 0; }
+.cx .cx-fig { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.cx .cx-fig .cat-kg { font-size: clamp(52px, 7vw, 80px); line-height: 0.95; font-weight: 800; letter-spacing: -0.035em; color: #f1ede4; }
+.cx .cx-unit { font-size: 16px; font-weight: 500; color: #b7c2ae; }
+.cx .cx-hero .cat-yours { margin: 0; font-weight: 600; color: #f1ede4; }
+.cx-cmp { display: flex; flex-direction: column; gap: 10px; }
+.cx-cmp-row { display: grid; grid-template-columns: minmax(84px, 150px) minmax(0, 1fr) 76px; gap: 10px; align-items: center; font-size: 13px; color: #b7c2ae; }
+.cx-cmp-row b { text-align: right; font-family: var(--display); font-size: 15px; font-weight: 700; }
+.cx-cmp-row.you { color: #f1ede4; font-weight: 700; }
+.cx-track { height: 12px; border-radius: 999px; background: rgba(241, 237, 228, 0.12); overflow: hidden; }
+.cx-track i { display: block; height: 100%; border-radius: 999px; background: #c9d3bc; }
+.cx-cmp-row.you .cx-track { overflow: visible; }
+.cx-cmp-row.you .cx-track i { background: linear-gradient(90deg, #a8d65f, #d8f29a); box-shadow: 0 0 14px rgba(196, 229, 125, 0.45); }
+.cx .cx-diff { margin: 0; font-size: 14px; font-weight: 700; color: #e8c88a; }
+.cx-share { padding-top: 12px; border-top: 1px solid rgba(241, 237, 228, 0.14); display: flex; flex-direction: column; gap: 8px; }
+.cx-share-k { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: #b7c2ae; }
+.cx-share-k b { font-size: 22px; color: #c4e57d; }
+.cx-strip { display: flex; gap: 3px; height: 10px; }
+.cx-strip i { min-width: 3px; border-radius: 999px; opacity: 0.3; }
+.cx-strip i.on { opacity: 1; box-shadow: 0 0 0 2px rgba(241, 237, 228, 0.85); }
+@media (min-width: 900px) {
+  .cat-v2.cx .cx-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 0.95fr); align-items: center; column-gap: 40px; padding: 32px; }
+}
+@media (max-width: 600px) {
+  .cat-v2.cx .cx-hero { padding: 20px; border-radius: 24px; }
+  .cx-cmp-row { grid-template-columns: 96px minmax(0, 1fr) 66px; }
+}
+
+/* The four ways: number badges in the category's colour */
+.cx .section-card.todo .num-badge { background: rgba(63, 91, 58, 0.12); background: color-mix(in srgb, var(--ct) 14%, transparent); color: var(--ct); }
+.cx .section-card.todo .num-badge.lead, .cx .section-card.todo.done .num-badge { background: var(--ct); color: #fff; box-shadow: 0 6px 14px -8px rgba(46, 42, 34, 0.5); }
+.cx .section-card.todo.na .num-badge { background: rgba(46, 42, 34, 0.1); color: var(--muted-fg); box-shadow: none; }
+
+/* What this could drop to: bars like Results, with the typical UK marker */
+.cx .cx-drop { border-radius: 24px; padding: 24px; border: 1px solid var(--line, #d3cab8); background: radial-gradient(120% 80% at 100% 0%, rgba(196, 229, 125, 0.25), transparent 60%), var(--card); box-shadow: var(--shadow-sm, none); }
+.cx-drop-k { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.cx-drop-k em { font-style: normal; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: rgba(196, 229, 125, 0.45); color: #2f4a2b; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.cx-drop-track { position: relative; margin-top: 6px; height: 12px; border-radius: 999px; background: rgba(46, 42, 34, 0.08); }
+.cx-drop-track i { display: block; height: 100%; border-radius: 999px; }
+.cx-drop-row.now i { background: var(--c); }
+.cx-drop-row.real i { background: #86ae72; background: color-mix(in srgb, var(--c) 60%, #fffcf5); }
+.cx-drop-row.all i { background: #b9cdb0; background: color-mix(in srgb, var(--c) 32%, #fffcf5); }
+.cx-legend { margin: 14px 0 0; font-size: 13px; color: var(--muted-fg); display: flex; align-items: center; gap: 8px; }
+.cx-legend i { width: 3px; height: 14px; border-radius: 3px; background: var(--fg); opacity: 0.55; }
+.cx-legend b { color: var(--fg); }
+
+/* Category tabs on phone: fade the edge so it's clear they scroll */
+@media (max-width: 700px) {
+  .cat-v2 .section-tabs { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); padding-right: 48px; }
+}
+
+/* Reading progress: no marker until you've scrolled */
+.read-line b { opacity: clamp(0, calc(var(--rp, 0) * 40), 1); }
+
+@media (prefers-color-scheme: dark) {
+  .cx .cx-drop { background: radial-gradient(120% 80% at 100% 0%, rgba(196, 229, 125, 0.1), transparent 60%), var(--card); }
+  .cx-drop-k em { background: rgba(196, 229, 125, 0.16); color: #c4e57d; }
+  .cx-drop-track { background: rgba(241, 237, 228, 0.1); }
+  .cx .section-card.todo .num-badge { background: color-mix(in srgb, var(--ct) 40%, transparent); color: #f1ede4; }
+  .cx .section-card.todo .num-badge.lead, .cx .section-card.todo.done .num-badge { background: var(--ct); color: #fff; }
+}
+
+/* Step-by-step panels: the category's colour for the icon and your own bar */
+.sheet .sheet-head .sheet-icon { background: var(--ct, var(--em-600)); color: #fff; }
+.sheet .sbar.mine .sbar-track span { background: var(--c, var(--clay)) !important; }
