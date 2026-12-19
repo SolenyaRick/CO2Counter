@@ -24,19 +24,23 @@ untouched.
   Water (electricity, gas, green tariff, water, household size), Pets and
   Banking & Pension (savings and bank, pension pot and provider). Answers save as you go.
   Finishing the survey records that month's total for the progress list.
-- **Results** (`#/results`): monthly total, comparison with the UK average
-  and the 1.5°C budget (2.5 t/yr), a tappable bar chart by category, the
-  biggest-opportunity tip with its estimated saving, the "if you build these
-  habits" comparison, per-category rows, and monthly progress. A banner
-  nudges you to re-take the survey in a new month.
+- **Results** (`#/results`): free for everyone, guests included. Your
+  yearly total, one like-for-like comparison with a typical UK resident
+  (money left out, as there's no UK figure for it), where it comes from,
+  and one next step. On a computer it adds what's in the number (shopping
+  and the shared UK footprint aren't counted), a typical-UK bar per
+  category, the 1.5°C target, your plan and the total in trees.
 - **Explainers** (`#/explainer/<category>`): why the category matters,
   your potential saving, and numbered guidance cards. The Meals guidance
   adapts to your diet. The Flights cards open pop-ups with your flight
   tier, tree/phone/driving equivalents, and a flight-vs-train comparison.
   Committing to habits is shown as "Coming Soon", as in the Base44 version.
-- **Habits** (`#/habits`) and **Check-in** (`#/check-in`): committed
-  habits, daily check-ins with 🔥 streaks, one new habit unlocking per week,
-  and deadlines for one-off goal habits.
+- **Actions** (`#/habits`): the 7 Acts as a to-do list, with your level
+  shown as a plant that grows (Seed, Sprout, Sapling...). Everyday habits
+  and the weekly race appear on a phone once you've done an act yourself.
+  Finishing an act opens a full-screen celebration once; the first look
+  after the survey is quiet. On a computer, your level, badges and daily
+  habits sit in a side column.
 - **Account** (`#/account`): sign out, membership status (with a link to
   Stripe to manage or cancel), a summary of saved data, and options to clear
   habits or everything.

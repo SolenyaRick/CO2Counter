@@ -1910,7 +1910,7 @@
     );
   }
   const spinner = '<div class="container">' + stateCard({ kind: "loading", title: "One moment", text: "Getting your footprint ready." }) + "</div>";
-  const notFound = (home) => '<div class="container">' + stateCard({ icon: "search", title: "We couldn't find that page", text: "The link may be old, or the page has moved.", actions: [[home ? "Back to My Habits" : "Go to my results", 'href="' + (home ? "#/habits" : "#/results") + '"', true], ["Take the survey", 'href="#/" data-action="start-survey"']] }) + "</div>";
+  const notFound = (home) => '<div class="container">' + stateCard({ icon: "search", title: "We couldn't find that page", text: "The link may be old, or the page has moved.", actions: [[home ? "Back to Actions" : "Go to my results", 'href="' + (home ? "#/habits" : "#/results") + '"', true], ["Take the survey", 'href="#/" data-action="start-survey"']] }) + "</div>";
   // Results before the survey's finished: nothing made up, just the way in.
   function noResultsYet() {
     const started = !!(survey && (survey.meals || survey.commute) && lsGet(KEY_SURVEY, null));
@@ -1931,7 +1931,7 @@
     const tabSurvey = document.querySelector('#tabbar a[data-route="/"] span');
     if (tabSurvey) tabSurvey.textContent = surveyLabel;
     const tabAcc = document.querySelector('#tabbar a[data-route="/account"] span');
-    if (tabAcc) tabAcc.textContent = currentUser ? "Account" : "Sign in";
+    if (tabAcc) tabAcc.textContent = currentUser ? "Me" : "Sign in";
     const av = document.getElementById("nav-avatar");
     if (av) {
       const name = ui.userName && ui.userName !== "App user" ? ui.userName : ui.username || currentUser?.email || "";
@@ -1952,7 +1952,7 @@
   const pathDepth = (p) => (ROOT_TABS.includes(p) ? 1 : 2);
   const onPhoneScreen = () => window.matchMedia("(max-width: 640px)").matches;
   const reducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "My Habits", "/check-in": "My Habits", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/inputs": "Inputs", "/analytics": "Analytics" };
+  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "Actions", "/check-in": "Actions", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/inputs": "Inputs", "/analytics": "Analytics" };
   function navMeta(path) {
     const parts = path.split("/").filter(Boolean);
     let title = NAV_TITLES[path] || "", parent = null;
@@ -2189,7 +2189,7 @@
       '<div class="upd-top"><header class="upd-hero rise">' +
       '<span class="upd-k">' + icon("calendar") + (ago ? "Last check-in " + ago : "Your check-in") + "</span>" +
       '<h1 class="display upd-h1">What\'s changed' + (isNaN(when) ? "" : " since " + esc(shortDate(when))) + "?</h1>" +
-      '<p class="upd-lede">Update only what\'s different. It usually takes about two minutes, and your results and My Habits catch up straight away.</p>' +
+      '<p class="upd-lede">Update only what\'s different. It usually takes about two minutes, and your results and actions catch up straight away.</p>' +
       '<div class="upd-ctas"><button type="button" class="btn btn-green upd-go" data-action="whats-changed">Update my answers ' + icon("arrowRight") + "</button>" +
       '<button type="button" class="btn btn-outline upd-fresh" data-action="new-survey">' + icon("refresh") + " Start from scratch</button></div>" +
       "</header>" +
@@ -3740,7 +3740,7 @@
       '<h2 class="display">' + (saved >= 0.5 ? "<b class=\"tnum\">" + kgFmt(saved) + " kg</b> lighter, every year." : "You're already lean.") + "</h2>" +
       "<p>" + (gap > 0 ? "That leaves you " + kgFmt(gap) + " kg above the 1.5°C budget. The 7 Acts close more of the gap." : "That puts you inside the 1.5°C budget of " + kgFmt(d.budget) + " kg.") + "</p>" +
       '<div class="story-go">' + (first ? '<a class="btn btn-honey" href="' + catHref(first.b.key) + '">Start with ' + esc(CAT_SHORT[first.b.key] || first.b.label) + " " + icon("arrowRight") + "</a>" : "") +
-      '<a class="btn story-ghost-btn" href="#/habits">Open My Habits</a>' +
+      '<a class="btn story-ghost-btn" href="#/habits">Open Actions</a>' +
       '<button type="button" class="link-btn story-back" data-story-close>Back to my results</button></div></section>' +
       "</div></div>"
     );
@@ -3901,6 +3901,56 @@
   // ===== Level up: a short full-screen moment on My Habits =====
   // The new level's tree draws itself, the acts you've banked fill in, and
   // it waits for "Keep going" (or Esc). Shown once per level reached.
+  // The one big celebration: a full-screen moment when you finish an act
+  // (once per act, ever), folding in a new level if it brings one.
+  const HB_WIN_TITLE = { 1: "You moved your money", 2: "You moved your energy", 3: "You're eating more plants", 4: "You're travelling greener", 5: "You measured your footprint", 6: "You used your vote", 7: "Seven people joined you" };
+  function openActWin(w) {
+    if (storyEl || document.querySelector(".lvup")) return;
+    const from = document.activeElement;
+    const lvName = HB_LEVELS[w.lv][1];
+    const rays = Array.from({ length: 12 }, (_, i) => '<i style="--a:' + i * 30 + 'deg;--d:' + ((i % 4) * 0.06).toFixed(2) + 's"></i>').join("");
+    let total = 0;
+    try { total = footprint(survey).totalYearly; } catch (e) {}
+    document.body.insertAdjacentHTML("beforeend",
+      '<div class="lvup aw" role="dialog" aria-modal="true" aria-labelledby="aw-h">' +
+      '<button type="button" class="story-close" data-lv-close aria-label="Close">' + icon("x") + "</button>" +
+      '<div class="lvup-in">' +
+      '<span class="story-k">Act ' + w.act.n + " of 7 done</span>" +
+      '<div class="aw-burst" aria-hidden="true"><span class="aw-rays">' + rays + '</span><span class="aw-ring"></span>' + hbTree(lvName, "lv", true) + "</div>" +
+      '<h2 id="aw-h" class="display">' + esc(HB_WIN_TITLE[w.act.n] || w.act.name) + "</h2>" +
+      (total ? '<p class="aw-now">Your footprint now: <b class="tnum">' + (total / 1000).toFixed(1) + " t</b> a year</p>" : "") +
+      '<div class="aw-badge"><span class="aw-medal" aria-hidden="true">' + svgPath(w.act.icon, 20) + '</span><span class="min0"><b>' + esc(HB_BADGE[w.act.n]) + " badge" +
+      (w.others.length ? " (and " + esc(w.others.join(", ")) + ")" : "") + "</b><small>" +
+      (w.levelUp ? "And you've grown into a " + esc(lvName) + ", level " + (w.lv + 1) : "You're a " + esc(lvName) + ", level " + (w.lv + 1)) + "</small></span></div>" +
+      (w.next
+        ? '<button type="button" class="btn btn-green lvup-go" data-lv-next="' + w.next.n + '">Next: ' + esc(w.next.name) + " " + icon("arrowRight") + "</button>" +
+          '<button type="button" class="lvup-later" data-lv-close>Back to my actions</button>'
+        : '<button type="button" class="btn btn-green lvup-go" data-lv-close>Keep going ' + icon("arrowRight") + "</button>") +
+      "</div></div>");
+    const el = document.body.lastElementChild;
+    document.body.classList.add("modal-open");
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in")));
+    setTimeout(() => haptic("success"), 600);
+    const close = () => {
+      if (!el.isConnected || el.classList.contains("out")) return;
+      el.classList.remove("in");
+      el.classList.add("out");
+      document.body.classList.remove("modal-open");
+      setTimeout(() => el.remove(), fsReduce() ? 0 : 420);
+      if (from && from.isConnected) from.focus({ preventScroll: true });
+    };
+    el.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-lv-next]");
+      if (go) { close(); actions["hb-party-next"]({ dataset: { n: go.dataset.lvNext } }); return; }
+      if (e.target.closest("[data-lv-close]")) close();
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Tab") { const f = [...el.querySelectorAll("button")]; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
+    });
+    setTimeout(() => { const b = el.querySelector(".lvup-go"); if (b) b.focus({ preventScroll: true }); }, 50);
+  }
+
   function openLevelUp(l) {
     if (storyEl || document.querySelector(".lvup")) return;
     const name = HB_LEVELS[l.to][1], prev = HB_LEVELS[l.from][1], next = HB_LEVELS[l.to + 1];
@@ -4460,126 +4510,140 @@
     const save = a.save >= 0.5 && a.n <= 4 ? '<span class="res-cta-kg tnum">−' + kgFmt(a.save) + " kg</span>" : "";
     return '<a class="btn btn-green res-cta" href="#/habits" data-action="hero-next" data-n="' + a.n + '"><span class="min0"><small>Your next act</small><b>' + esc(a.name) + "</b></span>" + save + icon("arrowRight") + "</a>";
   }
+  // Results, for everyone (guests too): one total, one like-for-like
+  // comparison, where it comes from, then one next step. On a computer the
+  // page widens into two columns and adds the detail: what's in the number,
+  // a typical-UK bar per category, the 1.5°C target, your plan and trees.
   function renderResults() {
     const fp = footprint(survey);
-    const tips = fp.breakdown.map((b) => ({ b, t: tipFor(b.key, survey) }));
-    const totalSaving = tips.reduce((sum, x) => sum + x.t.saving, 0);
-    const totalMax = tips.reduce((sum, x) => sum + x.t.maxSaving, 0);
     const now = fp.totalYearly;
-    const pct = (v) => (now ? Math.round((v / now) * 100) : 0);
     const cmp = ukComparison(fp);
     const budget = D.BUDGET_YEARLY;
-    // The budget is compared with the same numbers as the rest of the page:
-    // your footprint now, with realistic changes, and all the way (the
-    // finer points are on the budget page).
-    const after = Math.max(0, now - totalSaving);
-    const afterMax = Math.max(0, now - totalMax);
-    const snapshots = getSnapshots();
-    const mode = ui.showUk ? "bars" : ui.chartMode || "donut";
+    const uk = ukAverageByKey();
     const animate = !ui.resultsSeen;
     ui.resultsSeen = true;
-    // Your figures may have just changed: the AI connector's summary follows.
     if (!ui.exampleMode) syncAiSnapshot();
+    const t1 = (kg) => (kg / 1000).toFixed(1);
+    const snapshots = getSnapshots();
+    let acts = [];
+    try { acts = habitActs().acts; } catch (e) {}
+    const plan = acts.filter((a) => a.n <= 4 && !a.done && a.save >= 0.5);
+    const planKg = plan.reduce((t, a) => t + a.save, 0);
+    const next = plan.slice().sort((x, y) => y.save - x.save)[0] || acts.find((a) => !a.done && !a.pending) || null;
+    const biggest = next && next.save >= 0.5 ? next.cat || { 1: "banking", 2: "energy", 3: "meals", 4: "commute" }[next.n] : null;
 
-    const ukTag = cmp.pct < 5 ? "About the UK average" : ukWords(cmp) + " UK average";
-    const xb = (v) => (v / budget).toFixed(1).replace(/\.0$/, "") + "×";
+    // The comparison: like for like, so money (which has no UK figure) is left out.
+    const same = cmp.pct < 5;
+    const diffT = Math.abs(cmp.mine - cmp.uk);
+    const cmpLine = same
+      ? "Not counting money, that's about the same as a typical UK resident."
+      : "Not counting money, that's " + t1(diffT) + " t " + (cmp.above ? "more" : "less") + " than a typical UK resident.";
+    const scale = Math.max(cmp.mine, cmp.uk, budget, 1) * 1.05;
+    const bar = (label, kg, cls) =>
+      '<div class="r3-cmp-row ' + cls + '"><span>' + label + '</span><span class="r3-track"><i style="width:' + Math.min(100, (kg / scale) * 100).toFixed(1) + '%"></i></span><b class="tnum">' + t1(kg) + " t</b></div>";
 
-    // Path bar scale: room for now and the budget.
-    const scale = Math.max(now, budget) * 1.15;
-    const W = (v) => Math.min(100, (v / scale) * 100).toFixed(2);
-    // Labels near either end line up with the mark instead of centring, so they stay inside the card.
-    const edge = (pct) => (pct < 22 ? " edge-l" : pct > 78 ? " edge-r" : "");
-    let html = '<div class="container results-v2" data-fs-pill="' + kgFmt(now) + '" data-fs-unit="kg">' +
-      '<h1 class="sr-only">' + (ui.exampleMode ? "Example result: a typical UK resident's carbon footprint" : "Your carbon footprint") + "</h1>" +
+    let html = '<div class="container r3" data-fs-pill="' + kgFmt(now) + '" data-fs-unit="kg">' +
       (ui.exampleMode ? "" : celebrationCard() + newFiguresCard());
     if (ui.exampleMode) {
-      html +=
-        '<div class="glass example-banner"><div><span class="eyebrow">Example result</span><p>This is a typical UK resident\'s footprint, worked out the same way as yours will be.</p></div>' +
+      html += '<div class="glass example-banner"><div><span class="eyebrow">Example result</span><p>This is a typical UK resident\'s footprint, worked out the same way as yours will be.</p></div>' +
         '<button type="button" class="btn btn-green" data-action="start-survey">Start your own ' + icon("arrowRight") + "</button></div>";
     }
-
     if (!ui.exampleMode && checkInDue() && !(lsGet(KEY_CHECKIN_SNOOZE, 0) > Date.now())) {
-      html +=
-        '<div class="card callout fade-up"><div class="callout-row"><div class="round-badge">' + icon("calendar") + '</div><div class="grow">' +
-        '<h2 class="card-title mb-1">Time for your monthly check-in</h2><p class="sm muted mb-4 max-2xl">It\'s a new month since you last surveyed (' +
-        esc(monthLabel(snapshots[snapshots.length - 1].month)) +
-        '). Update your answers to see how your footprint has changed.</p>' +
-        '<div class="chip-row" style="align-items:center"><a class="btn btn-green" href="#/">Update my survey ' + icon("arrowRight") + "</a>" +
+      html += '<div class="card callout fade-up"><div class="callout-row"><div class="round-badge">' + icon("calendar") + '</div><div class="grow">' +
+        '<h2 class="card-title mb-1">Time for your monthly check-in</h2><p class="sm muted mb-4 max-2xl">It\'s a new month since you last surveyed (' + esc(monthLabel(snapshots[snapshots.length - 1].month)) +
+        '). Update your answers to see how your footprint has changed.</p><div class="chip-row" style="align-items:center"><a class="btn btn-green" href="#/">Update my survey ' + icon("arrowRight") + "</a>" +
         '<button type="button" class="link-btn checkin-later" data-action="checkin-later">Remind me later</button></div></div></div></div>';
     }
 
-    if (!ui.exampleMode) html += resultTabs(fp, null);
-
+    // Top row: the canopy hero, and (on a computer) what's in the number.
+    const shop = D.ASSUMED_SHOPPING.totalKg, shared = D.SHARED_FOOTPRINT.totalKg;
+    const inside =
+      '<aside class="r3-card r3-inside" id="r3-inside"><h2 class="r3-h3 display">What\'s in this number</h2>' +
+      '<p class="sm">Everything you told us in the survey: food, travel, flights, home, pets and money.</p>' +
+      '<div class="r3-kv"><span>Your footprint</span><b class="tnum">' + t1(now) + " t</b></div>" +
+      '<div class="r3-note"><div class="r3-kv"><b>Not counted: shopping</b><b class="tnum">about ' + t1(shop) + " t</b></div>" +
+      '<p class="xs">A typical UK figure for clothes, household goods, electronics and hobbies. The survey doesn\'t ask about it yet.</p></div>' +
+      '<div class="r3-note"><div class="r3-kv"><b>Not counted: shared UK footprint</b><b class="tnum">' + t1(shared) + " t</b></div>" +
+      '<p class="xs">Your share of public services (' + t1(D.SHARED_FOOTPRINT.publicServicesKg) + " t) and roads, rail and buildings (" + t1(D.SHARED_FOOTPRINT.infrastructureKg) +
+      " t). It's the same for everyone in the UK. Counting both, the total is about " + t1(now + shop + shared) + " t.</p></div>" +
+      '<a class="link-btn xs" href="/how-we-calculate/">How we calculate</a></aside>';
     html +=
-      '<section class="glass res-hero' + (animate ? " rise" : "") + '"><div class="res-hero-main">' +
-      '<p class="fw-600 muted">Your footprint this year</p>' +
-      '<div class="res-total"><span class="display tnum" data-countup="' + Math.round(now) + '">' + kgFmt(animate ? 0 : now) + '</span><span class="muted">kg CO₂e</span></div>' +
-      // The budget is shown once, in the bar below, so only the UK tag here.
-      '<div class="res-tags"><span class="res-tag ' + (cmp.pct < 5 ? "" : cmp.above ? "up" : "down") + '">' + ukTag + "</span></div></div>" +
-      // "With realistic changes" is every realistic change, your bank
-      // included, taken off the same headline number, so it agrees with the
-      // next-act button below it and with Picture it.
-      '<div class="res-hero-path"><div class="row-between gap-3" style="flex-wrap:wrap;align-items:baseline"><span class="fw-600 muted">With realistic changes</span>' +
-      (totalSaving > 0.5 ? '<span class="res-chip">−' + kgFmt(totalSaving) + " kg · " + pct(totalSaving) + "% less</span>" : "") +
-      '</div><div class="res-after"><span class="display tnum">' + kgFmt(Math.max(0, now - totalSaving)) + '</span><span class="muted">kg a year</span></div>' +
-      // Against the budget: the same now, realistic and all-the-way numbers,
-      // as multiples of 2.5 t.
-      '<div class="res-budget-head"><span class="fw-600">Against the 1.5°C budget</span>' +
-      '<span class="res-budget-nums tnum">' + xb(now) + (totalSaving > 0.5 ? ' <span aria-hidden="true">→</span><span class="sr-only"> with realistic changes, </span> ' + xb(after) : "") + "</span></div>" +
-      '<div class="path' + (animate ? " animate" : "") + '">' +
-      '<span class="path-mark budget' + edge(W(budget)) + '" style="left:' + W(budget) + '%"><i>1.5°C · ' + (budget / 1000).toFixed(1) + " t</i></span>" +
-      '<span class="path-now" style="width:' + W(now) + '%"></span>' +
-      '<span class="path-real" style="width:' + W(after) + '%"></span>' +
-      '<span class="path-all" style="width:' + W(afterMax) + '%"></span></div>' +
-      '<div class="path-legend"><span><i class="lg-all"></i>All the way <b class="tnum">' + kgFmt(afterMax) + "</b></span>" +
-      '<span><i class="lg-real"></i>Realistic <b class="tnum">' + kgFmt(after) + "</b></span>" +
-      '<span><i class="lg-now"></i>Now <b class="tnum">' + kgFmt(now) + "</b></span></div>" +
-      '<p class="xs muted mt-2"><a class="link-btn" href="#/budget">About the 1.5°C budget</a></p></div>' + heroNextAct() + "</section>";
+      '<div class="r3-row r3-top">' +
+      '<section class="r3-hero' + (animate ? " rise" : "") + '" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
+      '<h1 id="r3-total" class="r3-total"><span class="display tnum" data-countup="' + Math.round(now) + '">' + kgFmt(animate ? 0 : now) + '</span><span class="r3-unit">kg CO₂e a year<span class="sr-only">, about ' + t1(now) + " tonnes</span></span></h1>" +
+      '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
+      '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
+      bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
+      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></section>' + inside + "</div>";
 
-    html += habitCreditCard("top");
-    html +=
-      '<div class="res-grid">' + (ui.exampleMode ? "" : pictureItHtml()) + '<section class="glass res-chart"><div class="row-between gap-3" style="flex-wrap:wrap">' +
-      '<div><h2 class="card-title">Where it comes from</h2><p class="sm muted">Tap one to see how to cut it</p></div>' +
-      '<div class="chip-row" style="align-items:center">' +
-      '<button type="button" class="uk-toggle' + (ui.showUk ? " on" : "") + '" data-action="toggle-uk" aria-pressed="' + (ui.showUk ? "true" : "false") + '">' +
-      '<span class="uk-toggle-track"><span class="uk-toggle-knob"></span></span>UK average</button>' +
-      '<div class="seg" role="group" aria-label="Chart type">' +
-      '<button type="button" data-action="chart-mode" data-mode="donut" aria-pressed="' + (mode === "donut") + '"' + (mode === "donut" ? ' class="on"' : "") + ">Donut</button>" +
-      '<button type="button" data-action="chart-mode" data-mode="bars" aria-pressed="' + (mode === "bars") + '"' + (mode === "bars" ? ' class="on"' : "") + ">Bars</button></div></div></div>" +
-      (ui.showUk ? '<div class="chart-legend xs muted mt-3"><span><i class="lg-you"></i>You</span><span><i class="lg-uk"></i>Typical UK resident</span><span>No UK figure for money</span></div>' : "") +
-      '<div class="res-chart-body">' + (mode === "bars" ? barsChart(fp) : donutChart(fp)) + "</div>" + (ui.exampleMode ? "" : nextStepsHtml()) +
-      (ui.showUk
-        ? '<p class="xs muted mt-2">UK averages use official figures: Defra\'s typical weekly diet, ONS trips abroad with DESNZ flight factors, Ofgem energy use and DfT commuting.</p>'
-        : "") +
-      "</section></div>" + (ui.exampleMode ? "" : movesHtml(tips) + habitCreditCard("low"));
+    // Where it comes from (free for everyone).
+    const max = Math.max(1, ...fp.breakdown.map((b) => Math.max(b.yearly, uk[b.key] || 0)));
+    const rows = fp.breakdown.map((b) => {
+      const u = uk[b.key];
+      const share = now ? Math.round((b.yearly / now) * 100) : 0;
+      const lead = b === fp.breakdown[0];
+      const tone = b.key === biggest ? "honey" : lead ? "moss" : "sage";
+      let diff = "", dcls = "";
+      if (u == null) diff = "No UK figure";
+      else if (Math.abs(b.yearly - u) < Math.max(50, u * 0.05)) diff = "About the same as typical";
+      else { diff = t1(Math.abs(b.yearly - u)) + " t " + (b.yearly > u ? "above" : "below") + " typical"; dcls = b.yearly > u ? " up" : " down"; }
+      return '<li><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + ' kg a year. Open how to cut it">' +
+        '<span class="r3-ic" aria-hidden="true">' + svgPath(SW_ICONS[b.key] || SW_ICONS.meals, 20) + "</span>" +
+        '<span class="r3-name"><b>' + esc(CAT_SHORT[b.key] || b.label) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
+        '<span class="r3-bars"><span class="r3-track"><i class="' + tone + '" style="width:' + ((b.yearly / max) * 100).toFixed(1) + '%"></i></span>' +
+        (u != null ? '<span class="r3-track uk wide"><i style="width:' + ((u / max) * 100).toFixed(1) + '%"></i></span>' : "") + "</span>" +
+        '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Your biggest saving</small>' : "") +
+        '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
+        '<span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></a></li>";
+    }).join("");
+    const where =
+      '<section class="r3-card r3-where" aria-labelledby="r3-where-h"><div class="r3-head"><div><h2 id="r3-where-h" class="r3-h2 display">Where it comes from</h2>' +
+      '<p class="xs muted">Tap one to see what drives it and how to cut it.</p></div>' +
+      '<div class="r3-legend wide" aria-hidden="true"><span><i class="you"></i>You</span><span><i class="uk"></i>Typical UK</span></div></div><ul class="r3-cats">' + rows + "</ul></section>";
 
-    // Your progress, as a graph: account history if signed in, else the
-    // monthly snapshots kept on this device.
+    // One next step, then (on a computer) the whole plan.
+    const nextCard = ui.exampleMode || !next ? "" :
+      '<section class="r3-card r3-next" aria-labelledby="r3-next-h"><span class="r3-k">Your next step</span><h2 id="r3-next-h" class="r3-h2 display">' + esc(next.name) + "</h2>" +
+      (HB_WHY[next.n] ? '<p class="sm">' + esc(HB_WHY[next.n]) + "</p>" : "") +
+      (next.save >= 0.5 ? '<p class="r3-save"><b class="display tnum">−' + kgFmt(next.save) + ' kg</b><span>a year' + (now ? ", about " + Math.round((next.save / now) * 100) + "% of your footprint" : "") + "</span></p>" : "") +
+      '<a class="btn btn-green btn-block" href="#/habits" data-action="hero-next" data-n="' + next.n + '">Show me how ' + icon("arrowRight") + "</a>" +
+      (plan.length > 1 ? '<a class="r3-more center" href="#/habits">See all ' + plan.length + " actions: up to −" + kgFmt(planKg) + " kg a year</a>" : "") + "</section>";
+    const planCard = ui.exampleMode || plan.length < 2 ? "" :
+      '<section class="r3-card r3-plan wide" aria-labelledby="r3-plan-h"><h2 id="r3-plan-h" class="r3-h3 display">Your plan</h2><ul>' +
+      plan.map((a) => '<li><span>' + esc(a.name) + '</span><b class="tnum">−' + kgFmt(a.save) + " kg</b></li>").join("") +
+      '</ul><div class="r3-kv r3-sum"><b>All ' + plan.length + '</b><b class="tnum">' + t1(now) + " t → " + t1(Math.max(0, now - planKg)) + ' t</b></div><a class="link-btn xs" href="#/habits">See all actions</a></section>';
+    html += '<div class="r3-row">' + where + '<div class="r3-side">' + nextCard + planCard + "</div></div>";
+
+    // Picture it, in trees, to scale (on a computer).
+    const tree = A.TREE_KG || 20;
+    const trees = (kg) => Math.round(kg / tree);
+    const dots = (kg, cls) => '<span class="r3-dots ' + cls + '" aria-hidden="true">' + Array.from({ length: Math.min(80, Math.round(kg / tree / 10)) }, () => "<i></i>").join("") + "</span>";
+    html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
+      '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each dot is 10 trees.</p><div class=\"r3-pic-row\">" +
+      '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>to soak up your year now</span></p>' + dots(now, "now") + "</div>" +
+      (planKg >= 0.5 && !ui.exampleMode ? '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
+      "</div></section>";
+
+    // Your progress over time (only once there's more than one survey).
     const hist = ui.exampleMode ? [] : historyByDay();
     const sameYear = (d) => d.getFullYear() === new Date().getFullYear();
-    if (hist.length) {
-      html += progressHtml(
-        hist.slice().reverse().map((h) => {
-          const d = new Date(h.completedAt);
-          return { kg: h.totalYearly, label: d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }), short: d.toLocaleDateString(undefined, sameYear(d) ? { day: "numeric", month: "short" } : { month: "short", year: "2-digit" }) };
-        }),
-        "Take the survey again in a few months to draw your line."
-      );
-    } else if (!ui.exampleMode && snapshots.length) {
-      html += progressHtml(
-        snapshots.map((s) => ({ kg: snapshotYearly(s), label: monthLabel(s.month), short: monthLabel(s.month).replace(/ (\d{2})(\d{2})$/, " ’$2") })),
-        "Take the survey again next month to draw your line."
-      );
+    if (hist.length > 1) {
+      html += progressHtml(hist.slice().reverse().map((h) => {
+        const d = new Date(h.completedAt);
+        return { kg: h.totalYearly, label: d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), short: d.toLocaleDateString("en-GB", sameYear(d) ? { day: "numeric", month: "short" } : { month: "short", year: "2-digit" }) };
+      }), "Take the survey again in a few months to draw your line.");
+    } else if (!ui.exampleMode && snapshots.length > 1) {
+      html += progressHtml(snapshots.map((s) => ({ kg: snapshotYearly(s), label: monthLabel(s.month), short: monthLabel(s.month).replace(/ (\d{2})(\d{2})$/, " ’$2") })), "Take the survey again next month to draw your line.");
     }
 
-    if (ui.exampleMode) {
+    if (ui.exampleMode)
       return html + '<div class="center mt-6"><button type="button" class="btn btn-green" data-action="start-survey">Start your own survey ' + icon("arrowRight") + "</button></div></div>";
-    }
     html +=
+      (currentUser ? "" : '<section class="r3-keep"><div class="min0"><h2 class="r3-h3 display">Keep your results</h2><p class="sm">Your answers are saved on this device. Create a free account to keep them on every device, see how you change over time and compare with friends.</p></div>' +
+        '<div class="r3-keep-b"><button type="button" class="btn btn-outline" data-action="start-signup">Create a free account</button><button type="button" class="link-btn xs" data-action="start-signin">I already have one</button></div></section>') +
       '<div class="btn-row mt-6"><button type="button" class="btn btn-outline" data-action="edit-survey">' + icon("refresh") + " Edit my answers</button></div>" +
-      saveCard() + (historyByDay().length >= 2 ? supportCard() : "") +
-      '<p class="xs muted footnote">Estimates, to guide you to your biggest wins. Figures updated ' +
-      esc(shortDate(figuresUpdated())) + '. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p></div>';
+      (historyByDay().length >= 2 ? supportCard() : "") +
+      '<p class="xs muted footnote">Estimates, to guide you to your biggest wins. Figures updated ' + esc(shortDate(figuresUpdated())) + '. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p></div>';
     return html;
   }
 
@@ -4670,7 +4734,7 @@
       "</section>" +
       (ex.fact ? '<section class="cat-fact"><span class="eyebrow">Good to know</span><p class="display">' + esc(ex.fact) + "</p></section>" : "") +
       '<section class="cat-plan"><h3 class="display">Build the habit</h3>' +
-      '<a class="plan-go" href="#/habits">Open My Habits ' + icon("arrowRight") + "</a></section></aside></div>" +
+      '<a class="plan-go" href="#/habits">Open Actions ' + icon("arrowRight") + "</a></section></aside></div>" +
       '<div class="cat-steps"><a class="cat-step" href="#/explainer/' + prev.key + '">' + icon("chevronLeft") +
       '<span><small>Previous</small><b>' + esc(prev.label) + "</b></span></a>" +
       '<a class="cat-step next" href="#/explainer/' + next.key + '"><span><small>Next</small><b>' + esc(next.label) + "</b></span>" + icon("chevronRight") + "</a></div></div>";
@@ -4951,9 +5015,9 @@
     );
     const step = Math.max(0, STEPS.findIndex((x) => x.key === (cat === "water" ? "energy" : cat)));
     html +=
-      '<div class="guide-done"><span class="sm">Done it? Update your answers and your results and My Habits catch up.</span>' +
+      '<div class="guide-done"><span class="sm">Done it? Update your answers and your results and actions catch up.</span>' +
       '<button type="button" class="btn btn-green btn-sm" data-action="update-step" data-step="' + step + '">Update my answers</button>' +
-      '<a class="btn btn-outline btn-sm" href="#/habits" data-action="close-and-go">My Habits</a></div>';
+      '<a class="btn btn-outline btn-sm" href="#/habits" data-action="close-and-go">Actions</a></div>';
     return '<div class="guide-in-sheet">' + html + "</div>";
   }
 
@@ -5182,7 +5246,7 @@
   // "coming soon" card as the guides, for everyone.
   function renderHabitsPending() {
     return (
-      '<div class="container narrow">' + pageHeader("My Habits", "Coming soon") + habitsComingSoonCard() +
+      '<div class="container narrow">' + pageHeader("Actions", "Coming soon") + habitsComingSoonCard() +
       '<div class="center mt-8"><a class="btn btn-outline" href="#/results">' + icon("arrowLeft") + " Back to results</a></div></div>"
     );
   }
@@ -5793,7 +5857,7 @@
   const ACT_PAGES = { monitor: 5, mobilise: 6, motivate: 7 };
   function actHero(n, title, why, done, statusText) {
     return (
-      '<p class="crumbs"><a href="#/habits">My Habits</a> › <span>Act ' + n + " of 7</span></p>" +
+      '<p class="crumbs"><a href="#/habits">Actions</a> › <span>Act ' + n + " of 7</span></p>" +
       '<header class="glass cat-hero rise"><span class="cat-watermark display act-num" aria-hidden="true">' + n + "</span>" +
       '<div class="cat-hero-main"><span class="tag done-tag">Real Zero · Act ' + n + '</span><h1 class="cat-title display">' + esc(title) + '</h1><p class="cat-why">' + why + "</p></div>" +
       '<div class="cat-hero-side"><div class="cat-figs act-status' + (done ? " done" : "") + '"><span class="hb-box" aria-hidden="true">' + (done ? icon("check") : "") + '</span><b class="display">' + (done ? "Done" : "Not yet") + '</b><span class="muted sm">' + esc(statusText) + "</span></div></div></header>"
@@ -5906,7 +5970,7 @@
         "<li><b>Bring it to work.</b> Staff networks and green teams are a natural fit, and many employers run sustainability weeks.</li>" +
         "<li><b>Do it together.</b> Taking the survey side by side takes five minutes and makes it easy to start.</li></ul>");
     }
-    return html + '<div class="center mt-6"><a class="btn btn-outline" href="#/habits">' + icon("arrowLeft") + " Back to My Habits</a></div></div>";
+    return html + '<div class="center mt-6"><a class="btn btn-outline" href="#/habits">' + icon("arrowLeft") + " Back to Actions</a></div></div>";
   }
 
   // The 7 Acts with their state, for My Habits and the Account tile.
@@ -5976,6 +6040,7 @@
     HB_TREES[name.toLowerCase()].map(([d, t], i) => '<path class="tr-' + t + '" d="' + d + '" pathLength="1" style="--n:' + i + '"></path>').join("") + "</svg>";
   const KEY_HB_WON = "co2_hb_won"; // acts already celebrated, per account
   const KEY_HB_LEVEL = "co2_hb_level"; // highest level already celebrated, per account
+  const KEY_HB_QUIET = "co2_hb_quiet"; // the first look at Actions has been (no party for what the survey ticked)
 
   // ---------- Global ranking by the 7 Acts ----------
   // The app saves which Acts you've done (when they change, or weekly), and
@@ -6438,7 +6503,7 @@
     if (L.missing) return rankBoardHtml();
     const rows = L.rows || [];
     const me = rows.find((r) => r.is_me);
-    if (!me) return '<p class="sm mt-3">Finish <a class="link-btn" href="#/" data-action="start-survey">the survey</a> and open <a class="link-btn" href="#/habits">My Habits</a> to take your place in a league.</p>' + '<button type="button" class="link-btn lg-more" data-action="rank-full">See the full ranking ' + icon("arrowRight") + "</button>";
+    if (!me) return '<p class="sm mt-3">Finish <a class="link-btn" href="#/" data-action="start-survey">the survey</a> and open <a class="link-btn" href="#/habits">Actions</a> to take your place in a league.</p>' + '<button type="button" class="link-btn lg-more" data-action="rank-full">See the full ranking ' + icon("arrowRight") + "</button>";
     const above = rows.filter((r) => r.pos < me.pos).length, below = rows.length - above - 1;
     const size = Number(me.league_size) || rows.length;
     const league = levelOf(me.acts);
@@ -6470,7 +6535,7 @@
     const head = r.rank
       ? '<div class="gr-head"><div><span class="gr-k">Your place</span><b class="display tnum gr-rank">#' + kgFmt(r.rank) + '</b><span class="gr-of tnum">of ' + kgFmt(r.total) + (r.tied > 1 ? " · tied with " + kgFmt(r.tied - 1) : "") + "</span></div>" +
         (top ? '<span class="gr-top">Top ' + top + "%</span>" : "") + "</div>"
-      : '<p class="sm mt-3">Finish the survey and open My Habits to take your place.</p>';
+      : '<p class="sm mt-3">Finish the survey and open Actions to take your place.</p>';
     return (
       '<div class="gr">' + head +
       '<p class="gr-lede">Ranked by how many of the 7 Acts you\'ve done. Everyone is anonymous: you only ever see your own place.</p>' +
@@ -6514,8 +6579,22 @@
       ui.hbWin = { key: hbKey, list: fresh };
       if (fresh.length) setTimeout(() => haptic("success"), 450);
     }
+    // The first look at your actions, straight after the survey, is quiet:
+    // what the survey ticked isn't something you've just done. After that,
+    // each newly finished act gets the full-screen moment once.
+    if (!lsGet(KEY_HB_QUIET, 0)) {
+      lsSet(KEY_HB_QUIET, 1);
+      ui.levelUp = null;
+      ui.hbWin.list = [];
+    }
     markCelebrated(Math.max(seen.lv, lv), seen.won.concat(acts.filter((a) => a.done).map((a) => a.n)));
     const fresh = (ui.hbWin.list || []).map((n) => acts.find((a) => a.n === n)).filter((a) => a && a.done);
+    if (fresh.length) {
+      const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
+      ui.actWin = { act: top, others: fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]), lv, levelUp: !!ui.levelUp, next: acts.find((a) => !a.done && !a.pending) || null };
+      ui.levelUp = null;
+      ui.hbWin.list = [];
+    }
 
     const people = () => {
       const info = ui.actsInfo;
@@ -6708,7 +6787,7 @@
         : '<section class="hb3-spot" aria-label="All done"><span class="hb3-k">Forest level</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_STAR, 26) + '</span><div class="min0"><b class="display">All seven done</b><span>Keep measuring to keep your line falling</span></div></div></section>';
 
     // The party for newly banked acts.
-    const party = fresh.length
+    const party = false
       ? (() => {
           const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
           const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#3F5B3A", "#B8653D", "#7FA3AE", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
@@ -6734,9 +6813,9 @@
       '<li class="' + (made === 7 ? "got" : "") + '"><span>' + svgPath(HB_STAR, 22) + "</span><b>Seven strong</b><small>" + (made === 7 ? "Unlocked" : "All 7") + "</small></li></ul></section>";
 
     const hero = '<header class="hb-hero">' +
-      '<div class="hb-top"><span class="hb-eyebrow">My Habits</span><a class="hb-rz" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener" aria-label="Real Zero, who made the 7 Acts (opens their site)"><span>The 7 Acts by</span><img src="/icons/realzero-56.png" srcset="/icons/realzero-56.png 1x, /icons/realzero.png 3x" width="141" height="22" alt="Real Zero" /></a></div>' +
+      '<div class="hb-top"><span class="hb-eyebrow">Your level</span><a class="hb-rz" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener" aria-label="Real Zero, who made the 7 Acts (opens their site)"><span>The 7 Acts by</span><img src="/icons/realzero-56.png" srcset="/icons/realzero-56.png 1x, /icons/realzero.png 3x" width="141" height="22" alt="Real Zero" /></a></div>' +
       '<div class="hb3-lv">' + ring + '<div class="hb3-lvt"><span class="hb3-lvchip">Level ' + (lv + 1) + "</span>" +
-      '<div class="hb3-name"><h1 class="display">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " done, " + (7 - made) + " to go.</span></h1>" + hbTree(HB_LEVELS[lv][1], "now", animate) + "</div>" +
+      '<div class="hb3-name"><' + (onPhoneScreen() ? "h1" : "h2") + ' class="display hb3-lvh">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " done, " + (7 - made) + " to go.</span></" + (onPhoneScreen() ? "h1" : "h2") + ">" + hbTree(HB_LEVELS[lv][1], "now", animate) + "</div>" +
       '<div class="hb3-xp gold" aria-hidden="true"><i style="--w:' + lvPct + '%"></i></div><span class="hb3-lvnext">' + (nextLv ? hbTree(nextLv[1], "next") : "") + toNextText + "</span>" +
       (rankTop(ui.rank) ? '<a class="hb3-rank" href="#/friends" data-action="rank-open">' + icon("globe") + " Top " + rankTop(ui.rank) + "% of everyone</a>" : "") + "</div></div>" +
       (ready && toSave >= 0.5 ? '<p class="hb-tosave"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year still up for grabs in Acts 1 to 4</span></p>" : "") +
@@ -6755,9 +6834,12 @@
     hbSheetBuild = null;
     return (
       '<div class="container hb-page hb2 hb3' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
-      party + (ready ? "" : hbStartCard()) + '<div class="hb3-top-row">' + hero + spot + "</div>" + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() +
+      (ready ? "" : hbStartCard()) + '<div class="a3-cols"><div class="a3-main">' +
+      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The 7 Acts by Real Zero, ranked for you. Start with the one that cuts the most.</p></div>' +
+      a3Band({ made, lv, toSave, ready }) + spot +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
-      '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section>" + badges +
+      '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section></div>" +
+      '<aside class="a3-side">' + hero + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
 
       '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.</p></div>'
     );
@@ -7323,7 +7405,7 @@
     const folded = lsGet(KEY_DH_OPEN, "1") === "0";
     return (
       '<section class="dh' + (still ? " still" : "") + (folded ? " folded" : "") + '" aria-labelledby="dh-h">' +
-      '<div class="dh-top"><div class="min0"><span class="dh-k">' + esc(new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })) + "</span>" +
+      '<div class="dh-top"><div class="min0"><span class="dh-k">' + esc(new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) + "</span>" +
       '<h2 id="dh-h" class="display">Daily habits</h2><span class="dh-sum">' + dhSumText(st, fresh) + "</span></div>" +
       '<div class="dh-top-r"><div class="dh-streak-wrap">' + dhStreakHtml(st) + "</div>" +
       '<button type="button" class="dh-fold" data-action="dh-fold" aria-expanded="' + !folded + '" aria-controls="dh-body" aria-label="' + (folded ? "Show" : "Hide") + ' daily habits">' + icon("chevronDown") + "</button></div></div>" +
@@ -7474,7 +7556,7 @@
           const isToday = i === 0 && localDay(t) === localDay(now);
           const names = left.map((h) => (habitByKey(h) || {}).name).filter(Boolean);
           const title = isToday && names.length ? "Did you manage it?" : isToday && st.streak > 0 ? "Keep your " + st.streak + "-day streak going" : "One small thing today?";
-          const body = isToday && names.length ? "Still to tick: " + names.join(", ") + ". Done it? Tick it off on My Habits." : isToday && st.streak > 0 ? "Tick off a daily habit before midnight." : "A meat-free day, a car-free day or a short shower: tick it off on My Habits.";
+          const body = isToday && names.length ? "Still to tick: " + names.join(", ") + ". Done it? Tick it off on Actions." : isToday && st.streak > 0 ? "Tick off a daily habit before midnight." : "A meat-free day, a car-free day or a short shower: tick it off on Actions.";
           return { id: DAILY_ID + i, title, body, schedule: { at: t, allowWhileIdle: true }, extra: { route: "#/habits" } };
         }) });
     } catch (e) {
@@ -8068,6 +8150,28 @@
       '<span class="min0 hbf-nb-t"><small>Your next act</small><b class="display">' + esc(a.name) + "</b></span>" +
       (kg ? '<span class="hbf-nb-kg tnum">' + kg + "</span>" : "") + '<span class="hbf-nb-go" aria-hidden="true">' + icon("arrowRight") + "</span></button>";
   }
+  // Your level as a plant that grows: where you are and the next two stages.
+  function a3Stages(lv) {
+    const start = Math.max(0, Math.min(lv, HB_LEVELS.length - 3));
+    return '<div class="a3-stages" role="img" aria-label="Your level: ' + HB_LEVELS[lv][1] + '">' +
+      [start, start + 1, start + 2].map((i) => {
+        const l = HB_LEVELS[i], at = l[0];
+        return '<span class="a3-stage' + (i === lv ? " on" : i < lv ? " past" : "") + '" aria-hidden="true">' + hbTree(l[1], "st") +
+          "<b>" + l[1] + "</b><small>" + (i === lv ? "You are here" : i < lv ? "Done" : "After " + at + (at === 1 ? " act" : " acts")) + "</small></span>";
+      }).join("") + "</div>";
+  }
+  // The band at the top of Actions: acts done, what the rest would cut, and the plant.
+  function a3Band(o) {
+    const { made, lv, toSave, ready } = o;
+    let now = 0;
+    try { now = ready ? footprint(survey).totalYearly : 0; } catch (e) {}
+    return '<a class="a3-band" href="#/habits/level" aria-label="Your level and badges: ' + made + ' of 7 acts done">' +
+      '<span class="a3-count"><b class="display tnum">' + made + " of 7</b><span>acts done</span></span>" +
+      '<span class="a3-track" aria-hidden="true"><i style="width:' + Math.max(3, Math.round((made / 7) * 100)) + '%"></i></span>' +
+      (ready && toSave >= 0.5 && now ? '<span class="a3-togo">Do the rest of acts 1 to 4: <b class="tnum">' + (now / 1000).toFixed(1) + ' t</b> → <b class="tnum a3-after">' + (Math.max(0, now - toSave) / 1000).toFixed(1) + " t</b> a year</span>" : "") +
+      a3Stages(lv) + "</a>";
+  }
+
   function hbPhonePage(o) {
     const { acts, ready, made, lv, nextLv, toSave, party, shows, state } = o;
     setTimeout(() => (ui.hbfDailySeen = true), 0);
@@ -8088,17 +8192,18 @@
     const todo = acts.filter((a) => !a.done);
     const done = acts.filter((a) => a.done);
     const nextOne = todo.find((a) => !a.pending);
-    const ringDeg = Math.round((made / 7) * 360);
+    // Everyday habits, the weekly race and the rest wait until you've done
+    // something yourself (or already use them).
+    const acted = acts.some((a) => a.done && a.n !== 5) || !!dhSetup();
     return (
-      '<div class="container hb-page hbf" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
-      '<a class="hbf-strip" href="#/habits/level" aria-label="Your level and badges"><span class="hbf-ring" style="--p:' + ringDeg + 'deg" aria-hidden="true"><b class="tnum">' + made + "<small>/7</small></b></span>" +
-      '<div class="min0 hbf-lv"><h1 class="display">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " of 7 acts done</span></h1><span>Level " + (lv + 1) + " · " + (nextLv ? toNext + " to " + nextLv[1] : "Top level") + (rankTop(ui.rank) ? " · Top " + rankTop(ui.rank) + "%" : "") + "</span></div>" +
-      (ready && toSave >= 0.5 ? '<div class="hbf-togo"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year to go</span></div>" : "") + '<span class="hbf-strip-go" aria-hidden="true">' + icon("chevronRight") + "</span></a>" +
-      // While a new badge offers the next Act, the bar waits until it's dismissed.
-      (ready ? (/hb-party-next/.test(party) ? "" : hbNextBar(nextOne)) : hbStartCard()) + dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() +
+      '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
+      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
+      a3Band({ made, lv, toSave, ready }) +
+      (ready ? "" : hbStartCard()) + (acted ? dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
+      (acted ? "" : '<p class="a3-later">' + icon("leaf") + "<span>Everyday habits and the weekly race with friends appear here once you've done your first action.</span></p>") +
       (done.length ? '<details class="hbf-done"' + (ui.hbDoneOpen ? " open" : "") + '><summary class="display">Done (' + done.length + ")" + (done.some(hbVerified) ? '<span class="hbf-vcount">' + icon("shield") + done.filter(hbVerified).length + " verified</span>" : "") + icon("chevronRight") + '</summary><ul class="hbf-list">' + done.map((a) => row(a)).join("") + "</ul></details>" : "") +
       '<div class="hbf-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>' +
       '<p class="hb-lede xs muted">The 7 Acts are by Real Zero, used with their permission. <a class="hb-explain" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener">What are the 7 Acts?' + icon("link") + "</a></p></div></div>"
@@ -9414,7 +9519,7 @@
       { key: "energy", short: "Energy", effort: "One-off · a few minutes", ex: 8, save: saving("energy"), verb: "Switch to", panel: "#D9A441", panelInk: "#2E2A22", dropInk: "#2B4128",
         done: energyDone,
         doneTitle: "You're on a green tariff",
-        askHtml: base.mine && asksBillPayer(s) ? '<p class="sm mt-3">Someone else chooses your supplier, so your switch is asking them.</p>' + habitsBtn("Ask them from My Habits") : "",
+        askHtml: base.mine && asksBillPayer(s) ? '<p class="sm mt-3">Someone else chooses your supplier, so your switch is asking them.</p>' + habitsBtn("Ask them from Actions") : "",
         fact: base.mine && asksBillPayer(s)
           ? "Someone else chooses your supplier, so the switch is asking them. A renewable tariff would cut your home's electricity emissions by {{green_cut}}."
           : energyDone
@@ -9483,7 +9588,7 @@
         key: "mobilise", short: "Your MP", title: mpDone ? "You've written to your MP" : "Write to your MP", effort: "One-off · one letter", ex: 32, ey: 52,
         panel: "#6F4E63", panelInk: "#F6F1E6", done: mpDone, big: "650", bigLabel: "MPs vote on the UK's climate laws",
         fact: "Your switches cut your own footprint. The rules everyone lives by cut everyone's, and MPs make them. A letter in your own words is one of the most direct ways to show that climate matters to voters where you live.",
-        action: mpDone ? "" : currentUser ? habitsBtn("Write to your MP in My Habits") : '<a class="btn btn-green mt-4" href="#/acts/mobilise">Write to your MP ' + icon("arrowRight") + "</a>",
+        action: mpDone ? "" : currentUser ? habitsBtn("Write to your MP in Actions") : '<a class="btn btn-green mt-4" href="#/acts/mobilise">Write to your MP ' + icon("arrowRight") + "</a>",
         page: "#/acts/mobilise", status: mpDone ? "Done" : info && ticked.mpSent ? "Waiting for our copy" : "Not yet",
       },
       {
@@ -9495,7 +9600,7 @@
         action: motDone
           ? ""
           : currentUser
-            ? (info ? '<p class="sm mt-3"><b>' + friends + " of 7</b> people you invited have taken the survey.</p>" : "") + habitsBtn("Invite people from My Habits")
+            ? (info ? '<p class="sm mt-3"><b>' + friends + " of 7</b> people you invited have taken the survey.</p>" : "") + habitsBtn("Invite people from Actions")
             : '<div class="sw-act-box">' + shareButtonsHtml(url, text) + "</div>",
         page: "#/acts/motivate", status: motDone ? "Done" : info ? friends + " of 7" : "Not yet",
       },
@@ -11490,14 +11595,14 @@
     const active = CATEGORIES.filter((c) => committed[c].length > 0);
 
     let html =
-      '<div class="container narrow">' + pageHeader("My Habits", "Everything you've committed to") +
+      '<div class="container narrow">' + pageHeader("Actions", "Everything you've committed to") +
       '<div class="card mb-8 fade-up"><div class="row-between mb-3"><div class="label-row green-dark">' + icon("chart") +
       '<span class="sm fw-500 upper">Overall progress</span></div><span class="sm muted">' + done + "/" + total + "</span></div>" +
       '<div class="progress"><div style="width:' + pct + '%"></div></div><p class="xs muted mt-2">' + pct + "% of all suggested habits</p></div>";
 
     if (!active.length) {
       html +=
-        stateCard({ icon: "leaf", title: "No habits yet", text: "Your 7 Acts live in My Habits.", actions: [["Go to My Habits", 'href="#/habits"', true]] });
+        stateCard({ icon: "leaf", title: "No habits yet", text: "Your 7 Acts live in Actions.", actions: [["Go to Actions", 'href="#/habits"', true]] });
     } else {
       html += '<div class="stack-5">';
       html += active
@@ -11539,7 +11644,7 @@
     if (!all.length) {
       return (
         '<div class="container narrow">' + checkInHeader() +
-        stateCard({ icon: "calendar", title: "Nothing to check in yet", text: "Your 7 Acts live in My Habits.", actions: [["Go to My Habits", 'href="#/habits"', true]] }) + "</div>"
+        stateCard({ icon: "calendar", title: "Nothing to check in yet", text: "Your 7 Acts live in Actions.", actions: [["Go to Actions", 'href="#/habits"', true]] }) + "</div>"
       );
     }
     const active = all.filter((h) => h.stage.active);
@@ -11668,7 +11773,7 @@
       ["Retake survey", "#/", "M20 11A8 8 0 1 0 18 16.5M20 5v6h-6", "#3F5B3A", "#F6F1E6"],
       ["View results", "#/results", HB_CHART, "rgba(63,91,58,.12)", "#3F5B3A"],
       ["Friends", "#/friends", SW_ICONS.motivate, "rgba(127,163,174,.22)", "#2E5560"],
-      ["My Habits", "#/habits", "M5 12.5l4.5 4.5L19 7.5", "rgba(217,164,65,.22)", "#8A5F12"],
+      ["Actions", "#/habits", "M5 12.5l4.5 4.5L19 7.5", "rgba(217,164,65,.22)", "#8A5F12"],
     ];
     const quick =
       '<nav class="glass acc-quick" aria-label="Shortcuts"><div class="acc-qtitle">Shortcuts</div><ul>' +
@@ -12387,7 +12492,7 @@
     // Say what an account is for, in the words of the tab they tapped.
     const perks = signup
       ? '<ul class="auth-perks">' +
-        [["chart", "Your results, saved", "on your phone and the website"], ["tree", "My Habits", "tick off the 7 Acts and grow your tree"], ["heart", "Friends and leagues", "compare footprints, cheer each other on"]]
+        [["chart", "Your results, saved", "on your phone and the website"], ["tree", "Actions", "tick off the 7 Acts and grow your tree"], ["heart", "Friends and leagues", "compare footprints, cheer each other on"]]
           .map(([ic, t, d]) => "<li>" + icon(ic) + "<span><b>" + t + "</b> " + d + "</span></li>").join("") + "</ul>"
       : "";
     if (path === "/friends")
@@ -12599,7 +12704,7 @@
     else if (path === "/inputs")
       html = ui.isAdmin ? renderInputs() : adminsOnly("the figures");
     else if ((path === "/results" || (parts[0] === "explainer" && parts[1])) && !survey.completedAt) html = noResultsYet();
-    else if (path === "/results") html = full ? renderResults() : renderResultsPreview();
+    else if (path === "/results") html = renderResults();
     else if (parts[0] === "explainer" && parts[1]) html = full ? renderExplainer(parts[1]) : renderLocked();
     else if (parts[0] === "guide" && parts[1]) {
       // Old guide links open the category with the guide's pop-up.
@@ -12648,6 +12753,11 @@
     if (path === "/habits" && /[?&]timer=shower/.test(location.hash)) {
       history.replaceState(null, "", "#/habits");
       setTimeout(openShowerTimer, 350);
+    }
+    if (ui.actWin && (path === "/habits" || path === "/check-in") && app.querySelector(".hb-page")) {
+      const w = ui.actWin;
+      ui.actWin = null;
+      setTimeout(() => openActWin(w), 500);
     }
     if (ui.levelUp && (path === "/habits" || path === "/check-in") && app.querySelector(".hb-page")) {
       const l = ui.levelUp;
@@ -13965,6 +14075,13 @@
         if (navigator.share) await navigator.share({ url: inviteLink() });
         else { await navigator.clipboard.writeText(inviteLink()); ui.shareMsg = "Invite link copied. Paste it into a message."; render(); }
       } catch (e) {}
+    },
+    "r3-inside": (el, e) => {
+      if (e) e.preventDefault();
+      const box = document.getElementById("r3-inside");
+      if (!box) return;
+      box.classList.toggle("open");
+      if (box.classList.contains("open")) box.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
     },
     "checkin-later": () => {
       lsSet(KEY_CHECKIN_SNOOZE, Date.now() + 7 * 86400000);
