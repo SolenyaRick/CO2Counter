@@ -689,7 +689,7 @@
 
   function monthLabel(key) {
     const [y, m] = key.split("-");
-    return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(undefined, {
+    return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-GB", {
       month: "short",
       year: "numeric",
     });
@@ -2168,7 +2168,7 @@
   // The Survey tab once it's done: update it, or change one step.
   function renderSurveyDone() {
     const when = Date.parse(survey.completedAt);
-    const shortDate = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    const shortDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
     const days = isNaN(when) ? null : Math.max(0, Math.floor((Date.now() - when) / 86400000));
     const ago = days == null ? "" : days === 0 ? "today" : days === 1 ? "yesterday" : days < 60 ? days + " days ago" : Math.round(days / 30) + " months ago";
     const now = footprint(survey).totalYearly;
@@ -2375,22 +2375,23 @@
   }
 
   function welcomeStory(cta) {
-    const uk = ukComparison(footprint(D.UK_TYPICAL_SURVEY)).uk + D.ASSUMED_SHOPPING.totalKg;
+    const uk = ukComparison(footprint(D.UK_TYPICAL_SURVEY)).uk;
     const tree = (D.EVERYDAY_COMPARISONS && D.EVERYDAY_COMPARISONS.treeKgYear) || 22;
     const t = (kg) => (kg / 1000).toFixed(1);
     // The typical footprint's real split, for the pie in step 3 (it sums to
-    // the 5.8 t shown: the survey's parts plus typical shopping).
+    // the typical footprint shown: the parts the survey measures, the same
+    // figure Results compares you with).
     const ukFp = footprint(D.UK_TYPICAL_SURVEY);
     const part = (keys) => ukFp.breakdown.filter((b) => keys.includes(b.key)).reduce((s, b) => s + b.yearly, 0);
     const slices = [["Meals", part(["meals"]), CAT_COLOR.meals], ["Travel", part(["commute"]), CAT_COLOR.commute], ["Flights", part(["flights"]), CAT_COLOR.flights],
-      ["Home", part(["energy", "water"]), CAT_COLOR.energy], ["Pets", part(["pets"]), CAT_COLOR.pets], ["Shopping", D.ASSUMED_SHOPPING.totalKg, "#C9BFA8"]];
+      ["Home", part(["energy", "water"]), CAT_COLOR.energy], ["Pets", part(["pets"]), CAT_COLOR.pets]];
     const sum = slices.reduce((s, x) => s + x[1], 0) || 1;
     let at = 0;
     const sl = slices.map(([l, kg, c]) => { const x = { l, c, from: at / sum, to: (at + kg) / sum }; at += kg; return x; });
     const pie = "conic-gradient(" + sl.map((x) => x.c + " " + (x.from * 360).toFixed(1) + "deg " + (x.to * 360).toFixed(1) + "deg").join(", ") + ")";
     const nTrees = 24;
     const steps = [
-      ["The typical UK footprint", "About " + t(uk) + " tonnes of CO₂e a year", "What a year of everyday life adds up to: food, travel, home, pets, money and shopping."],
+      ["The typical UK footprint", "About " + t(uk) + " tonnes of CO₂e a year", "What a year of everyday life adds up to: food, travel, flights, home and pets. It's the figure we compare your results with."],
       ["Picture it", kgFmt(uk / tree) + " mature trees", "That's how many trees it takes, working all year, to soak up one person's footprint."],
       ["Where it comes from", "Six parts of everyday life", "Meals, travel, flights, home, pets, and one most calculators miss: where your money sits."],
       ["The 1.5°C budget", "About " + t(D.BUDGET_YEARLY) + " t each", "To stay on track for 1.5°C, footprints like this need to fall to about " + t(D.BUDGET_YEARLY) + " t by 2030. Find your biggest levers in six short steps."],
@@ -2569,7 +2570,7 @@
       const diet = byKey(D.DIETS, m.diet);
       const waste = byKey(D.FOOD_WASTE, m.foodWaste || "low");
       return [
-        (diet ? diet.label + ": " : "") + (countLabels(D.MEAL_OPTIONS, DAYS.map((d) => m[d])) || "No meals chosen") +
+        (diet ? diet.label + ": " : "") + (m.weekMix ? "a typical UK week" : countLabels(D.MEAL_OPTIONS, DAYS.map((d) => m[d])) || "no main meals added yet") +
           Object.keys(monthlyOf(m)).filter((k) => monthlyOf(m)[k]).map((k) => " · " + ((byKey(D.MEAL_OPTIONS, k) || {}).label || k) + " " + monthWords(monthlyOf(m)[k])).join(""),
         "Eat out " + ((m.eatOut || 0) >= 7 ? "every day" : (m.eatOut || 0) > 0 && m.eatOut < 1 ? monthWords(m.eatOut * 4) : (m.eatOut || 0) + "× a week") + " · " + (waste ? waste.title : "Hardly any") + " food wasted",
       ];
@@ -2619,7 +2620,7 @@
     const diff = now - before;
     const anyChanged = STEPS.some((st) => stepChanged(st.key));
     const when = Date.parse(ui.prevSurvey.completedAt);
-    const date = isNaN(when) ? "last time" : new Date(when).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    const date = isNaN(when) ? "last time" : new Date(when).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
     const delta = !anyChanged
       ? '<span class="review-pill">No changes yet</span>'
       : Math.abs(diff) < 0.05
@@ -2667,7 +2668,7 @@
     const pct = Math.round(((ui.step + (ui.q + 1) / (ui.qCount || 1)) / n) * 100);
     const tabs = STEPS.map((s, i) => {
       const on = i === ui.step;
-      const done = !on && i < ui.step;
+      const done = !on && (!!survey.completedAt || !!(ui.stepsDone && ui.stepsDone[s.key]));
       return (
         '<button type="button" class="' + (on ? "on" : "") + '" data-action="goto-step" data-step="' + i + '"' + (on ? ' aria-current="step"' : "") + ">" +
         '<span class="tab-dot' + (on ? " on" : done ? " done" : "") + '">' + (done ? icon("check") : i + 1) + "</span>" + esc(STEP_TAB[s.key] || s.title) + "</button>"
@@ -2691,7 +2692,7 @@
       '<header class="glass step-hero' + (qAnimate ? " rise" : "") + '"><span class="cat-watermark" aria-hidden="true">' + step.icon + "</span>" +
       '<div class="step-hero-main"><span class="eyebrow">Step ' + (ui.step + 1) + " of " + n + "</span>" +
       '<h1 class="cat-title display">' + esc(step.title) + '</h1><p class="cat-why">' + esc(STEP_INTRO[step.key] || step.subtitle) + "</p></div>" +
-      '<div class="cat-hero-side"><div class="cat-figs"><div class="step-kg display tnum">' + kgFmt(kg) + '</div><div class="muted">kg CO₂e a year so far</div></div>' +
+      '<div class="cat-hero-side"><div class="cat-figs"><div class="step-kg display tnum">' + kgFmt(kg) + '</div><div class="muted">kg CO₂e a year from this step</div></div>' +
       '<figure class="cat-share"><svg viewBox="0 0 42 42" role="img" aria-label="Step ' + (ui.step + 1) + " of " + n + '"><circle cx="21" cy="21" r="20" fill="rgba(63,91,58,.12)"></circle>' +
       '<circle cx="21" cy="21" r="10" fill="none" stroke="#3F5B3A" stroke-width="20" pathLength="100" stroke-dasharray="' + pct + ' 100" transform="rotate(-90 21 21)"></circle></svg>' +
       "<figcaption><span>" + (ui.step + 1) + " of " + n + " steps</span></figcaption></figure></div></header>" +
@@ -2822,6 +2823,8 @@
       }).join("");
 
       const top = D.MEAL_OPTIONS.filter((o) => counts[o.key]).sort((a, b) => b.factor - a.factor)[0];
+      // Your most common meal so far, to fill the rest of the week in one tap.
+      const usual = D.MEAL_OPTIONS.filter((o) => counts[o.key]).sort((a, b) => counts[b.key] - counts[a.key])[0];
       const veg = byKey(D.MEAL_OPTIONS, "veggie");
       const tip =
         total === 7 && top && veg && top.factor > veg.factor * 2
@@ -2834,6 +2837,9 @@
           "A normal week. Things you have once or twice a month come next.",
           '<p class="meal-total"><b class="tnum">' + total + " of 7 days</b>" + (total < 7 ? '<span class="muted"> · ' + (7 - total) + " to go</span>" : ' <span class="green-dark">' + icon("check") + "</span>") +
 "</p>" +
+            (total > 0 && total < 7 && usual
+              ? '<button type="button" class="btn btn-outline btn-sm meal-fill" data-action="meal-fill" data-key="' + usual.key + '">Fill the other ' + (7 - total) + (7 - total === 1 ? " day" : " days") + " with " + esc(usual.label.toLowerCase()) + "</button>" : "") +
+            (ui.mealWarn && total < 7 ? '<p class="meal-warn" role="alert">' + icon("info") + "<span>Add the other " + (7 - total) + (7 - total === 1 ? " day" : " days") + ", so your result isn't lower than it should be.</span></p>" : "") +
             '<ul class="meal-rows">' + rows + "</ul>" + tip
         )
       );
@@ -3270,7 +3276,7 @@
           '<label class="check-label"><input type="checkbox" data-flight="' + i + '" data-flight-field="returnTrip"' + (f.returnTrip ? " checked" : "") +
           " /> Return trip</label>" +
           (km > 0
-            ? '<div class="sm"><span class="muted">' + (km * legs(f)).toFixed(0) + ' km · </span><span class="fw-500">' + flightKg({ ...f, trips: 1 }).toFixed(0) + " kg CO₂e</span></div>"
+            ? '<div class="sm"><span class="muted">' + kgFmt(km * legs(f)) + ' km · </span><span class="fw-500">' + kgFmt(flightKg({ ...f, trips: 1 })) + " kg CO₂e</span></div>"
             : "") +
           '<span class="label-row ml-auto"><button type="button" class="dup-btn" data-action="dup-flight" data-index="' + i + '" aria-label="Duplicate this flight">' + icon("copy") + "Duplicate</button>" +
           '<button type="button" class="icon-btn danger-hover" data-action="remove-flight" data-index="' + i + '" aria-label="Remove flight">' + icon("trash") + "</button></span>" +
@@ -4706,7 +4712,7 @@
     const live = shown.filter(({ s }) => !sectionNA(cat, s)).length;
     html +=
       '<div class="cat-grid"><section class="cat-col"><div class="row-between gap-3 cat-sub" style="flex-wrap:wrap;align-items:baseline">' +
-      '<h2 class="display">' + (live === 0 ? "Nothing to do here" : "Your " + (live === 1 ? "next step" : live + " next steps")) + '</h2><span class="muted">' + (live === 0 ? "None of these apply to you" : "Tap one for the details") + "</span></div>" +
+      '<h2 class="display">' + (live === 0 ? "Nothing to do here" : (live === 1 ? "One way" : live + " ways") + " to cut it") + '</h2><span class="muted">' + (live === 0 ? "None of these apply to you" : "Tap one for the details") + "</span></div>" +
       '<ol class="todo-list">' +
       shown
         .map(({ s, i }, k) => {
@@ -5728,7 +5734,7 @@
       '<p class="xs muted">Friends open the link, or type the code after signing up.</p>'
     );
   }
-  const longDate = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const longDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   // Postcode -> MP, then the email button with the letter (Habits box and
   // the act 6 page share this).
   // Sending from the app: the Edge Function (supabase/functions/send-letter)
@@ -6372,7 +6378,7 @@
     if (!ui.cases) loadCases();
     const rows = ((ui.cases && ui.cases.rows) || []).filter((c) => !["done", "closed"].includes(c.status) || Date.now() - Date.parse(c.updated_at) < 14 * 864e5);
     if (!rows.length) return "";
-    const day = (d) => new Date(d + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    const day = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     const today = localDay(new Date());
     return '<ul class="ai-cases" aria-label="Your switches">' + rows.map((c) => {
       const open = !["done", "closed"].includes(c.status);
@@ -6389,7 +6395,7 @@
     const c = ui.connector || {};
     if (c.loading || c.missing) return "";
     if (!c.allowed && !CONNECTOR_PAYMENT_LINK) return "";
-    const day = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    const day = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     const head = '<div class="row-between gap-3"><h2 id="acc-ai" class="display">AI connector</h2><span class="ai-tag' + (c.allowed ? " on" : "") + '">' + (c.allowed ? "On" : "Extra") + "</span></div>";
     let body;
     if (!c.allowed) {
@@ -7214,7 +7220,7 @@
     const often = (x) => (x.perWeek >= 6.5 ? "every day" : x.perWeek >= 1.25 ? "about " + Math.round(x.perWeek) + " days a week" : "about once a week");
     const list = now && now.items.length ? '<ul class="hc-list">' + now.items.slice(0, 4).map((x) =>
       '<li style="--c:' + HB_COL[x.n] + '"><span class="hc-dot" aria-hidden="true"></span><span class="min0"><b>' + esc(x.name) + "</b><small>" + often(x) + (x.cat === "shopping" ? " · not in your total yet" : "") + '</small></span><em class="tnum">−' + kgFmt(x.kg) + " kg</em></li>").join("") + "</ul>" : "";
-    const date = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    const date = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
     return '<section class="glass hc" id="your-habits" aria-labelledby="hc-h"><div class="hc-top"><span class="hc-ic" aria-hidden="true">' + icon("check") + '</span><div class="min0">' +
       (cur
         ? '<h2 id="hc-h" class="card-title">Your daily habits are counted</h2><p class="sm muted">Your footprint includes <b>−' + kgFmt(counted) + " kg a year</b> from them, counted " + esc(date(cur.at)) + ".</p></div></div>" + list +
@@ -7290,7 +7296,7 @@
   const KEY_DH_CAL = "co2_dh_cal"; // "week" | "month" | "year"
   const DOW_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const dhLevel = (n) => (n <= 0 ? 0 : Math.min(4, n));
-  const dhDayLabel = (d, n) => d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) + ": " + (n ? n + (n === 1 ? " habit" : " habits") : "none");
+  const dhDayLabel = (d, n) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) + ": " + (n ? n + (n === 1 ? " habit" : " habits") : "none");
   // The past year opens on the latest weeks (it scrolls sideways on a phone).
   const dhYearEnd = (root) => (root || document).querySelectorAll(".dhc-year-wrap").forEach((w) => (w.scrollLeft = w.scrollWidth));
   const dhView = () => { const v = lsGet(KEY_DH_CAL, "week"); return ["week", "month", "year"].includes(v) ? v : "week"; };
@@ -7324,19 +7330,19 @@
       const first = new Date(now.getFullYear(), now.getMonth() + off, 1), last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
       const days = Array.from({ length: last.getDate() }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i + 1));
       const got = days.filter((d) => n(localDay(d))).length, ticks = days.reduce((t, d) => t + n(localDay(d)), 0), lead = (first.getDay() + 6) % 7;
-      const name = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      const name = first.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
       return { view, stat: got + (got === 1 ? " day" : " days") + " · " + ticks + (ticks === 1 ? " tick" : " ticks"),
         body: '<div class="dhc-mwrap"><div class="dhc-grid7" role="img" aria-label="' + esc(name + ": " + got + " days with a habit ticked") + '">' + letters +
           (lead ? '<span class="dhc-pad" style="grid-column: span ' + lead + '"></span>' : "") + days.map(cell).join("") + "</div>" +
           '<div class="dhc-side"><div class="dhc-mnav"><button type="button" class="dhc-nav" data-action="dh-month" data-d="-1" aria-label="Previous month"' + (off <= -12 ? " disabled" : "") + ">" + icon("chevronLeft") + "</button>" +
-          "<b>" + esc(first.toLocaleDateString(undefined, { month: "short", year: "numeric" })) + "</b>" +
+          "<b>" + esc(first.toLocaleDateString("en-GB", { month: "short", year: "numeric" })) + "</b>" +
           '<button type="button" class="dhc-nav" data-action="dh-month" data-d="1" aria-label="Next month"' + (off >= 0 ? " disabled" : "") + ">" + icon("chevronRight") + "</button></div>" + dhKey + "</div></div>" };
     }
     // The past 52 weeks, a column a week (Monday at the top).
     const start = dayAdd(weekStartOf(now), -51 * 7), from = localDay(start), cells = [], months = [];
     for (let c = 0; c < 52; c++) {
       const wk = dayAdd(start, c * 7);
-      if (wk.getDate() <= 7) months.push('<span style="grid-column:' + (c + 1) + ' / span 4">' + esc(wk.toLocaleDateString(undefined, { month: "short" })) + "</span>");
+      if (wk.getDate() <= 7) months.push('<span style="grid-column:' + (c + 1) + ' / span 4">' + esc(wk.toLocaleDateString("en-GB", { month: "short" })) + "</span>");
       for (let r = 0; r < 7; r++) cells.push(cell(dayAdd(wk, r)));
     }
     const got = Object.keys(log).filter((d) => d >= from && d <= tk && n(d)).length;
@@ -9233,7 +9239,7 @@
   }
 
   const inputDef = (key) => INPUT_DEFS.find((d) => d.key === key);
-  const shortDate = (t) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const shortDate = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const numText = (v) => (v == null || !isFinite(v) ? "–" : String(Math.round(v * 1e6) / 1e6));
 
   // The newest edit, or the day the built-in figures were last checked.
@@ -9302,7 +9308,7 @@
       html +=
         '<details class="glass inp-due"><summary><span class="card-title">Due for a check</span><span class="inp-due-count">' + reminders.length + (reminders.length === 1 ? " source" : " sources") +
         '</span></summary><p class="xs muted mb-2">These sources have usually published a new edition by now. Check each one and save any new figures.</p><ul>' +
-        reminders.map((r) => "<li><b>" + esc(r.source) + '</b><span class="xs muted">' + esc(r.labels.slice(0, 4).join(", ") + (r.labels.length > 4 ? " and " + (r.labels.length - 4) + " more" : "")) + " · due since " + esc(r.due.toLocaleDateString(undefined, { month: "short", year: "numeric" })) + "</span></li>").join("") +
+        reminders.map((r) => "<li><b>" + esc(r.source) + '</b><span class="xs muted">' + esc(r.labels.slice(0, 4).join(", ") + (r.labels.length > 4 ? " and " + (r.labels.length - 4) + " more" : "")) + " · due since " + esc(r.due.toLocaleDateString("en-GB", { month: "short", year: "numeric" })) + "</span></li>").join("") +
         "</ul></details>";
     }
     html += groups
@@ -9658,7 +9664,7 @@
             '<a class="sw-ind-go" href="/greener-switches/" data-action="jump-switch" data-cat="' + a.key + '">' + esc(a.status) + icon("chevronRight") + "</a></li>"
         )
         .join("") +
-      '</ul><div class="sw-foot"><div class="sw-foot-row"><span>' + (base.mine ? "Your footprint" : "A typical footprint") + '</span><span><b class="display tnum" id="sw-foot">' + kgFmt(fp.totalYearly) + "</b> kg a year</span></div>" +
+      '</ul><div class="sw-foot"><div class="sw-foot-row"><span>' + (base.mine ? "Your footprint with these switches" : "A typical footprint with these switches") + '</span><span><b class="display tnum" id="sw-foot">' + kgFmt(fp.totalYearly) + "</b> kg a year</span></div>" +
       '<div class="sw-track"><div class="sw-bar" id="sw-bar" style="width:100%"></div></div><div class="display tnum sw-saved" id="sw-saved">Flip a switch to see the saving</div></div></div>';
     const bubbles = areas
       .map((a, i) => {
@@ -11011,7 +11017,7 @@
     if (days === 1) return "Yesterday";
     if (days < 7) return days + " days ago";
     if (days < 14) return "Last week";
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "long" });
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   };
 
   // Each person's yearly total at a moment, from their retakes in the feed.
@@ -11037,7 +11043,7 @@
     const both = atEnd.filter((x) => atStart.some((y) => y.id === x.id));
     const net = both.reduce((s, x) => s + x.v - atStart.find((y) => y.id === x.id).v, 0);
     const retakes = events.filter((e) => e.kind === "retake" && new Date(e.at) >= start && new Date(e.at) < end).length;
-    const month = start.toLocaleDateString(undefined, { month: "long" });
+    const month = start.toLocaleDateString("en-GB", { month: "long" });
     const rows = atEnd.map((x, i) => {
       const was = atStart.findIndex((y) => y.id === x.id);
       const b = friends.board.find((y) => y.user_id === x.id) || {};
@@ -11185,7 +11191,7 @@
     const latest = friends.board.reduce((t, b) => Math.max(t, new Date(b.updated_at || 0).getTime()), 0);
     return (
       '<section class="glass fr-box" id="fr-standings" aria-labelledby="fr-st-h"><div class="row-between gap-3" style="flex-wrap:wrap;align-items:baseline"><h2 id="fr-st-h" class="display">' + (withPodium ? "More rankings" : "Standings") + "</h2>" +
-      (latest ? '<span class="xs muted">Updated ' + new Date(latest).toLocaleDateString(undefined, { day: "numeric", month: "long" }) + "</span>" : "") + "</div>" +
+      (latest ? '<span class="xs muted">Updated ' + new Date(latest).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + "</span>" : "") + "</div>" +
       '<div class="fr-tabs" role="tablist" aria-label="Standings">' +
       (withPodium ? [["week", "This week"], ["imp", "Most improved"], ["all", "My league"]] : [["board", "Lowest"], ["week", "This week"], ["imp", "Improved"], ["all", "Everyone"]]).map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? "on" : "") + '" data-action="stand-tab" data-tab="' + k + '">' + l + "</button>").join("") + "</div>" +
       (tab === "week"
@@ -11634,7 +11640,7 @@
   // ==================== Check-in page ====================
 
   function checkInHeader() {
-    const today = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
     return pageHeader("Daily Check-in", today);
   }
 
@@ -11737,7 +11743,7 @@
     const m = membership || {};
     const supporter = !m.owner && (isSupporter() || (!FREE_MODE && !m.free));
     const firstAt = currentUser.created_at || (hist.length ? hist[hist.length - 1].completedAt : null);
-    const since = firstAt ? new Date(firstAt).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "";
+    const since = firstAt ? new Date(firstAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "";
     const pct = hist.length > 1 && Math.abs(change) >= 1 ? Math.round((Math.abs(change) / hist[hist.length - 1].totalYearly) * 100) : null;
 
     // Your plan
@@ -11750,7 +11756,7 @@
         planExtra = '<a class="acc-support" href="' + esc(supportUrl()) + '">' + icon("heart") + 'Support for £2 a year</a><p class="acc-fine">Secure payment by Stripe. Cancel any time.</p>';
     } else if (m.free && m.status !== "active") { planTag = "Free"; planText = "You've been given full access, free of charge."; }
     else {
-      const until = m.until ? m.until.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "";
+      const until = m.until ? m.until.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
       planTag = FREE_MODE ? "Supporter" : "Member";
       planText = (FREE_MODE ? "Supporter · £2 a year. Thank you! " : "CO2 Counter membership · £2 a year. ") +
         (m.status === "active" && until ? "Renews on " + esc(until) + "." : until ? "Access until " + esc(until) + "." : "Active.");
@@ -12705,7 +12711,7 @@
       html = ui.isAdmin ? renderInputs() : adminsOnly("the figures");
     else if ((path === "/results" || (parts[0] === "explainer" && parts[1])) && !survey.completedAt) html = noResultsYet();
     else if (path === "/results") html = renderResults();
-    else if (parts[0] === "explainer" && parts[1]) html = full ? renderExplainer(parts[1]) : renderLocked();
+    else if (parts[0] === "explainer" && parts[1]) html = renderExplainer(parts[1]);
     else if (parts[0] === "guide" && parts[1]) {
       // Old guide links open the category with the guide's pop-up.
       if (D.EXPLAINERS[parts[1]]) ui.openSheet = { cat: parts[1], index: guideIndex(parts[1]) };
@@ -12741,6 +12747,8 @@
     document.body.classList.toggle("calm", seenPaths.has(path));
     if (html !== spinner) seenPaths.add(path);
     app.innerHTML = glyphify(fillTokens(html));
+    const stepTabs = app.querySelector(".survey-v2 .section-tabs"), stepOn = stepTabs && stepTabs.querySelector(".on");
+    if (stepOn) stepTabs.scrollLeft = stepOn.offsetLeft - (stepTabs.clientWidth - stepOn.offsetWidth) / 2;
     shellSync();
     countUp();
     dhYearEnd(app);
@@ -12997,6 +13005,14 @@
     "next-step": () => {
       ui.airport = null;
       ui.commuteOpen = null;
+      // A week with days missing would count as a week of fewer meals and
+      // make the result look lower than it is: ask for the rest first.
+      if (app.querySelector(".meal-rows")) {
+        const left = 7 - Object.values(mealDayCounts(survey)).reduce((t, v) => t + v, 0);
+        if (left > 0) { ui.mealWarn = true; render(); const w = app.querySelector(".meal-warn"); if (w) w.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }); return; }
+      }
+      ui.mealWarn = false;
+      if (!(ui.q < (ui.qCount || 1) - 1)) { ui.stepsDone = ui.stepsDone || {}; ui.stepsDone[STEPS[ui.step].key] = true; }
       if (ui.q < (ui.qCount || 1) - 1) return fadeToQuestion(ui.q + 1);
       else if (ui.step < STEPS.length - 1) {
         ui.step++;
@@ -13222,6 +13238,17 @@
       } else if (location.hash === "#/" || location.hash === "") render();
       else location.hash = "#/";
       window.scrollTo(0, 0);
+    },
+    "meal-fill": (el) => {
+      const counts = mealDayCounts(survey);
+      const total = Object.values(counts).reduce((t, v) => t + v, 0);
+      const k = el.dataset.key;
+      if (!k || total >= 7) return;
+      counts[k] = (counts[k] || 0) + (7 - total);
+      survey.meals = { ...mealsFromCounts(survey.meals, counts), monthly: { ...monthlyOf(survey.meals) } };
+      ui.mealWarn = false;
+      surveyChanged();
+      render();
     },
     "meal-count": (el) => {
       const counts = mealDayCounts(survey);

@@ -9581,3 +9581,9 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .r3-legend i { background: var(--viz-you); }
   .r3-dots i { background: var(--viz-you); }
 }
+/* Survey: no keyboard hint on touch screens; meal days helpers */
+@media (hover: none) { .enter-hint { display: none !important; } }
+.meal-fill { margin: 2px 0 10px; }
+.meal-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--red-50, #f6e4da); color: var(--red-600, #9c4f2c); font-size: 14px; font-weight: 600; }
+.meal-warn .icon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+@media (prefers-color-scheme: dark) { .meal-warn { background: rgba(232, 137, 95, 0.14); color: #f2a07c; } }
