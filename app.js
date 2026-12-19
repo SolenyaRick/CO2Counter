@@ -846,7 +846,7 @@
       .join(" · ");
     items.push({
       key: "meals",
-      label: "Meals & Diet",
+      label: "Meals and diet",
       icon: "🍽️",
       yearly: mealsWeekly * D.WEEKS_PER_YEAR,
       detail: "~" + mealsWeekly.toFixed(1) + " kg CO₂e per week" + (mealNotes ? " · " + mealNotes : ""),
@@ -861,7 +861,7 @@
     const otherYearly = extraTravelYearly(s) + longTripsYearly(s) + car.other;
     items.push({
       key: "commute",
-      label: "Commute & Travel",
+      label: "Commute and travel",
       icon: "🚗",
       yearly: commuteWeekly * D.WEEKS_PER_YEAR + otherYearly + car.make,
       detail: "~" + commuteWeekly.toFixed(1) + " kg CO₂e per week commuting" + (otherYearly > 0 ? " · " + Math.round(otherYearly) + " kg other travel" : "") +
@@ -881,7 +881,7 @@
     const elecFactor = energy.greenTariff ? D.GREEN_ELECTRICITY_FACTOR : D.ELECTRICITY_FACTOR;
     items.push({
       key: "energy",
-      label: "Home Energy",
+      label: "Home energy",
       icon: "⚡",
       yearly: (12 * ((energy.electricityKwh || 0) * elecFactor + (energy.gasKwh || 0) * D.GAS_FACTOR)) / household,
       detail: energy.greenTariff
@@ -913,7 +913,7 @@
     const pot = banking.pensionPot || 0;
     items.push({
       key: "banking",
-      label: "Banking & Pension",
+      label: "Banking and pensions",
       icon: "🏦",
       yearly: (banking.amount || 0) * factorOf(D.BANKS, banking.bank) + pensionKg(pot, pension.tPerMillion) + extrasKg(banking),
       detail: [bank ? bank.label : "", pot > 0 ? "pension: " + pension.label : ""].filter(Boolean).join(" · "),
@@ -2156,11 +2156,11 @@
 
   const STEPS = [
     { key: "meals", title: "Weekly Meals", subtitle: "What you eat, day by day", icon: "🍽️", render: renderMealsStep },
-    { key: "commute", title: "Commute & Travel", subtitle: "How you get around", icon: "🚗", render: renderCommuteStep },
+    { key: "commute", title: "Commute and travel", subtitle: "How you get around", icon: "🚗", render: renderCommuteStep },
     { key: "flights", title: "Flight Checklist", subtitle: "Your saved flights", icon: "✈️", render: renderFlightsStep },
     { key: "energy", title: "Home & Water", subtitle: "Energy, gas & water", icon: "⚡", render: renderEnergyStep },
     { key: "pets", title: "Pets", subtitle: "Furry companions", icon: "🐾", render: renderPetsStep },
-    { key: "banking", title: "Banking & Pension", subtitle: "Where your money lives", icon: "🏦", render: renderBankingStep },
+    { key: "banking", title: "Banking and pensions", subtitle: "Where your money lives", icon: "🏦", render: renderBankingStep },
   ];
 
   // Shown on the Survey tab once a survey is complete. Small edits happen
@@ -4680,29 +4680,37 @@
     const uk = ukAverageByKey()[cat];
     const n = fp.breakdown.length;
     const rank = idx < 3 ? "Your #" + (idx + 1) + " source" : "#" + (idx + 1) + " of " + n + " sources";
-    const ukLine =
-      uk == null
-        ? "No UK average for banking and pensions"
-        : "UK average " + kgFmt(uk) + " kg · you're " +
-          (Math.abs(item.yearly - uk) / uk < 0.03 ? "about the same" : item.yearly > uk ? Math.round((item.yearly / uk - 1) * 100) + "% above" : Math.round((1 - item.yearly / uk) * 100) + "% below");
     const prev = fp.breakdown[(idx + n - 1) % n];
     const next = fp.breakdown[(idx + 1) % n];
     const sMax = Math.max(item.yearly, uk || 0, 1);
-    const bar = (label, v, cls) =>
-      '<div><div class="row-between"><span>' + label + '</span><b class="display tnum">' + kgFmt(v) + ' kg</b></div><div class="drop-track"><span class="' + cls + '" style="width:' + Math.max(0, (v / sMax) * 100).toFixed(1) + '%"></span></div></div>';
+    const bar = (label, v, cls, cut) =>
+      '<div class="cx-drop-row ' + cls + '"><div class="cx-drop-k"><span>' + label + (cut > 0.5 ? ' <em class="tnum">−' + kgFmt(cut) + " kg</em>" : "") + '</span><b class="display tnum">' + kgFmt(v) + ' kg</b></div>' +
+      '<div class="cx-drop-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i>' + (uk != null ? '<span class="r3-ukmark" style="left:' + ((uk / sMax) * 100).toFixed(1) + '%"></span>' : "") + "</div></div>";
+
+    const ukDiff =
+      uk == null
+        ? "There's no UK average for money, so Results leaves it out of the comparison."
+        : Math.abs(item.yearly - uk) / uk < 0.03
+          ? "About the same as a typical UK resident"
+          : (item.yearly > uk ? Math.round((item.yearly / uk - 1) * 100) + "% more" : Math.round((1 - item.yearly / uk) * 100) + "% less") + " than a typical UK resident";
+    const cmpRow = (cls, label, v) =>
+      '<div class="cx-cmp-row ' + cls + '"><span>' + label + '</span><span class="cx-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i></span><b class="tnum">' + kgFmt(v) + " kg</b></div>";
+    const strip =
+      '<div class="cx-share"><div class="cx-share-k"><span>Share of your footprint</span><b class="display tnum">' + share + '%</b></div>' +
+      '<div class="cx-strip" role="img" aria-label="' + share + '% of your total footprint">' +
+      fp.breakdown.map((b) => '<i class="' + (b.key === cat ? "on" : "") + '" style="flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + CAT_VAR(b.key) + '"></i>').join("") +
+      "</div></div>";
 
     let html =
-      '<div class="container cat-v2" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
+      '<div class="container cat-v2 cx" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
       '<a class="back-overview" href="#/results">' + icon("chevronLeft") + " Back to overview</a>" +
-      '<header class="glass cat-hero rise"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
-      '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="eyebrow">' + rank + "</span></div>" +
+      '<header class="cat-hero cx-hero rise"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
+      '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
       '<h1 class="cat-title display">' + esc(ex.title) + '</h1><p class="cat-why">' + esc(firstSentence(ex.why)) + "</p></div>" +
-      '<div class="cat-hero-side"><div class="cat-figs"><div class="cat-kg display tnum">' + kgFmt(item.yearly) + "</div>" +
-      '<div class="muted">kg CO₂e a year</div><div class="cat-yours">' + esc(categorySummary(cat)) + "</div>" +
-      '<div class="cat-uk">' + esc(ukLine) + "</div></div>" +
-      '<figure class="cat-share"><svg viewBox="0 0 42 42" role="img" aria-label="' + share + '% of your total footprint"><circle cx="21" cy="21" r="20" fill="rgba(63,91,58,.12)"></circle>' +
-      '<circle cx="21" cy="21" r="10" fill="none" stroke="#3F5B3A" stroke-width="20" pathLength="100" stroke-dasharray="' + share + ' 100" transform="rotate(-90 21 21)"></circle></svg>' +
-      '<figcaption><b class="display">' + share + '%</b><span>of your footprint</span></figcaption></figure></div></header>';
+      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum">' + kgFmt(item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
+      '<p class="cat-yours">' + esc(categorySummary(cat)) + "</p>" +
+      '<div class="cx-cmp">' + cmpRow("you", "You", item.yearly) + (uk != null ? cmpRow("uk", "Typical UK resident", uk) : "") + "</div>" +
+      '<p class="cx-diff">' + esc(ukDiff) + "</p>" + strip + "</div></header>";
 
     // Diet cards the survey shows are already done are left out (habits are
     // separate: they track changes from here). Flight cards stay, marked
@@ -4730,12 +4738,12 @@
         })
         .join("") +
       "</ol>" + usefulLinksCard(cat) + "</section>" +
-      '<aside class="cat-aside"><section class="glass cat-drop"><h3 class="display">What this could drop to</h3><div class="stack-3 mt-4">' +
-      bar("Now", item.yearly, "d-now") +
-      bar("Realistic", Math.max(0, item.yearly - tip.saving), "d-real") +
-      bar("All the way", Math.max(0, item.yearly - tip.maxSaving), "d-all") +
-      (uk != null ? '<div class="drop-uk">' + bar("Typical UK resident", uk, "d-uk") + "</div>" : "") +
+      '<aside class="cat-aside"><section class="cat-drop cx-drop"><h3 class="display">What this could drop to</h3><div class="stack-3 mt-4">' +
+      bar("Now", item.yearly, "now", 0) +
+      bar("Realistic", Math.max(0, item.yearly - tip.saving), "real", tip.saving) +
+      bar("All the way", Math.max(0, item.yearly - tip.maxSaving), "all", tip.maxSaving) +
       "</div>" +
+      (uk != null ? '<p class="cx-legend"><i></i>Typical UK resident: <b class="tnum">' + kgFmt(uk) + " kg</b></p>" : "") +
       (tip.saving > 0.5 ? '<p class="xs muted mt-3">Realistic: ' + esc(tip.realisticLabel || tip.title) + ".</p>" : "") +
       "</section>" +
       (ex.fact ? '<section class="cat-fact"><span class="eyebrow">Good to know</span><p class="display">' + esc(ex.fact) + "</p></section>" : "") +
@@ -4937,7 +4945,7 @@
           [d <= A.ACTIVE_TRAVEL_MAX_KM ? "Try the bike" : "Try the train or bus", d <= A.ACTIVE_TRAVEL_MAX_KM ? "At " + d + " km, cycling takes most people about " + Math.max(5, Math.round((d / 15) * 60)) + " minutes, with zero emissions." : "At " + d + " km, the train or bus is the realistic swap, and you can read or rest on the way."],
           ["Or work from home", "One work-from-home day removes that day's commute entirely."],
           hasEv(survey)
-            ? ["Charge on green electricity", (survey.energy || {}).greenTariff ? "You're on a green tariff, so charging at home is close to zero-carbon. Charge at home when you can." : "How your electricity is produced decides how clean your car is. A 100% renewable home tariff makes home charging close to zero-carbon: see Home Energy."]
+            ? ["Charge on green electricity", (survey.energy || {}).greenTariff ? "You're on a green tariff, so charging at home is close to zero-carbon. Charge at home when you can." : "How your electricity is produced decides how clean your car is. A 100% renewable home tariff makes home charging close to zero-carbon: see Home energy."]
             : ["Plan for an EV later", "When it's time to replace the car, an electric one emits {{ev_share}} as much per km on today's grid."],
         ],
       };
@@ -8384,7 +8392,7 @@
     if (index === guideIndex(cat) && !sectionNA(cat, s)) body += guideSheet(cat, !s.dynamicKey || cat === "banking");
 
     modalRoot.innerHTML = glyphify(fillTokens(
-      '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+      '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
         (shown.length > 1
           ? '<div class="sheet-tabs" role="tablist" aria-label="' + esc(ex.title) + ' next steps">' +
             shown.map(({ x, i }) => '<button type="button" role="tab" aria-selected="' + (i === index) + '" class="' + (i === index ? "on" : "") + '" data-action="open-section" data-index="' + i + '">' + esc(x.heading) + "</button>").join("") +
@@ -8732,7 +8740,7 @@
       '<ul class="steps-list"><li><b>Check how your electricity is produced.</b> Your tariff is on your bill or in your supplier\'s app: look for 100% renewable.</li>' +
         "<li><b>Charge at home, overnight.</b> The grid is cleanest and cheapest at night, and an EV tariff makes those hours cheaper still.</li>" +
         "<li><b>Public chargers vary.</b> Some networks are 100% renewable: it's worth checking the ones you use.</li></ul>" +
-        '<a class="btn btn-outline btn-sm mt-3" href="#/explainer/energy">' + (e.greenTariff ? "Your green tariff" : "See your tariff in Home Energy") + " " + icon("arrowRight") + "</a>"
+        '<a class="btn btn-outline btn-sm mt-3" href="#/explainer/energy">' + (e.greenTariff ? "Your green tariff" : "See your tariff in Home energy") + " " + icon("arrowRight") + "</a>"
     );
     return html;
   }
@@ -9080,7 +9088,7 @@
       section(
         "Your daily habits",
         "<p>If you choose to count your daily habits on the results page, we look at how often you've ticked each one over the last 2 to 4 weeks and what that's worth in a year, against your own survey answers (a day without beef or lamb, say, compared with your usual day). " +
-          "Food habits come off Meals, travel off Commute & Travel and home ones off Home Energy, never more than 60% of any part. Shopping isn't in the survey yet, so shopping habits don't change the total. " +
+          "Food habits come off Meals, travel off Commute and travel and home ones off Home energy, never more than 60% of any part. Shopping isn't in the survey yet, so shopping habits don't change the total. " +
           "It's your choice, because if you already did a habit when you took the survey, your answers include it. Taking the survey again starts the count afresh, as your new answers describe life as it is.</p>"
       ) +
       section(
@@ -12748,7 +12756,7 @@
     document.body.classList.toggle("calm", seenPaths.has(path));
     if (html !== spinner) seenPaths.add(path);
     app.innerHTML = glyphify(fillTokens(html));
-    const stepTabs = app.querySelector(".survey-v2 .section-tabs"), stepOn = stepTabs && stepTabs.querySelector(".on");
+    const stepTabs = app.querySelector(".survey-v2 .section-tabs, .cat-v2 .section-tabs"), stepOn = stepTabs && stepTabs.querySelector(".on");
     if (stepOn) stepTabs.scrollLeft = stepOn.offsetLeft - (stepTabs.clientWidth - stepOn.offsetWidth) / 2;
     shellSync();
     countUp();

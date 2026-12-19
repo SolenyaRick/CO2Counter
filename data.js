@@ -1129,7 +1129,7 @@
   // Per-category "why / how to reduce" content and suggested habits.
   const EXPLAINERS = {
   "meals": {
-    "title": "Meals & Diet",
+    "title": "Meals and diet",
     "fact": "A single beef portion can emit more than a week of plant-based meals.",
     "icon": "🍽️",
     "why": "What you eat is usually the single biggest lever in your personal footprint. Food production — especially animal agriculture — drives a large share of global emissions, plus land and water use. The good news: small, repeated swaps beat rare drastic changes.",
@@ -1186,7 +1186,7 @@
     ]
   },
   "commute": {
-    "title": "Commute & Travel",
+    "title": "Commute and travel",
     "fact": "An electric car emits {{ev_share}} as much per kilometre as a petrol one on today's grid.",
     "icon": "🚗",
     "why": "How you get around day-to-day adds up fast. A petrol car commute is one of the largest personal emission sources, and it repeats 200+ times a year — so even small shifts compound into big savings.",
@@ -1308,7 +1308,7 @@
     ]
   },
   "energy": {
-    "title": "Home Energy",
+    "title": "Home energy",
     "fact": "A renewable tariff can cut electricity emissions by {{green_cut}}, with no new equipment.",
     "icon": "⚡",
     "why": "Heating and powering your home is a major, recurring emission source. Because it runs every day, efficiency gains compound — and many changes are one-time decisions that keep paying off for years.",
@@ -1468,7 +1468,7 @@
     ]
   },
   "banking": {
-    "title": "Banking & Pension",
+    "title": "Banking and pensions",
     "fact": "The free Current Account Switch Service moves your account in 7 working days, with a guarantee.",
     "icon": "🏦",
     "why": "Your savings don't just sit in a vault — banks lend them out, and many finance fossil-fuel projects. This 'financed emission' can be one of your largest hidden contributions. Moving your money is a one-time action with a big ongoing effect.",
