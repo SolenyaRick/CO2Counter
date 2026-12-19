@@ -9751,3 +9751,94 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 /* Step-by-step panels: the category's colour for the icon and your own bar */
 .sheet .sheet-head .sheet-icon { background: var(--ct, var(--em-600)); color: #fff; }
 .sheet .sbar.mine .sbar-track span { background: var(--c, var(--clay)) !important; }
+
+/* ==================== Where it comes from: paired bars or a pie ==================== */
+.r3-where .r3-head { align-items: center; }
+.r3-switch { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(46, 42, 34, 0.07); }
+.r3-switch button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted-fg); cursor: pointer; transition: background 0.2s, color 0.2s, box-shadow 0.2s; }
+.r3-switch button[aria-pressed="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(46, 42, 34, 0.16); }
+.r3-switch button:focus-visible { outline: 3px solid var(--em-600); outline-offset: 2px; }
+.r3-where .r3-view-pie { display: none; }
+.r3-where.show-pie .r3-view-pie { display: block; }
+.r3-where.show-pie .r3-view-bars { display: none; }
+.r3-view-bars .r3-legend { display: flex; margin: 12px 0 2px; }
+.r3-legend i.uk { width: 18px; height: 4px; border-radius: 999px; background: #a79f8e; opacity: 1; }
+
+/* Typical UK: a slim neutral bar under yours, with its figure */
+.r3-where .r3-track { height: 12px; }
+.r3-uk { position: relative; display: flex; align-items: center; gap: 8px; height: 12px; }
+.r3-uk i { display: block; height: 4px; border-radius: 999px; background: #a79f8e; flex: none; max-width: calc(100% - 44px); }
+.r3-uk small { font-size: 11px; line-height: 12px; font-weight: 700; color: var(--muted-fg); white-space: nowrap; }
+.r3-uk.none small { font-weight: 500; }
+.r3-bars { gap: 3px; }
+.r3-cat { row-gap: 4px; }
+
+/* The pie */
+.r3-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; padding: 16px 0 8px; }
+.r3-donut { position: relative; margin: 0 auto; flex: none; width: 220px; height: 220px; }
+.r3-donut svg { width: 100%; height: 100%; overflow: visible; }
+.r3-ring { fill: none; stroke: rgba(46, 42, 34, 0.06); stroke-width: 18; }
+.r3-seg { fill: none; stroke-width: 18; transition: stroke-width 0.2s; }
+.r3-donut a:hover .r3-seg, .r3-donut a:focus-visible .r3-seg { stroke-width: 22; }
+.r3-donut figcaption { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.r3-donut figcaption b { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; }
+.r3-donut figcaption span { font-size: 13px; color: var(--muted-fg); }
+.r3-key { flex: 1 1 280px; min-width: 0; list-style: none; margin: 0; padding: 0; }
+.r3-key li + li { border-top: 1px solid var(--viz-track); }
+.r3-key a { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 52px; align-items: center; gap: 12px; padding: 10px 4px; color: var(--fg); text-decoration: none; border-radius: 12px; }
+.r3-key a:hover { background: rgba(46, 42, 34, 0.03); }
+.r3-key a > i { width: 12px; height: 12px; border-radius: 4px; }
+.r3-key-n { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.r3-key-n .r3-diff { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--muted-fg); }
+.r3-key-n .r3-best { padding: 1px 8px; border-radius: 999px; background: #f4e3bf; color: #6b4a12; font-size: 12px; font-weight: 800; }
+.r3-key-p { font-family: var(--display); font-size: 17px; }
+.r3-key-t { text-align: right; font-size: 13px; color: var(--muted-fg); }
+@media (min-width: 900px) { .r3-donut { margin: 0; } }
+
+/* Category page: typical UK as one dashed reference line across the bars */
+.cx-drop-bars { position: relative; }
+.cx-ref { position: absolute; top: -5px; bottom: -5px; width: 0; margin-left: -1px; border-left: 2px dashed rgba(46, 42, 34, 0.55); pointer-events: none; }
+.cx-legend i { width: 0; height: 14px; border-radius: 0; background: none; opacity: 1; border-left: 2px dashed rgba(46, 42, 34, 0.45); }
+
+/* ==================== Arriving on a page: charts draw themselves in ==================== */
+@keyframes viz-wipe { from { clip-path: inset(0 100% 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
+@keyframes viz-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.4); } 70% { opacity: 1; transform: translateY(0) scale(1.08); } 100% { transform: none; } }
+@keyframes viz-fade { from { opacity: 0; transform: translateY(6px); } }
+@keyframes viz-arc { from { stroke-dasharray: 0 100; } }
+@keyframes viz-drop { from { opacity: 0; transform: scaleY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Results */
+  body.viz-in .r3-cmp-row .r3-track i { animation: viz-wipe 1s var(--ease-out) backwards; animation-delay: 0.25s; }
+  body.viz-in .r3-cmp-row.uk .r3-track i { animation-delay: 0.4s; }
+  body.viz-in .r3-cmp-row.budget .r3-track i { animation-delay: 0.55s; }
+  body.viz-in .r3-view-bars .r3-track i, .r3-where.viz-play .r3-view-bars .r3-track i { animation: viz-wipe 0.9s var(--ease-out) backwards; animation-delay: calc(0.3s + var(--i, 0) * 0.08s); }
+  body.viz-in .r3-view-bars .r3-cats li .r3-track i { animation-delay: calc(0.3s + var(--i, 0) * 0.08s); }
+  body.viz-in .r3-uk i, .r3-where.viz-play .r3-uk i { animation: viz-wipe 0.9s var(--ease-out) backwards; animation-delay: calc(0.45s + var(--i, 0) * 0.08s); }
+  body.viz-in .r3-cats li, .r3-where.viz-play .r3-cats li { --i: inherit; }
+  body.viz-in .r3-uk small, .r3-where.viz-play .r3-uk small { animation: viz-fade 0.5s var(--ease-out) backwards; animation-delay: calc(0.9s + var(--i, 0) * 0.08s); }
+  body.viz-in .r3-seg, .r3-where.viz-play .r3-seg { animation: viz-arc 0.7s var(--ease-out) backwards; animation-delay: calc(0.2s + var(--i, 0) * 0.12s); }
+  body.viz-in .r3-donut figcaption, .r3-where.viz-play .r3-donut figcaption { animation: viz-fade 0.6s var(--ease-out) backwards; animation-delay: 0.3s; }
+  body.viz-in .r3-key li, .r3-where.viz-play .r3-key li { animation: viz-fade 0.5s var(--ease-out) backwards; animation-delay: calc(0.25s + var(--i, 0) * 0.07s); }
+  body.viz-in .r3-dots i { animation: viz-pop 0.45s var(--ease-out) backwards; animation-delay: calc(0.5s + var(--i, 0) * 0.012s); }
+  body.viz-in .r3-pic-arrow small { animation: viz-pop 0.5s var(--ease-out) backwards; animation-delay: 1.2s; }
+  /* Category pages */
+  body.viz-in .cx-cmp-row .cx-track i { animation: viz-wipe 1s var(--ease-out) backwards; animation-delay: calc(0.3s + var(--i, 0) * 0.15s); }
+  body.viz-in .cx-strip i { animation: viz-pop 0.5s var(--ease-out) backwards; animation-delay: calc(0.5s + var(--i, 0) * 0.06s); }
+  body.viz-in .cx-drop-track i { animation: viz-wipe 0.9s var(--ease-out) backwards; animation-delay: calc(0.4s + var(--i, 0) * 0.12s); }
+  body.viz-in .cx-drop-row { --i: inherit; }
+  body.viz-in .cx-ref { animation: viz-drop 0.4s var(--ease-out) backwards; animation-delay: calc(1s + var(--i, 0) * 0.1s); }
+  body.viz-in .cx-drop-k em { animation: viz-pop 0.45s var(--ease-out) backwards; animation-delay: calc(0.8s + var(--i, 0) * 0.12s); }
+  /* Actions */
+  body.viz-in .a3-seg i.on { animation: viz-wipe 0.6s var(--ease-out) backwards; animation-delay: calc(0.3s + var(--i, 0) * 0.12s); }
+  body.viz-in .a3-stage { animation: viz-pop 0.6s var(--ease-out) backwards; animation-delay: calc(0.35s + var(--i, 0) * 0.15s); }
+}
+
+@media (prefers-color-scheme: dark) {
+  .r3-switch { background: rgba(241, 237, 228, 0.08); }
+  .r3-uk i, .r3-legend i.uk { background: #8f988a; }
+  .r3-ring { stroke: rgba(241, 237, 228, 0.08); }
+  .r3-key-n .r3-best { background: rgba(217, 164, 65, 0.2); color: #f2d58a; }
+  .cx-ref { border-left-color: rgba(241, 237, 228, 0.5); }
+  .cx-legend i { border-left-color: rgba(241, 237, 228, 0.5); }
+}
+@media (min-width: 900px) { .r3-uk.none { visibility: hidden; } }
