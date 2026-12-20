@@ -2240,8 +2240,9 @@
     // nothing about the person or their answers (those stay on the device).
     if (!currentUser && sb) sb.rpc("count_guest_survey").then(() => {}, () => {});
     ui.celebrate = base && base.completedAt ? celebration(base, survey) : null;
-    // Picture your year opens over Results, once, as the payoff for finishing.
-    ui.revealStory = hasFullAccess();
+    // Picture your year opens over Results, once, as the payoff for finishing
+    // (for everyone, like the rest of Results).
+    ui.revealStory = true;
     location.hash = "#/results";
   }
 
@@ -3637,7 +3638,8 @@
     );
   }
   // ===== Picture your year: a full-screen scroll story =====
-  // Opens from the Picture it card. Your year is a disc whose area is your
+  // Opens from Results (the header and Picture it), and plays once by itself
+  // after the survey. Your year is a disc whose area is your
   // kg; scrolling walks through your three biggest moves and the disc
   // shrinks towards the dashed 1.5°C budget ring.
   let storyEl = null, storyFrom = null;
@@ -4581,7 +4583,8 @@
       '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
       '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
       bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
-      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></section>' + inside + "</div>";
+      '<div class="r3-hero-acts">' + (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Picture your year</button>') +
+      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></div></section>' + inside + "</div>";
 
     // Where it comes from (free for everyone): bars with the typical UK
     // figure as a slim bar under each, or a pie of how it splits.
@@ -4646,7 +4649,8 @@
     const trees = (kg) => Math.round(kg / tree);
     const TREE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c-4.6 0-8 3.4-8 7.6 0 3.7 2.7 6.7 6.3 7.3V22.5h3.4v-6.1c3.6-.6 6.3-3.6 6.3-7.3 0-4.2-3.4-7.6-8-7.6Z"/></svg>';
     const dots = (kg, cls) => '<span class="r3-dots ' + cls + '" aria-hidden="true">' + Array.from({ length: Math.min(80, Math.round(kg / tree / 10)) }, (_, i) => '<i style="--i:' + i + '">' + TREE + "</i>").join("") + "</span>";
-    html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
+    html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><div class="r3-head"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
+      (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play light" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Watch it shrink</button>') + "</div>" +
       '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each tree here stands for 10.</p><div class=\"r3-pic-row\">" +
       '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>to soak up your year now</span></p>' + dots(now, "now") + "</div>" +
       (planKg >= 0.5 && !ui.exampleMode ? '<span class="r3-pic-arrow" aria-hidden="true">' + icon("arrowRight") + '<small class="tnum">−' + (trees(now) - trees(Math.max(0, now - planKg))).toLocaleString("en-GB") + " trees</small></span>" + '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
@@ -12814,7 +12818,7 @@
       const c = document.getElementById("your-habits");
       if (c) setTimeout(() => c.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }), 350);
     }
-    if (ui.revealStory && path === "/results" && app.querySelector(".results-v2 .res-hero")) {
+    if (ui.revealStory && path === "/results" && app.querySelector(".r3-hero")) {
       ui.revealStory = false;
       setTimeout(() => openStory(null, { reveal: true }), 350);
     }

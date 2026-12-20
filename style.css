@@ -9842,3 +9842,19 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .cx-legend i { border-left-color: rgba(241, 237, 228, 0.5); }
 }
 @media (min-width: 900px) { .r3-uk.none { visibility: hidden; } }
+
+/* Picture your year: the button that opens the footprint story */
+.r3-hero-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.r3-hero-acts .r3-more { align-self: center; }
+.r3-play { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 8px; border: 0; border-radius: 999px; background: #c4e57d; color: #17241a; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 0 0 0 rgba(196, 229, 125, 0.5), 0 8px 20px -10px rgba(196, 229, 125, 0.8); transition: transform 0.15s var(--ease-out), box-shadow 0.2s; }
+.r3-play svg { width: 28px; height: 28px; padding: 6px; border-radius: 999px; background: #17241a; color: #c4e57d; }
+.r3-play:hover { transform: translateY(-1px); box-shadow: 0 0 0 4px rgba(196, 229, 125, 0.25), 0 10px 22px -10px rgba(196, 229, 125, 0.9); }
+.r3-play:active { transform: scale(0.97); }
+.r3-play:focus-visible { outline: 3px solid #f1ede4; outline-offset: 3px; }
+.r3-play.light { background: #3f5b3a; color: #f6f1e6; box-shadow: 0 8px 20px -12px rgba(46, 42, 34, 0.6); }
+.r3-play.light svg { background: #f6f1e6; color: #3f5b3a; }
+.r3-play.light:focus-visible { outline-color: var(--em-600); }
+@media (prefers-reduced-motion: no-preference) {
+  body.viz-in .r3-play:not(.light) { animation: viz-fade 0.5s var(--ease-out) backwards 0.9s, r3-glow 2.4s ease-in-out 1.6s 2; }
+}
+@keyframes r3-glow { 50% { box-shadow: 0 0 0 8px rgba(196, 229, 125, 0.18), 0 8px 20px -10px rgba(196, 229, 125, 0.8); } }
