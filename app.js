@@ -1992,7 +1992,16 @@
     const title = document.getElementById("nav-title");
     if (!bar || !back || !title) return;
     const meta = navMeta(path);
-    title.textContent = app.querySelector(".intro-v2") ? "" : meta.title;
+    const text = app.querySelector(".intro-v2") ? "" : meta.title;
+    // A new page's title starts hidden at once, rather than fading out from
+    // the last page's scrolled state (it flashed up as the page slid in).
+    if (title.textContent !== text) {
+      title.style.transition = "none";
+      bar.classList.remove("titled");
+      void title.offsetWidth;
+      requestAnimationFrame(() => { title.style.transition = ""; });
+    }
+    title.textContent = text;
     const to = backTarget(path);
     back.hidden = !to;
     bar.classList.toggle("has-back", !!to);
@@ -2240,8 +2249,9 @@
     // nothing about the person or their answers (those stay on the device).
     if (!currentUser && sb) sb.rpc("count_guest_survey").then(() => {}, () => {});
     ui.celebrate = base && base.completedAt ? celebration(base, survey) : null;
-    // Picture your year opens over Results, once, as the payoff for finishing.
-    ui.revealStory = hasFullAccess();
+    // Picture your year opens over Results, once, as the payoff for finishing
+    // (for everyone, like the rest of Results).
+    ui.revealStory = true;
     location.hash = "#/results";
   }
 
@@ -3637,7 +3647,8 @@
     );
   }
   // ===== Picture your year: a full-screen scroll story =====
-  // Opens from the Picture it card. Your year is a disc whose area is your
+  // Opens from Results (the header and Picture it), and plays once by itself
+  // after the survey. Your year is a disc whose area is your
   // kg; scrolling walks through your three biggest moves and the disc
   // shrinks towards the dashed 1.5°C budget ring.
   let storyEl = null, storyFrom = null;
@@ -4576,12 +4587,13 @@
       '<a class="link-btn xs" href="/how-we-calculate/">How we calculate</a></aside>';
     html +=
       '<div class="r3-row r3-top">' +
-      '<section class="r3-hero' + (animate ? " rise" : "") + '" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
+      '<section class="r3-hero" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
       '<h1 id="r3-total" class="r3-total"><span class="display tnum" data-countup="' + Math.round(now) + '">' + kgFmt(animate ? 0 : now) + '</span><span class="r3-unit">kg CO₂e a year<span class="sr-only">, about ' + t1(now) + " tonnes</span></span></h1>" +
       '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
       '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
       bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
-      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></section>' + inside + "</div>";
+      '<div class="r3-hero-acts">' + (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Picture your year</button>') +
+      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></div></section>' + inside + "</div>";
 
     // Where it comes from (free for everyone): bars with the typical UK
     // figure as a slim bar under each, or a pie of how it splits.
@@ -4646,7 +4658,8 @@
     const trees = (kg) => Math.round(kg / tree);
     const TREE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c-4.6 0-8 3.4-8 7.6 0 3.7 2.7 6.7 6.3 7.3V22.5h3.4v-6.1c3.6-.6 6.3-3.6 6.3-7.3 0-4.2-3.4-7.6-8-7.6Z"/></svg>';
     const dots = (kg, cls) => '<span class="r3-dots ' + cls + '" aria-hidden="true">' + Array.from({ length: Math.min(80, Math.round(kg / tree / 10)) }, (_, i) => '<i style="--i:' + i + '">' + TREE + "</i>").join("") + "</span>";
-    html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
+    html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><div class="r3-head"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
+      (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play light" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Watch it shrink</button>') + "</div>" +
       '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each tree here stands for 10.</p><div class=\"r3-pic-row\">" +
       '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>to soak up your year now</span></p>' + dots(now, "now") + "</div>" +
       (planKg >= 0.5 && !ui.exampleMode ? '<span class="r3-pic-arrow" aria-hidden="true">' + icon("arrowRight") + '<small class="tnum">−' + (trees(now) - trees(Math.max(0, now - planKg))).toLocaleString("en-GB") + " trees</small></span>" + '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
@@ -4726,10 +4739,10 @@
     let html =
       '<div class="container cat-v2 cx" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
       '<a class="back-overview" href="#/results">' + icon("chevronLeft") + " Back to overview</a>" +
-      '<header class="cat-hero cx-hero rise"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
+      '<header class="cat-hero cx-hero"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
       '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
       '<h1 class="cat-title display">' + esc(ex.title) + '</h1><p class="cat-why">' + esc(firstSentence(ex.why)) + "</p></div>" +
-      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum" data-countup="' + Math.round(item.yearly) + '">' + kgFmt(ui.vizEnter && item.yearly >= 1 ? 0 : item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
+      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum">' + kgFmt(item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
       '<p class="cat-yours">' + esc(categorySummary(cat)) + "</p>" +
       '<div class="cx-cmp">' + cmpRow("you", "You", item.yearly) + (uk != null ? cmpRow("uk", "Typical UK resident", uk) : "") + "</div>" +
       '<p class="cx-diff">' + esc(ukDiff) + "</p>" + strip + "</div></header>";
@@ -4750,7 +4763,7 @@
           const done = !na && (cat === "flights" || cat === "banking") && sectionDone(cat, s);
           const tag = done ? '<span class="tag done-tag">Done</span>' : na ? '<span class="tag na-tag">Not applicable</span>' : "";
           return (
-            '<li class="section-card todo rise' + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0" style="animation-delay:' + (0.06 * (k + 1)).toFixed(2) + 's">' +
+            '<li class="section-card todo' + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0" style="animation-delay:' + (0.06 * (k + 1)).toFixed(2) + 's">' +
             '<span class="num-badge' + (k === 0 && !done && !na ? " lead" : "") + '">' + (done ? icon("check") : k + 1) + "</span>" +
             '<div class="min0"><h3 class="todo-title display">' + esc(s.heading) + (tag ? " " + tag : "") + "</h3>" +
             '<p class="todo-body">' + esc(s.body) + "</p>" + sectionTeaser(s) +
@@ -10371,13 +10384,15 @@
     if (friendsWeek.missing) return '<p class="sm muted mt-3">Weekly points appear here once the latest database update is run.</p>';
     const rows = friendsWeek.rows;
     const anyone = rows.some((r) => r.points > 0);
+    const topPts = Math.max(1, ...rows.map((r) => Number(r.points) || 0));
     const st = dailyStats();
     return (
       '<p class="wk-lede"><span>' + esc(daysLeftText()) + "</span><span>10 points for each daily habit you tick</span></p>" +
       (anyone
         ? '<ol class="fr-stand wk-list">' + rows.map((r, i) =>
-            '<li class="' + (r.is_self ? "me" : "") + '"><span class="fr-n wk-n' + medal(i + 1, r.points) + '">' + (i + 1) + "</span>" + frAv(r.user_id, r.display_name, 34, r.is_self) +
+            '<li class="' + (r.is_self ? "me" : "") + '" style="--i:' + i + '"><span class="fr-n wk-n' + medal(i + 1, r.points) + '">' + (i + 1) + "</span>" + frAv(r.user_id, r.display_name, 34, r.is_self) +
             '<span class="min0"><span class="fr-sname">' + (r.is_self ? "You" : esc(r.display_name)) + "</span>" +
+            '<span class="lb-track wk-track"><i style="width:' + Math.max(r.points > 0 ? 2 : 0, (r.points / topPts) * 100).toFixed(1) + '%"></i></span>' +
             '<span class="wk-sub">' + (r.streak ? '<span class="wk-flame">' + icon("flame") + r.streak + "</span>" : "") + r.days + (r.days === 1 ? " day" : " days") + " this week</span></span>" +
             '<b class="display tnum fr-sval">' + r.points + "<small> pts</small></b></li>").join("") + "</ol>"
         : stateCard({ inline: true, icon: "flame", title: "A fresh week", text: "Nobody's ticked a daily habit yet. Be first: each one is 10 points.", actions: [["Tick one off", 'href="#/habits"', true]] })) +
@@ -10392,6 +10407,7 @@
     const rows = L.rows || [], me = rows.find((r) => r.is_me);
     if (!me) return '<p class="sm mt-3">Finish <a class="link-btn" href="#/" data-action="start-survey">the survey</a> to take your place in a league.</p>';
     const size = Number(me.league_size) || rows.length;
+    const topPts = Math.max(1, ...rows.map((r) => Number(r.points) || 0));
     const last = me.last_pos ? Number(me.last_pos) : 0;
     return (
       (last ? '<p class="wk-last' + (last <= 3 ? " m" + last : "") + '">' + icon(last <= 3 ? "flame" : "flag") + "<span>Last week you finished <b>" + ordinal(last) + "</b> of " + kgFmt(size) + (last === 1 ? ". Champion!" : last <= 3 ? ". On the podium!" : ".") + "</span></p>" : "") +
@@ -10400,7 +10416,7 @@
         const name = r.is_me ? "You" : r.username ? "@" + r.username : "Someone";
         return '<li class="' + (r.is_me ? "me" : "") + '" style="--k:' + i + '"><span class="fr-n wk-n' + medal(Number(r.pos), r.points) + '">' + r.pos + "</span>" +
           frAv("u:" + (r.username || r.pos), r.is_me ? friends.myName || "You" : r.username || "?", 34, r.is_me) +
-          '<span class="min0"><span class="fr-sname">' + esc(name) + "</span></span>" +
+          '<span class="min0"><span class="fr-sname">' + esc(name) + '</span><span class="lb-track wk-track"><i style="width:' + Math.max(r.points > 0 ? 2 : 0, (r.points / topPts) * 100).toFixed(1) + '%"></i></span></span>' +
           '<b class="display tnum fr-sval">' + r.points + "<small> pts</small></b></li>";
       }).join("") + "</ol>"
     );
@@ -10931,15 +10947,29 @@
     const board = friends.board || [];
     if (board.length < 2) return "";
     const i = board.findIndex((b) => b.is_self);
-    const top = board.slice(0, 3);
-    const order = top.length === 3 ? [1, 0, 2] : [1, 0];
     const crown = '<svg class="pd-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11Z" fill="currentColor"/></svg>';
-    const step = (b, place) =>
-      '<li class="pd-step p' + place + (b.is_self ? " me" : "") + '">' +
-      '<span class="pd-av">' + (place === 1 ? crown : "") + frAv(b.user_id, b.display_name, place === 1 ? 64 : 52, b.is_self) + "</span>" +
-      '<span class="pd-name truncate">' + (b.is_self ? "You" : esc(b.display_name)) + "</span>" +
-      '<span class="pd-t tnum">' + tonnes(b.total_yearly) + " t</span>" +
-      '<span class="pd-block"><b class="display">' + place + "</b></span></li>";
+    // A bar race: everyone's yearly total on one scale, lowest first. A
+    // typical UK resident sits in the order as a quiet benchmark row (no
+    // rank), so you can see at a glance who's beating typical.
+    const uk = footprint(D.UK_TYPICAL_SURVEY).totalYearly;
+    const scale = Math.max(uk, ...board.map((b) => Number(b.total_yearly))) * 1.04;
+    const pct = (kg) => Math.min(100, (Number(kg) / scale) * 100).toFixed(1);
+    const medalTxt = ["Gold", "Silver", "Bronze"];
+    const ukAt = board.filter((b) => Number(b.total_yearly) < uk).length;
+    const person = (b, k) => {
+      const [, ink] = frColour(b.user_id, b.is_self);
+      const name = b.is_self ? "You" : esc(b.display_name);
+      return '<li class="' + (b.is_self ? "me" : "") + (k < 3 ? " top" : "") + '" style="--i:' + k + ";--c:" + (b.is_self ? "var(--viz-you)" : ink) + '">' +
+        '<span class="fr-n wk-n' + (k < 3 ? " m" + (k + 1) : "") + '"' + (k < 3 ? ' title="' + medalTxt[k] + '"' : "") + ">" + (k + 1) + "</span>" +
+        '<span class="lb-av">' + (k === 0 ? crown : "") + frAv(b.user_id, b.display_name, 36, b.is_self) + "</span>" +
+        '<span class="lb-mid"><span class="lb-name truncate">' + name + '</span><span class="lb-track"><i style="width:' + pct(b.total_yearly) + '%"></i></span></span>' +
+        '<b class="display tnum lb-val">' + tonnes(b.total_yearly) + "<small> t</small></b></li>";
+    };
+    const bench =
+      '<li class="lb-bench" style="--i:' + ukAt + '"><span class="fr-n" aria-hidden="true"></span><span class="lb-av"><span class="lb-flag" aria-hidden="true">' + icon("flag") + "</span></span>" +
+      '<span class="lb-mid"><span class="lb-name truncate">Typical UK resident<span class="sr-only"> (benchmark, not ranked)</span></span><span class="lb-track"><i style="width:' + pct(uk) + '%"></i></span></span>' +
+      '<b class="display tnum lb-val">' + tonnes(uk) + "<small> t</small></b></li>";
+    const race = '<ol class="lb-race">' + board.map((b, k) => (k === ukAt ? bench : "") + person(b, k)).join("") + (ukAt === board.length ? bench : "") + "</ol>";
     let chase = "";
     if (i === 0) {
       const lead = Math.round(board[1].total_yearly - board[0].total_yearly);
@@ -10955,13 +10985,8 @@
         (r && r.href ? '<a class="btn btn-green btn-sm pd-how" href="' + r.href + '">Find the cut ' + icon("arrowRight") + "</a>" : "") + "</div>";
     }
     return (
-      '<section class="glass pd rise" aria-labelledby="pd-h"><div class="pd-head"><h2 id="pd-h" class="display">Leaderboard</h2><span class="pd-k">Lowest footprint wins</span></div>' +
-      '<ol class="pd-podium n' + top.length + '">' + order.map((k) => step(top[k], k + 1)).join("") + "</ol>" +
-      (board.length > 3
-        ? '<ol class="pd-rest" start="4">' + board.slice(3).map((b, k) =>
-            '<li class="' + (b.is_self ? "me" : "") + '"><span class="pd-rest-n display">' + (k + 4) + "</span>" + frAv(b.user_id, b.display_name, 34, b.is_self) +
-            '<span class="pd-rest-name truncate">' + (b.is_self ? "You" : esc(b.display_name)) + '</span><b class="display tnum">' + tonnes(b.total_yearly) + "<small> t</small></b></li>").join("") + "</ol>"
-        : "") + chase + "</section>"
+      '<section class="glass pd lb" aria-labelledby="pd-h"><div class="lb-head"><h2 id="pd-h" class="display">Leaderboard</h2><p class="lb-sub">Yearly footprint · lowest wins</p></div>' +
+      race + chase + "</section>"
     );
   }
 
@@ -11140,7 +11165,7 @@
     const cheer = p.social && p.key
       ? '<button type="button" class="fr-cheer' + (p.cheered ? " on" : "") + '" data-action="cheer" data-key="' + esc(p.key) + '" aria-pressed="' + p.cheered + '">' +
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (p.cheered ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9h3Zm0 0 4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>' +
-        (p.cheered ? "Cheered" : "Cheer") + ' <span class="tnum">' + p.cheers + "</span></button>"
+        (p.cheered ? "Cheered" : "Cheer") + (p.cheers ? ' <span class="tnum">' + p.cheers + "</span>" : "") + "</button>"
       : p.mine && p.cheers ? '<span class="fr-cheer static"><span class="tnum">' + p.cheers + "</span> " + (p.cheers === 1 ? "cheer" : "cheers") + "</span>" : "";
     const others = p.cheers - (p.cheered ? 1 : 0) - p.cheerers.length;
     const who = p.cheerers && p.cheerers.length ? esc(p.cheerers.join(", ")) + (others > 0 ? " and " + others + (others === 1 ? " other" : " others") : "") : p.social && p.key ? (p.verb === "is now your friend" ? "Say hello" : "Send some encouragement") : "";
@@ -11224,7 +11249,7 @@
       '<section class="glass fr-box" id="fr-standings" aria-labelledby="fr-st-h"><div class="row-between gap-3" style="flex-wrap:wrap;align-items:baseline"><h2 id="fr-st-h" class="display">' + (withPodium ? "More rankings" : "Standings") + "</h2>" +
       (latest ? '<span class="xs muted">Updated ' + new Date(latest).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + "</span>" : "") + "</div>" +
       '<div class="fr-tabs" role="tablist" aria-label="Standings">' +
-      (withPodium ? [["week", "This week"], ["imp", "Most improved"], ["all", "My league"]] : [["board", "Lowest"], ["week", "This week"], ["imp", "Improved"], ["all", "Everyone"]]).map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? "on" : "") + '" data-action="stand-tab" data-tab="' + k + '">' + l + "</button>").join("") + "</div>" +
+      (withPodium ? [["week", "This week"], ["imp", "Improved"], ["all", "My league"]] : [["board", "Lowest"], ["week", "This week"], ["imp", "Improved"], ["all", "Everyone"]]).map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? "on" : "") + '" data-action="stand-tab" data-tab="' + k + '">' + l + "</button>").join("") + "</div>" +
       (tab === "week"
         ? weekFriendsHtml()
         : tab === "all"
@@ -11234,7 +11259,7 @@
         : tab === "board" && !rows.some((r) => !r.self)
         ? leagueHtml(myName)
         : rows.length
-        ? '<ol class="fr-stand">' + rows.map((r, i) => '<li class="' + (r.self ? "me" : "") + '"><span class="fr-n' + (r.first && tab === "board" ? " gold" : "") + '">' + (i + 1) + "</span>" + frAv(r.id, r.self ? myName : r.name, 34, r.self) +
+        ? '<ol class="fr-stand">' + rows.map((r, i) => '<li class="' + (r.self ? "me" : "") + '" style="--i:' + i + '"><span class="fr-n' + (r.first && tab === "board" ? " gold" : "") + '">' + (i + 1) + "</span>" + frAv(r.id, r.self ? myName : r.name, 34, r.self) +
             '<span class="min0"><span class="fr-sname">' + esc(r.name) + '</span><span class="fr-sbar ' + r.cls + '"><span style="width:' + r.w.toFixed(1) + '%"></span></span></span><b class="display tnum fr-sval ' + r.cls + '">' + r.val + "</b></li>").join("") + "</ol>"
         : tab === "board"
           ? stateCard({ inline: true, icon: "chart", title: "No one to compare with yet", text: "Add friends to compare yearly totals. Lowest wins.", actions: [["Find a friend", 'data-action="fr-find"', true]] })
@@ -12814,7 +12839,7 @@
       const c = document.getElementById("your-habits");
       if (c) setTimeout(() => c.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" }), 350);
     }
-    if (ui.revealStory && path === "/results" && app.querySelector(".results-v2 .res-hero")) {
+    if (ui.revealStory && path === "/results" && app.querySelector(".r3-hero")) {
       ui.revealStory = false;
       setTimeout(() => openStory(null, { reveal: true }), 350);
     }
@@ -12947,7 +12972,11 @@
     let dir = null;
     if (!navTrail) navTrail = [to];
     else if (from !== to) {
-      if (navTrail.length > 1 && navTrail[navTrail.length - 2] === to) { dir = "pop"; navTrail.pop(); }
+      // Moving along the category tabs swaps one page for its neighbour:
+      // a quick cross-fade, and Back still goes to Results.
+      const sib = (p) => /^\/(explainer|guide)\//.test(p || "");
+      if (sib(from) && /^\/explainer\//.test(to) && from.split("/")[2] !== to.split("/")[2]) { dir = "tab"; navTrail[navTrail.length - 1] = to; }
+      else if (navTrail.length > 1 && navTrail[navTrail.length - 2] === to) { dir = "pop"; navTrail.pop(); }
       else if (pathDepth(to) === 1 && pathDepth(from || "/") === 1) { dir = "tab"; navTrail = [to]; }
       else if (pathDepth(to) === 2) { dir = "push"; navTrail.push(to); if (navTrail.length > 12) navTrail.splice(1, 1); }
       else { dir = "pop"; navTrail = [to]; }
@@ -12958,6 +12987,10 @@
     // A browser's own back swipe animates by itself, so only our Back slides.
     const anim = dir === "pop" ? (intent === "back" ? "pop" : null) : dir;
     const swap = () => {
+      // Go to the top first, so the new page is laid out (and its top-bar
+      // summary worked out) where it will be seen, not where the last one
+      // was scrolled to.
+      window.scrollTo(0, 0);
       render();
       // Every page opens at the top, whether from a tab, Back or a link.
       window.scrollTo(0, 0);
