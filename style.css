@@ -9919,3 +9919,32 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .lb-line, .lb-key i.uk { border-color: rgba(241, 237, 228, 0.45); }
   .lb-line.goal, .lb-key i.goal { border-color: #e0b660; }
 }
+
+/* ==================== Friends: rankings match the leaderboard ==================== */
+/* Names sit above the leaderboard's dashed lines, with a halo so a line
+   never runs through the letters. */
+.lb-name { position: relative; z-index: 2; align-self: flex-start; max-width: 100%; padding-right: 6px; border-radius: 4px; background: var(--card); }
+.lb-race li.me .lb-name { background: #ecede2; }
+/* This week: a points bar under each name, honey for points, moss for you */
+.wk-track { display: block; height: 8px; margin: 5px 0 4px; max-width: 360px; }
+.wk-track > i { background: linear-gradient(90deg, #e8c88a, #d9a441); }
+.wk-list li.me .wk-track > i, .lg-list li.me .wk-track > i { background: linear-gradient(90deg, #3f5b3a, #6f9a5f); }
+.wk-list .fr-sname, .lg-list .fr-sname { display: block; }
+/* Most improved: the same bar as everywhere else */
+.fr-stand .fr-sbar { height: 8px; margin-top: 6px; max-width: 360px; background: rgba(46, 42, 34, 0.07); }
+.fr-stand .fr-sbar span { border-radius: 999px; }
+.fr-stand .fr-sbar.down span, .fr-stand .me .fr-sbar span { background: linear-gradient(90deg, #3f5b3a, #6f9a5f); }
+.fr-stand .fr-sbar.up span { background: linear-gradient(90deg, #d08a5e, #b8653d); }
+/* The retake post: Before and Now as proper bars */
+.fr-ba .fr-track { height: 10px; border-radius: 999px; }
+.fr-ba .fr-track > span { border-radius: 999px; }
+.fr-pcard.down .fr-ba .fr-track.now > span { background: linear-gradient(90deg, #3f5b3a, #6f9a5f); }
+.fr-pcard.up .fr-ba .fr-track.now > span { background: linear-gradient(90deg, #d08a5e, #b8653d); }
+@media (prefers-reduced-motion: no-preference) {
+  body.viz-in .wk-track > i, body.viz-in .fr-stand .fr-sbar span { animation: viz-wipe 0.8s var(--ease-out) backwards; animation-delay: calc(0.3s + var(--i, 0) * 0.07s); }
+}
+@media (prefers-color-scheme: dark) {
+  .lb-race li.me .lb-name { background: color-mix(in srgb, var(--card) 92%, #c4e57d); }
+  .wk-list li.me .wk-track > i, .lg-list li.me .wk-track > i, .fr-stand .fr-sbar.down span, .fr-stand .me .fr-sbar span, .fr-pcard.down .fr-ba .fr-track.now > span { background: linear-gradient(90deg, #8fbf5a, #c4e57d); }
+  .fr-stand .fr-sbar { background: rgba(241, 237, 228, 0.08); }
+}

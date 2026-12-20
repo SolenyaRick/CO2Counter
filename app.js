@@ -10384,13 +10384,15 @@
     if (friendsWeek.missing) return '<p class="sm muted mt-3">Weekly points appear here once the latest database update is run.</p>';
     const rows = friendsWeek.rows;
     const anyone = rows.some((r) => r.points > 0);
+    const topPts = Math.max(1, ...rows.map((r) => Number(r.points) || 0));
     const st = dailyStats();
     return (
       '<p class="wk-lede"><span>' + esc(daysLeftText()) + "</span><span>10 points for each daily habit you tick</span></p>" +
       (anyone
         ? '<ol class="fr-stand wk-list">' + rows.map((r, i) =>
-            '<li class="' + (r.is_self ? "me" : "") + '"><span class="fr-n wk-n' + medal(i + 1, r.points) + '">' + (i + 1) + "</span>" + frAv(r.user_id, r.display_name, 34, r.is_self) +
+            '<li class="' + (r.is_self ? "me" : "") + '" style="--i:' + i + '"><span class="fr-n wk-n' + medal(i + 1, r.points) + '">' + (i + 1) + "</span>" + frAv(r.user_id, r.display_name, 34, r.is_self) +
             '<span class="min0"><span class="fr-sname">' + (r.is_self ? "You" : esc(r.display_name)) + "</span>" +
+            '<span class="lb-track wk-track"><i style="width:' + Math.max(r.points > 0 ? 2 : 0, (r.points / topPts) * 100).toFixed(1) + '%"></i></span>' +
             '<span class="wk-sub">' + (r.streak ? '<span class="wk-flame">' + icon("flame") + r.streak + "</span>" : "") + r.days + (r.days === 1 ? " day" : " days") + " this week</span></span>" +
             '<b class="display tnum fr-sval">' + r.points + "<small> pts</small></b></li>").join("") + "</ol>"
         : stateCard({ inline: true, icon: "flame", title: "A fresh week", text: "Nobody's ticked a daily habit yet. Be first: each one is 10 points.", actions: [["Tick one off", 'href="#/habits"', true]] })) +
@@ -10405,6 +10407,7 @@
     const rows = L.rows || [], me = rows.find((r) => r.is_me);
     if (!me) return '<p class="sm mt-3">Finish <a class="link-btn" href="#/" data-action="start-survey">the survey</a> to take your place in a league.</p>';
     const size = Number(me.league_size) || rows.length;
+    const topPts = Math.max(1, ...rows.map((r) => Number(r.points) || 0));
     const last = me.last_pos ? Number(me.last_pos) : 0;
     return (
       (last ? '<p class="wk-last' + (last <= 3 ? " m" + last : "") + '">' + icon(last <= 3 ? "flame" : "flag") + "<span>Last week you finished <b>" + ordinal(last) + "</b> of " + kgFmt(size) + (last === 1 ? ". Champion!" : last <= 3 ? ". On the podium!" : ".") + "</span></p>" : "") +
@@ -10413,7 +10416,7 @@
         const name = r.is_me ? "You" : r.username ? "@" + r.username : "Someone";
         return '<li class="' + (r.is_me ? "me" : "") + '" style="--k:' + i + '"><span class="fr-n wk-n' + medal(Number(r.pos), r.points) + '">' + r.pos + "</span>" +
           frAv("u:" + (r.username || r.pos), r.is_me ? friends.myName || "You" : r.username || "?", 34, r.is_me) +
-          '<span class="min0"><span class="fr-sname">' + esc(name) + "</span></span>" +
+          '<span class="min0"><span class="fr-sname">' + esc(name) + '</span><span class="lb-track wk-track"><i style="width:' + Math.max(r.points > 0 ? 2 : 0, (r.points / topPts) * 100).toFixed(1) + '%"></i></span></span>' +
           '<b class="display tnum fr-sval">' + r.points + "<small> pts</small></b></li>";
       }).join("") + "</ol>"
     );
@@ -11159,7 +11162,7 @@
     const cheer = p.social && p.key
       ? '<button type="button" class="fr-cheer' + (p.cheered ? " on" : "") + '" data-action="cheer" data-key="' + esc(p.key) + '" aria-pressed="' + p.cheered + '">' +
         '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (p.cheered ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9h3Zm0 0 4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>' +
-        (p.cheered ? "Cheered" : "Cheer") + ' <span class="tnum">' + p.cheers + "</span></button>"
+        (p.cheered ? "Cheered" : "Cheer") + (p.cheers ? ' <span class="tnum">' + p.cheers + "</span>" : "") + "</button>"
       : p.mine && p.cheers ? '<span class="fr-cheer static"><span class="tnum">' + p.cheers + "</span> " + (p.cheers === 1 ? "cheer" : "cheers") + "</span>" : "";
     const others = p.cheers - (p.cheered ? 1 : 0) - p.cheerers.length;
     const who = p.cheerers && p.cheerers.length ? esc(p.cheerers.join(", ")) + (others > 0 ? " and " + others + (others === 1 ? " other" : " others") : "") : p.social && p.key ? (p.verb === "is now your friend" ? "Say hello" : "Send some encouragement") : "";
@@ -11243,7 +11246,7 @@
       '<section class="glass fr-box" id="fr-standings" aria-labelledby="fr-st-h"><div class="row-between gap-3" style="flex-wrap:wrap;align-items:baseline"><h2 id="fr-st-h" class="display">' + (withPodium ? "More rankings" : "Standings") + "</h2>" +
       (latest ? '<span class="xs muted">Updated ' + new Date(latest).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + "</span>" : "") + "</div>" +
       '<div class="fr-tabs" role="tablist" aria-label="Standings">' +
-      (withPodium ? [["week", "This week"], ["imp", "Most improved"], ["all", "My league"]] : [["board", "Lowest"], ["week", "This week"], ["imp", "Improved"], ["all", "Everyone"]]).map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? "on" : "") + '" data-action="stand-tab" data-tab="' + k + '">' + l + "</button>").join("") + "</div>" +
+      (withPodium ? [["week", "This week"], ["imp", "Improved"], ["all", "My league"]] : [["board", "Lowest"], ["week", "This week"], ["imp", "Improved"], ["all", "Everyone"]]).map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? "on" : "") + '" data-action="stand-tab" data-tab="' + k + '">' + l + "</button>").join("") + "</div>" +
       (tab === "week"
         ? weekFriendsHtml()
         : tab === "all"
@@ -11253,7 +11256,7 @@
         : tab === "board" && !rows.some((r) => !r.self)
         ? leagueHtml(myName)
         : rows.length
-        ? '<ol class="fr-stand">' + rows.map((r, i) => '<li class="' + (r.self ? "me" : "") + '"><span class="fr-n' + (r.first && tab === "board" ? " gold" : "") + '">' + (i + 1) + "</span>" + frAv(r.id, r.self ? myName : r.name, 34, r.self) +
+        ? '<ol class="fr-stand">' + rows.map((r, i) => '<li class="' + (r.self ? "me" : "") + '" style="--i:' + i + '"><span class="fr-n' + (r.first && tab === "board" ? " gold" : "") + '">' + (i + 1) + "</span>" + frAv(r.id, r.self ? myName : r.name, 34, r.self) +
             '<span class="min0"><span class="fr-sname">' + esc(r.name) + '</span><span class="fr-sbar ' + r.cls + '"><span style="width:' + r.w.toFixed(1) + '%"></span></span></span><b class="display tnum fr-sval ' + r.cls + '">' + r.val + "</b></li>").join("") + "</ol>"
         : tab === "board"
           ? stateCard({ inline: true, icon: "chart", title: "No one to compare with yet", text: "Add friends to compare yearly totals. Lowest wins.", actions: [["Find a friend", 'data-action="fr-find"', true]] })
