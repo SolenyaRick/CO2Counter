@@ -9871,3 +9871,51 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   body.viz-in .cx-drop.is-in .cx-drop-track i { animation: viz-wipe 0.8s var(--ease-out) backwards; animation-delay: calc(0.15s + var(--i, 0) * 0.08s); }
   body.viz-in .cx-drop.is-in .cx-ref, body.viz-in .cx-drop.is-in .cx-drop-k em { animation: viz-fade 0.4s var(--ease-out) backwards; animation-delay: calc(0.45s + var(--i, 0) * 0.08s); }
 }
+
+/* ==================== Friends: the leaderboard as a bar race ==================== */
+.lb { position: relative; overflow: hidden; background: radial-gradient(120% 70% at 100% 0%, rgba(196, 229, 125, 0.22), transparent 60%), var(--card); }
+.lb-head { display: flex; flex-direction: column; gap: 2px; }
+.lb-head h2 { margin: 0; font-size: 24px; line-height: 30px; letter-spacing: -0.02em; }
+.lb-sub { margin: 0; font-size: 13px; color: var(--muted-fg); }
+.lb-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 4px; font-size: 12px; font-weight: 700; color: var(--muted-fg); }
+.lb-key span { display: inline-flex; align-items: center; gap: 6px; }
+.lb-key i { width: 0; height: 14px; border-left: 2px dashed; }
+.lb-key i.uk { border-color: rgba(46, 42, 34, 0.5); }
+.lb-key i.goal { border-color: #c8962f; }
+.lb-race { list-style: none; margin: 0; padding: 0; }
+.lb-race li { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) 58px; align-items: center; gap: 10px; padding: 9px 8px; margin: 0 -8px; border-radius: 14px; }
+.lb-race li.me { background: rgba(63, 91, 58, 0.08); box-shadow: inset 0 0 0 1px rgba(63, 91, 58, 0.18); }
+.lb-race .fr-n { width: 26px; height: 26px; }
+.lb-av { position: relative; display: flex; justify-content: center; }
+.lb-av .pd-crown { position: absolute; top: -11px; left: 50%; width: 18px; height: 12px; margin-left: -9px; color: #d9a441; z-index: 1; }
+.lb-mid { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.lb-name { font-weight: 700; font-size: 15px; line-height: 18px; }
+.lb-track { position: relative; height: 12px; border-radius: 999px; background: rgba(46, 42, 34, 0.07); }
+.lb-track > i { display: block; height: 100%; border-radius: 999px; background: var(--c); }
+.lb-race li.me .lb-track > i { background: linear-gradient(90deg, #3f5b3a, #6f9a5f); box-shadow: 0 2px 10px -2px rgba(63, 91, 58, 0.5); }
+/* The reference lines run the full height of the chart, over the bars' column */
+.lb-chart { position: relative; --x0: 86px; --x1: 68px; }
+.lb-line { position: absolute; top: 4px; bottom: 4px; width: 0; margin-left: -1px; left: calc(var(--x0) + (100% - var(--x0) - var(--x1)) * var(--p)); border-left: 2px dashed rgba(46, 42, 34, 0.4); z-index: 1; pointer-events: none; }
+.lb-line.goal { border-left-color: #c8962f; }
+.lb-val { text-align: right; font-size: 18px; }
+.lb-val small { font-size: 12px; font-weight: 600; color: var(--muted-fg); }
+.lb .pd-chase { margin-top: 14px; }
+@media (min-width: 900px) {
+  .lb-race li { grid-template-columns: 28px 44px minmax(0, 1fr) 64px; gap: 14px; padding: 10px 12px; margin: 0 -12px; }
+  .lb-chart { --x0: 114px; --x1: 78px; }
+  .lb-track { height: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.viz-in .lb-track > i { animation: viz-wipe 0.9s var(--ease-out) backwards; animation-delay: calc(0.2s + var(--i, 0) * 0.08s); }
+  body.viz-in .lb-race .wk-n.m1, body.viz-in .lb-race .wk-n.m2, body.viz-in .lb-race .wk-n.m3 { animation: viz-pop 0.5s var(--ease-out) backwards; animation-delay: calc(0.6s + var(--i, 0) * 0.08s); }
+  body.viz-in .lb-av .pd-crown { animation: viz-pop 0.5s var(--ease-out) backwards 0.9s; }
+  body.viz-in .lb-line { animation: viz-fade 0.5s var(--ease-out) backwards 0.8s; }
+}
+@media (prefers-color-scheme: dark) {
+  .lb { background: radial-gradient(120% 70% at 100% 0%, rgba(196, 229, 125, 0.08), transparent 60%), var(--card); }
+  .lb-track { background: rgba(241, 237, 228, 0.08); }
+  .lb-race li.me { background: rgba(196, 229, 125, 0.08); box-shadow: inset 0 0 0 1px rgba(196, 229, 125, 0.22); }
+  .lb-race li.me .lb-track > i { background: linear-gradient(90deg, #8fbf5a, #c4e57d); box-shadow: 0 0 12px rgba(196, 229, 125, 0.35); }
+  .lb-line, .lb-key i.uk { border-color: rgba(241, 237, 228, 0.45); }
+  .lb-line.goal, .lb-key i.goal { border-color: #e0b660; }
+}

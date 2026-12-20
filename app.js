@@ -10944,15 +10944,26 @@
     const board = friends.board || [];
     if (board.length < 2) return "";
     const i = board.findIndex((b) => b.is_self);
-    const top = board.slice(0, 3);
-    const order = top.length === 3 ? [1, 0, 2] : [1, 0];
     const crown = '<svg class="pd-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11Z" fill="currentColor"/></svg>';
-    const step = (b, place) =>
-      '<li class="pd-step p' + place + (b.is_self ? " me" : "") + '">' +
-      '<span class="pd-av">' + (place === 1 ? crown : "") + frAv(b.user_id, b.display_name, place === 1 ? 64 : 52, b.is_self) + "</span>" +
-      '<span class="pd-name truncate">' + (b.is_self ? "You" : esc(b.display_name)) + "</span>" +
-      '<span class="pd-t tnum">' + tonnes(b.total_yearly) + " t</span>" +
-      '<span class="pd-block"><b class="display">' + place + "</b></span></li>";
+    // A bar race: everyone's yearly total on one scale, lowest first, with
+    // a typical UK resident and the 1.5°C target as dashed lines across it.
+    const uk = footprint(D.UK_TYPICAL_SURVEY).totalYearly;
+    const goal = D.BUDGET_YEARLY || 2500;
+    const scale = Math.max(uk, ...board.map((b) => Number(b.total_yearly))) * 1.06;
+    const pct = (kg) => Math.min(100, (Number(kg) / scale) * 100).toFixed(1);
+    const medalTxt = ["Gold", "Silver", "Bronze"];
+    const race =
+      '<div class="lb-key" aria-hidden="true"><span><i class="uk"></i>Typical UK ' + tonnes(uk) + ' t</span><span><i class="goal"></i>1.5°C target ' + tonnes(goal) + " t</span></div>" +
+      '<div class="lb-chart"><span class="lb-line uk" style="--p:' + (pct(uk) / 100).toFixed(4) + '" aria-hidden="true"></span><span class="lb-line goal" style="--p:' + (pct(goal) / 100).toFixed(4) + '" aria-hidden="true"></span>' +
+      '<ol class="lb-race">' + board.map((b, k) => {
+        const [, ink] = frColour(b.user_id, b.is_self);
+        const name = b.is_self ? "You" : esc(b.display_name);
+        return '<li class="' + (b.is_self ? "me" : "") + (k < 3 ? " top" : "") + '" style="--i:' + k + ";--c:" + (b.is_self ? "var(--viz-you)" : ink) + '">' +
+          '<span class="fr-n wk-n' + (k < 3 ? " m" + (k + 1) : "") + '"' + (k < 3 ? ' title="' + medalTxt[k] + '"' : "") + ">" + (k + 1) + "</span>" +
+          '<span class="lb-av">' + (k === 0 ? crown : "") + frAv(b.user_id, b.display_name, 36, b.is_self) + "</span>" +
+          '<span class="lb-mid"><span class="lb-name truncate">' + name + '</span><span class="lb-track"><i style="width:' + pct(b.total_yearly) + '%"></i></span></span>' +
+          '<b class="display tnum lb-val">' + tonnes(b.total_yearly) + "<small> t</small></b></li>";
+      }).join("") + "</ol></div>";
     let chase = "";
     if (i === 0) {
       const lead = Math.round(board[1].total_yearly - board[0].total_yearly);
@@ -10968,13 +10979,8 @@
         (r && r.href ? '<a class="btn btn-green btn-sm pd-how" href="' + r.href + '">Find the cut ' + icon("arrowRight") + "</a>" : "") + "</div>";
     }
     return (
-      '<section class="glass pd rise" aria-labelledby="pd-h"><div class="pd-head"><h2 id="pd-h" class="display">Leaderboard</h2><span class="pd-k">Lowest footprint wins</span></div>' +
-      '<ol class="pd-podium n' + top.length + '">' + order.map((k) => step(top[k], k + 1)).join("") + "</ol>" +
-      (board.length > 3
-        ? '<ol class="pd-rest" start="4">' + board.slice(3).map((b, k) =>
-            '<li class="' + (b.is_self ? "me" : "") + '"><span class="pd-rest-n display">' + (k + 4) + "</span>" + frAv(b.user_id, b.display_name, 34, b.is_self) +
-            '<span class="pd-rest-name truncate">' + (b.is_self ? "You" : esc(b.display_name)) + '</span><b class="display tnum">' + tonnes(b.total_yearly) + "<small> t</small></b></li>").join("") + "</ol>"
-        : "") + chase + "</section>"
+      '<section class="glass pd lb" aria-labelledby="pd-h"><div class="lb-head"><h2 id="pd-h" class="display">Leaderboard</h2><p class="lb-sub">Yearly footprint · lowest wins</p></div>' +
+      race + chase + "</section>"
     );
   }
 
