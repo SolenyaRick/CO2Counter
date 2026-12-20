@@ -1992,7 +1992,16 @@
     const title = document.getElementById("nav-title");
     if (!bar || !back || !title) return;
     const meta = navMeta(path);
-    title.textContent = app.querySelector(".intro-v2") ? "" : meta.title;
+    const text = app.querySelector(".intro-v2") ? "" : meta.title;
+    // A new page's title starts hidden at once, rather than fading out from
+    // the last page's scrolled state (it flashed up as the page slid in).
+    if (title.textContent !== text) {
+      title.style.transition = "none";
+      bar.classList.remove("titled");
+      void title.offsetWidth;
+      requestAnimationFrame(() => { title.style.transition = ""; });
+    }
+    title.textContent = text;
     const to = backTarget(path);
     back.hidden = !to;
     bar.classList.toggle("has-back", !!to);
@@ -4578,7 +4587,7 @@
       '<a class="link-btn xs" href="/how-we-calculate/">How we calculate</a></aside>';
     html +=
       '<div class="r3-row r3-top">' +
-      '<section class="r3-hero' + (animate ? " rise" : "") + '" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
+      '<section class="r3-hero" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
       '<h1 id="r3-total" class="r3-total"><span class="display tnum" data-countup="' + Math.round(now) + '">' + kgFmt(animate ? 0 : now) + '</span><span class="r3-unit">kg CO₂e a year<span class="sr-only">, about ' + t1(now) + " tonnes</span></span></h1>" +
       '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
       '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
@@ -4730,10 +4739,10 @@
     let html =
       '<div class="container cat-v2 cx" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
       '<a class="back-overview" href="#/results">' + icon("chevronLeft") + " Back to overview</a>" +
-      '<header class="cat-hero cx-hero rise"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
+      '<header class="cat-hero cx-hero"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
       '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
       '<h1 class="cat-title display">' + esc(ex.title) + '</h1><p class="cat-why">' + esc(firstSentence(ex.why)) + "</p></div>" +
-      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum" data-countup="' + Math.round(item.yearly) + '">' + kgFmt(ui.vizEnter && item.yearly >= 1 ? 0 : item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
+      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum">' + kgFmt(item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
       '<p class="cat-yours">' + esc(categorySummary(cat)) + "</p>" +
       '<div class="cx-cmp">' + cmpRow("you", "You", item.yearly) + (uk != null ? cmpRow("uk", "Typical UK resident", uk) : "") + "</div>" +
       '<p class="cx-diff">' + esc(ukDiff) + "</p>" + strip + "</div></header>";
@@ -4754,7 +4763,7 @@
           const done = !na && (cat === "flights" || cat === "banking") && sectionDone(cat, s);
           const tag = done ? '<span class="tag done-tag">Done</span>' : na ? '<span class="tag na-tag">Not applicable</span>' : "";
           return (
-            '<li class="section-card todo rise' + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0" style="animation-delay:' + (0.06 * (k + 1)).toFixed(2) + 's">' +
+            '<li class="section-card todo' + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0" style="animation-delay:' + (0.06 * (k + 1)).toFixed(2) + 's">' +
             '<span class="num-badge' + (k === 0 && !done && !na ? " lead" : "") + '">' + (done ? icon("check") : k + 1) + "</span>" +
             '<div class="min0"><h3 class="todo-title display">' + esc(s.heading) + (tag ? " " + tag : "") + "</h3>" +
             '<p class="todo-body">' + esc(s.body) + "</p>" + sectionTeaser(s) +
@@ -12951,7 +12960,11 @@
     let dir = null;
     if (!navTrail) navTrail = [to];
     else if (from !== to) {
-      if (navTrail.length > 1 && navTrail[navTrail.length - 2] === to) { dir = "pop"; navTrail.pop(); }
+      // Moving along the category tabs swaps one page for its neighbour:
+      // a quick cross-fade, and Back still goes to Results.
+      const sib = (p) => /^\/(explainer|guide)\//.test(p || "");
+      if (sib(from) && /^\/explainer\//.test(to) && from.split("/")[2] !== to.split("/")[2]) { dir = "tab"; navTrail[navTrail.length - 1] = to; }
+      else if (navTrail.length > 1 && navTrail[navTrail.length - 2] === to) { dir = "pop"; navTrail.pop(); }
       else if (pathDepth(to) === 1 && pathDepth(from || "/") === 1) { dir = "tab"; navTrail = [to]; }
       else if (pathDepth(to) === 2) { dir = "push"; navTrail.push(to); if (navTrail.length > 12) navTrail.splice(1, 1); }
       else { dir = "pop"; navTrail = [to]; }
@@ -12962,6 +12975,10 @@
     // A browser's own back swipe animates by itself, so only our Back slides.
     const anim = dir === "pop" ? (intent === "back" ? "pop" : null) : dir;
     const swap = () => {
+      // Go to the top first, so the new page is laid out (and its top-bar
+      // summary worked out) where it will be seen, not where the last one
+      // was scrolled to.
+      window.scrollTo(0, 0);
       render();
       // Every page opens at the top, whether from a tab, Back or a link.
       window.scrollTo(0, 0);

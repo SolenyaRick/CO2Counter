@@ -9858,3 +9858,16 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   body.viz-in .r3-play:not(.light) { animation: viz-fade 0.5s var(--ease-out) backwards 0.9s, r3-glow 2.4s ease-in-out 1.6s 2; }
 }
 @keyframes r3-glow { 50% { box-shadow: 0 0 0 8px rgba(196, 229, 125, 0.18), 0 8px 20px -10px rgba(196, 229, 125, 0.8); } }
+
+/* ==================== Category pages: one calm entrance ==================== */
+/* The page slide (or cross-fade) brings the header in; its charts then
+   draw once, quickly. Cards below rise in as they're reached, and the
+   drop-to chart draws when its card does, so nothing plays off-screen. */
+@media (prefers-reduced-motion: no-preference) {
+  body.viz-in .cx-cmp-row .cx-track i { animation: viz-wipe 0.8s var(--ease-out) backwards; animation-delay: calc(0.12s + var(--i, 0) * 0.1s); }
+  body.viz-in .cx-strip i { animation: none; }
+  body.viz-in .cx-strip { animation: viz-wipe 0.8s var(--ease-out) backwards 0.3s; }
+  body.viz-in .cx-drop-track i, body.viz-in .cx-ref, body.viz-in .cx-drop-k em { animation: none; }
+  body.viz-in .cx-drop.is-in .cx-drop-track i { animation: viz-wipe 0.8s var(--ease-out) backwards; animation-delay: calc(0.15s + var(--i, 0) * 0.08s); }
+  body.viz-in .cx-drop.is-in .cx-ref, body.viz-in .cx-drop.is-in .cx-drop-k em { animation: viz-fade 0.4s var(--ease-out) backwards; animation-delay: calc(0.45s + var(--i, 0) * 0.08s); }
+}
