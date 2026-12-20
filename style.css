@@ -9948,3 +9948,18 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .wk-list li.me .wk-track > i, .lg-list li.me .wk-track > i, .fr-stand .fr-sbar.down span, .fr-stand .me .fr-sbar span, .fr-pcard.down .fr-ba .fr-track.now > span { background: linear-gradient(90deg, #8fbf5a, #c4e57d); }
   .fr-stand .fr-sbar { background: rgba(241, 237, 228, 0.08); }
 }
+
+/* Leaderboard: typical UK as a benchmark row, not lines across the chart */
+.lb-race li.lb-bench { padding-top: 6px; padding-bottom: 6px; }
+.lb-bench .lb-name { font-size: 13px; font-weight: 700; color: var(--muted-fg); background: none; }
+.lb-bench .lb-track { height: 8px; background: transparent; }
+.lb-bench .lb-track > i { background: repeating-linear-gradient(135deg, rgba(46, 42, 34, 0.28) 0 4px, rgba(46, 42, 34, 0.1) 4px 8px); box-shadow: none; }
+.lb-bench .lb-val { font-size: 15px; color: var(--muted-fg); }
+.lb-flag { width: 30px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; border: 1.5px dashed rgba(46, 42, 34, 0.35); color: var(--muted-fg); }
+.lb-flag svg, .lb-flag .icon { width: 15px; height: 15px; }
+.lb-bench + li, li + .lb-bench { border-top: 1px dashed rgba(46, 42, 34, 0.14); }
+@media (prefers-color-scheme: dark) {
+  .lb-bench .lb-track > i { background: repeating-linear-gradient(135deg, rgba(241, 237, 228, 0.3) 0 4px, rgba(241, 237, 228, 0.1) 4px 8px); }
+  .lb-flag { border-color: rgba(241, 237, 228, 0.35); }
+  .lb-bench + li, li + .lb-bench { border-top-color: rgba(241, 237, 228, 0.14); }
+}

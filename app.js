@@ -10948,25 +10948,28 @@
     if (board.length < 2) return "";
     const i = board.findIndex((b) => b.is_self);
     const crown = '<svg class="pd-crown" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14 1 3l6 5 5-7 5 7 6-5-1 11Z" fill="currentColor"/></svg>';
-    // A bar race: everyone's yearly total on one scale, lowest first, with
-    // a typical UK resident and the 1.5°C target as dashed lines across it.
+    // A bar race: everyone's yearly total on one scale, lowest first. A
+    // typical UK resident sits in the order as a quiet benchmark row (no
+    // rank), so you can see at a glance who's beating typical.
     const uk = footprint(D.UK_TYPICAL_SURVEY).totalYearly;
-    const goal = D.BUDGET_YEARLY || 2500;
-    const scale = Math.max(uk, ...board.map((b) => Number(b.total_yearly))) * 1.06;
+    const scale = Math.max(uk, ...board.map((b) => Number(b.total_yearly))) * 1.04;
     const pct = (kg) => Math.min(100, (Number(kg) / scale) * 100).toFixed(1);
     const medalTxt = ["Gold", "Silver", "Bronze"];
-    const race =
-      '<div class="lb-key" aria-hidden="true"><span><i class="uk"></i>Typical UK ' + tonnes(uk) + ' t</span><span><i class="goal"></i>1.5°C target ' + tonnes(goal) + " t</span></div>" +
-      '<div class="lb-chart"><span class="lb-line uk" style="--p:' + (pct(uk) / 100).toFixed(4) + '" aria-hidden="true"></span><span class="lb-line goal" style="--p:' + (pct(goal) / 100).toFixed(4) + '" aria-hidden="true"></span>' +
-      '<ol class="lb-race">' + board.map((b, k) => {
-        const [, ink] = frColour(b.user_id, b.is_self);
-        const name = b.is_self ? "You" : esc(b.display_name);
-        return '<li class="' + (b.is_self ? "me" : "") + (k < 3 ? " top" : "") + '" style="--i:' + k + ";--c:" + (b.is_self ? "var(--viz-you)" : ink) + '">' +
-          '<span class="fr-n wk-n' + (k < 3 ? " m" + (k + 1) : "") + '"' + (k < 3 ? ' title="' + medalTxt[k] + '"' : "") + ">" + (k + 1) + "</span>" +
-          '<span class="lb-av">' + (k === 0 ? crown : "") + frAv(b.user_id, b.display_name, 36, b.is_self) + "</span>" +
-          '<span class="lb-mid"><span class="lb-name truncate">' + name + '</span><span class="lb-track"><i style="width:' + pct(b.total_yearly) + '%"></i></span></span>' +
-          '<b class="display tnum lb-val">' + tonnes(b.total_yearly) + "<small> t</small></b></li>";
-      }).join("") + "</ol></div>";
+    const ukAt = board.filter((b) => Number(b.total_yearly) < uk).length;
+    const person = (b, k) => {
+      const [, ink] = frColour(b.user_id, b.is_self);
+      const name = b.is_self ? "You" : esc(b.display_name);
+      return '<li class="' + (b.is_self ? "me" : "") + (k < 3 ? " top" : "") + '" style="--i:' + k + ";--c:" + (b.is_self ? "var(--viz-you)" : ink) + '">' +
+        '<span class="fr-n wk-n' + (k < 3 ? " m" + (k + 1) : "") + '"' + (k < 3 ? ' title="' + medalTxt[k] + '"' : "") + ">" + (k + 1) + "</span>" +
+        '<span class="lb-av">' + (k === 0 ? crown : "") + frAv(b.user_id, b.display_name, 36, b.is_self) + "</span>" +
+        '<span class="lb-mid"><span class="lb-name truncate">' + name + '</span><span class="lb-track"><i style="width:' + pct(b.total_yearly) + '%"></i></span></span>' +
+        '<b class="display tnum lb-val">' + tonnes(b.total_yearly) + "<small> t</small></b></li>";
+    };
+    const bench =
+      '<li class="lb-bench" style="--i:' + ukAt + '"><span class="fr-n" aria-hidden="true"></span><span class="lb-av"><span class="lb-flag" aria-hidden="true">' + icon("flag") + "</span></span>" +
+      '<span class="lb-mid"><span class="lb-name truncate">Typical UK resident<span class="sr-only"> (benchmark, not ranked)</span></span><span class="lb-track"><i style="width:' + pct(uk) + '%"></i></span></span>' +
+      '<b class="display tnum lb-val">' + tonnes(uk) + "<small> t</small></b></li>";
+    const race = '<ol class="lb-race">' + board.map((b, k) => (k === ukAt ? bench : "") + person(b, k)).join("") + (ukAt === board.length ? bench : "") + "</ol>";
     let chase = "";
     if (i === 0) {
       const lead = Math.round(board[1].total_yearly - board[0].total_yearly);
