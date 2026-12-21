@@ -4629,7 +4629,7 @@
     // the rest stay quiet, so the eye lands on what matters.
     const lead = info.length ? info.reduce((a, x) => (x.b.yearly > a.b.yearly ? x : a), info[0]).b.key : "";
     const VC = (k) => "var(--e-" + (EARTH[k] ? k : "banking") + ")";
-    const ic = (k) => '<span class="r3-ic' + (k === lead ? " lead" : "") + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
+    const ic = (k) => '<span class="r3-ic' + (k === lead ? " lead" : "") + '" style="--c:' + VC(k) + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
     const rows = info.map(({ b, i, u, share, diff, dcls, name }) =>
       '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
       '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
@@ -7397,7 +7397,7 @@
     if (view === "week") {
       const ws = weekStartOf(now), days = Array.from({ length: 7 }, (_, i) => dayAdd(ws, i));
       const got = days.filter((d) => n(localDay(d))).length;
-      return { view, stat: got + " of 7 days", body: '<div class="dhc-grid7" role="img" aria-label="' + esc("This week: " + got + " of 7 days with a habit ticked") + '">' + letters + days.map(cell).join("") + "</div>" };
+      return { view, stat: got + " of 7 days", body: '<div class="dhc-grid7 dhc-week" role="img" aria-label="' + esc("This week: " + got + " of 7 days with a habit ticked") + '">' + letters + days.map(cell).join("") + "</div>" };
     }
     if (view === "month") {
       const off = Math.min(0, ui.dhMonth || 0);
@@ -8226,7 +8226,7 @@
   function hbNextBar(a) {
     if (!a) return "";
     const kg = a.save >= 0.5 && a.n <= 4 ? "−" + kgFmt(a.save) + " kg" : a.n === 6 ? "1 letter" : a.n === 7 ? "Invite 7" : "";
-    return '<button type="button" class="hbf-nextbar" data-action="hb-open" data-n="' + a.n + '"><span class="hbf-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 20) + "</span>" +
+    return '<button type="button" class="hbf-nextbar" data-action="hb-open" data-n="' + a.n + '"><span class="hbf-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 20) + "</span>" +
       '<span class="min0 hbf-nb-t"><small>Your next act</small><b class="display">' + esc(a.name) + "</b></span>" +
       (kg ? '<span class="hbf-nb-kg tnum">' + kg + "</span>" : "") + '<span class="hbf-nb-go" aria-hidden="true">' + icon("arrowRight") + "</span></button>";
   }
@@ -8257,7 +8257,7 @@
     const { acts, ready, made, lv, nextLv, toSave, party, shows, state } = o;
     setTimeout(() => (ui.hbfDailySeen = true), 0);
     const toNext = nextLv ? nextLv[0] - made : 0;
-    const tile = (a) => '<span class="hbf-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + "</span>";
+    const tile = (a) => '<span class="hbf-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + "</span>";
     const right = (a) =>
       a.done ? '<span class="hbf-r done">' + icon(hbVerified(a) ? "shield" : "check") + "<small>" + (hbVerified(a) ? "Verified" : "Done") + "</small></span>"
         : a.pending ? '<span class="hbf-r"><b>' + icon("clock") + "</b><small>Waiting</small></span>"
@@ -8342,7 +8342,7 @@
         const sent = !!actsTicked().energyAsked || !!energyVerified(), conf = !!energyVerified();
         const step = (t, d, extra, done) => '<li' + (done ? ' class="done"' : "") + '><span class="hbf-sn display"></span><div class="min0"><b class="display">' + t + "</b><p>" + d + "</p>" + (extra || "") + "</div></li>";
         body =
-          '<div class="hbf-prov"><span class="hbf-ic" style="background:' + HB_COL[2] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act 2 of 7 · Move your energy</span><h2 id="sheet-title" class="display">How to ask ' + who + "</h2></div></div>" +
+          '<div class="hbf-prov"><span class="hbf-ic" style="--c:' + HB_COL[2] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act 2 of 7 · Move your energy</span><h2 id="sheet-title" class="display">How to ask ' + who + "</h2></div></div>" +
           '<ol class="hbf-steps numbered">' +
           step("Send them our message", "It has your home's numbers in it" + (ui.energyToken ? ", and a link for them to tap once they've switched." : "."), energyAskTiles(), sent) +
           step("They switch online", "About 10 minutes with Good Energy, Ecotricity or Octopus Energy. The power never goes off.", "", conf) +
@@ -8352,7 +8352,7 @@
         foot = a.pending ? '<div class="hbf-foot"><p>' + icon("clock") + " Asked · waiting for them to confirm they've switched</p></div>" : "";
       } else {
         head =
-          '<div class="hbf-shead"><span class="hbf-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act 2 of 7</span><h2 id="sheet-title" class="display">' + esc(a.name) + "</h2></div>" + close + "</div>";
+          '<div class="hbf-shead"><span class="hbf-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act 2 of 7</span><h2 id="sheet-title" class="display">' + esc(a.name) + "</h2></div>" + close + "</div>";
         body =
           '<p class="hbf-why">' + esc(HB_WHY[2]) + "</p>" + status +
           (ready && now >= 0.5 && cut >= 0.5
@@ -8362,7 +8362,7 @@
             ? '<div class="hb2 hb3">' + energyAskBox() + "</div>"
             : '<p class="sm">Someone else chooses your supplier, so your part is asking them. Who is it?</p><ul class="hbf-opts">' +
               [["landlord", "My landlord", "We'll write it for a landlord, about the property"], ["home", "Someone at home", "A friendly message to whoever pays the bills"]].map(([k, l, d]) =>
-                '<li><button type="button" class="hbf-opt" data-action="hb-ask" data-who="' + k + '"><span class="hbf-ic" style="background:' + HB_COL[2] + '" aria-hidden="true">' + svgPath(k === "home" ? SW_ICONS.motivate : SW_ICONS.energy, 20) + '</span><span class="min0"><b class="display">' + l + "</b><span>" + d + "</span></span>" + icon("chevronRight") + "</button></li>").join("") + "</ul>") +
+                '<li><button type="button" class="hbf-opt" data-action="hb-ask" data-who="' + k + '"><span class="hbf-ic" style="--c:' + HB_COL[2] + '" aria-hidden="true">' + svgPath(k === "home" ? SW_ICONS.motivate : SW_ICONS.energy, 20) + '</span><span class="min0"><b class="display">' + l + "</b><span>" + d + "</span></span>" + icon("chevronRight") + "</button></li>").join("") + "</ul>") +
           "</section>" +
           '<div class="hbf-more">' + explain([["energy", "Explain more"]]) + "</div>";
       }
@@ -8385,7 +8385,7 @@
         : !ready ? '<div class="hbf-foot"><button type="button" class="btn btn-green hbf-cta" data-action="start-survey">Take the survey first ' + icon("arrowRight") + "</button></div>" : "";
     } else {
       head =
-        '<div class="hbf-shead"><span class="hbf-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act ' + a.n + ' of 7</span><h2 id="sheet-title" class="display">' + esc(a.name) + "</h2></div>" + close + "</div>";
+        '<div class="hbf-shead"><span class="hbf-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + '</span><div class="min0"><span class="hbf-k">Act ' + a.n + ' of 7</span><h2 id="sheet-title" class="display">' + esc(a.name) + "</h2></div>" + close + "</div>";
       if (keys && (list.length || branch)) {
         const now = kgOf(keys), cut = cutOf(keys), after = Math.max(0, now - cut);
         const pct = now ? Math.round((cut / now) * 100) : 0;

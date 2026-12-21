@@ -10113,3 +10113,21 @@ body::before, body::after { display: none; }
 .a3-band { background: linear-gradient(165deg, #22382a 0%, #17241a 65%) !important; }
 @media (prefers-color-scheme: dark) { .a3-band { background: linear-gradient(165deg, #1a2a1e 0%, #111a13 65%) !important; } }
 .r3-legend i.you { width: 18px; background: linear-gradient(90deg, var(--e-meals) 0 33%, var(--e-commute) 33% 66%, var(--e-energy) 66%); }
+
+/* "Where it comes from" icons sit in soft tinted boxes, like the Act tiles */
+.r3-ic, .r3-ic.lead { background: color-mix(in srgb, var(--c) 18%, #FFFCF5); color: color-mix(in srgb, var(--c) 62%, #17241a); box-shadow: none; }
+@media (prefers-color-scheme: dark) { .r3-ic, .r3-ic.lead { background: color-mix(in srgb, var(--c) 22%, #1c241d); color: var(--c); } }
+
+/* Act list icons: the same soft tinted boxes as the Act tiles */
+.hbf-ic { background: color-mix(in srgb, var(--c) 16%, #FFFCF5); color: color-mix(in srgb, var(--c) 85%, #17241a); }
+@media (prefers-color-scheme: dark) { .hbf-ic { background: color-mix(in srgb, var(--c) 24%, #1c241d); color: color-mix(in srgb, var(--c) 55%, #ffffff); } }
+
+/* Daily habits: the week fills the card, seven even columns */
+.dhc-week { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 8px; row-gap: 6px; justify-content: stretch; }
+.dhc-week .dhc-l { font-size: 11px; }
+.dhc-week .dhc-c { width: 100%; height: auto; aspect-ratio: 1; max-height: 44px; border-radius: 8px; justify-self: center; }
+.dhc-week .dhc-c.today { outline-width: 2px; outline-offset: 2px; }
+/* The quiz card: icon sits level with its title */
+.dh-quiz { align-items: start; }
+.dh-quiz-ic { margin-top: 2px; }
+.dh-quiz-go, .dh-quiz-skip { align-self: center; }
