@@ -2300,7 +2300,7 @@
     if (c.saved >= 0.05) {
       const pct = c.before ? (c.saved / c.before) * 100 : 0;
       const km = c.saved / petrolKm();
-      const title = c.saved < 25 ? "Every bit counts. Nice one!" : c.saved < 250 ? "Great progress!" : "Brilliant work!";
+      const title = c.saved < 25 ? "Every bit counts" : c.saved < 250 ? "Good progress" : "A big cut";
       return (
         '<div class="card celebrate fade-up" role="status">' + close + '<div class="celebrate-burst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
         '<span class="eyebrow">' + icon("trendDown") + " Since your last survey</span>" +
@@ -2384,6 +2384,16 @@
     requestAnimationFrame(step);
   }
 
+  // Earth tones for the "where it comes from" strips on the dark canopy
+  // cards: each part of the footprint keeps one colour wherever it appears.
+  const EARTH = { meals: "#c4e57d", commute: "#8fb07a", energy: "#d9a441", flights: "#c97b4a", water: "#7fb4b0", pets: "#e8dcc2", banking: "#9a8f7a" };
+  const splitStrip = (parts, total, legendN) => {
+    const on = parts.filter((p) => p.kg > 0).sort((a, b) => b.kg - a.kg);
+    const sum = total || on.reduce((s, p) => s + p.kg, 0) || 1;
+    return '<div class="split"><div class="split-bar" aria-hidden="true">' + on.map((p) => '<i style="--c:' + p.c + ";flex-grow:" + (p.kg / sum).toFixed(4) + '"></i>').join("") + "</div>" +
+      '<ul class="split-key">' + on.slice(0, legendN).map((p) => '<li><i style="--c:' + p.c + '"></i>' + esc(p.l) + '<b class="tnum">' + (p.kg / 1000).toFixed(1) + " t</b></li>").join("") + "</ul></div>";
+  };
+
   function welcomeStory(cta) {
     const uk = ukComparison(footprint(D.UK_TYPICAL_SURVEY)).uk;
     const tree = (D.EVERYDAY_COMPARISONS && D.EVERYDAY_COMPARISONS.treeKgYear) || 22;
@@ -2409,11 +2419,18 @@
     return (
       '<div class="wl" data-step="0" style="--b:' + Math.sqrt(D.BUDGET_YEARLY / uk).toFixed(4) + '" data-uk="' + Math.round(uk) + '" data-trees="' + Math.round(uk / tree) + '">' +
       '<section class="wl-open"><span class="story-k">Free for everyone · no ads</span>' +
-      '<h1 class="display wl-title">Know your footprint.<br><span>Shrink it,</span> one habit at a time.</h1>' +
+      '<div class="wl-copy">' +
+      '<h1 class="display wl-title">Know your carbon footprint, then <span>shrink it</span> one habit at a time</h1>' +
       '<p class="wl-lead">Answer six short steps about your week. We estimate your yearly carbon footprint, show where it really comes from, and point you to the changes that make the biggest difference for you.</p>' +
       '<div class="wl-ctas">' + cta(survey.completedAt ? "Update my survey" : "Start the survey") + '<a class="btn wl-ghost" href="/example/">See an example result</a></div>' +
       '<div class="wl-trust">' + ["No account needed to start", "Answers save as you go", "We never sell your data"].map((x) => "<span>" + icon("check") + x + "</span>").join("") + "</div>" +
       (() => { const c = publicStats(); return '<p class="wl-count' + (c ? " on" : "") + '" aria-live="polite">' + statsHtml(c) + "</p>"; })() +
+      "</div>" +
+      '<aside class="wl-peek" aria-label="A typical UK footprint"><span class="wl-peek-k">A typical UK year</span>' +
+      '<p class="wl-peek-n"><b class="display tnum">' + t(uk) + '</b><span>tonnes CO₂e</span></p>' +
+      splitStrip([["Meals", part(["meals"]), "meals"], ["Travel", part(["commute"]), "commute"], ["Flights", part(["flights"]), "flights"], ["Home", part(["energy", "water"]), "energy"], ["Pets", part(["pets"]), "pets"]].map(([l, kg, k]) => ({ l, kg, c: EARTH[k] })), 0, 5) +
+      '<div class="wl-peek-goal"><span>1.5°C budget by 2030</span><b class="tnum">' + t(D.BUDGET_YEARLY) + ' t</b><i style="--w:' + Math.min(100, (D.BUDGET_YEARLY / uk) * 100).toFixed(1) + '%"></i></div>' +
+      '<p class="wl-peek-you">Yours: <b>six steps away</b></p></aside>' +
       '<span class="story-cue" aria-hidden="true"><i></i></span></section>' +
       '<section class="wl-track" style="--n:' + steps.length + '"><div class="story-stage wl-stage">' +
       '<div class="story-orb wl-orb" aria-hidden="true"><i class="story-ghost"></i><i class="story-disc"></i><i class="story-budget"></i>' +
@@ -4578,7 +4595,7 @@
     const inside =
       '<aside class="r3-card r3-inside" id="r3-inside"><h2 class="r3-h3 display">What\'s in this number</h2>' +
       '<p class="sm">Everything you told us in the survey: food, travel, flights, home, pets and money.</p>' +
-      '<div class="r3-kv"><span>Your footprint</span><b class="tnum">' + t1(now) + " t</b></div>" +
+      '<div class="r3-kv"><span>' + (ui.exampleMode ? "Their footprint" : "Your footprint") + '</span><b class="tnum">' + t1(now) + " t</b></div>" +
       '<div class="r3-note"><div class="r3-kv"><b>Not counted: shopping</b><b class="tnum">about ' + t1(shop) + " t</b></div>" +
       '<p class="xs">A typical UK figure for clothes, household goods, electronics and hobbies. The survey doesn\'t ask about it yet.</p></div>' +
       '<div class="r3-note"><div class="r3-kv"><b>Not counted: shared UK footprint</b><b class="tnum">' + t1(shared) + " t</b></div>" +
@@ -4592,6 +4609,7 @@
       '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
       '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
       bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
+      splitStrip(fp.breakdown.map((b) => ({ l: CAT_SHORT[b.key] || b.label, kg: b.yearly, c: EARTH[b.key] || "#9a8f7a" })), now, 4) +
       '<div class="r3-hero-acts">' + (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Picture your year</button>') +
       '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></div></section>' + inside + "</div>";
 
@@ -4607,11 +4625,15 @@
       else { diff = t1(Math.abs(b.yearly - u)) + " t " + (b.yearly > u ? "above" : "below") + " typical"; dcls = b.yearly > u ? " up" : " down"; }
       return { b, i, u, share, diff, dcls, name: CAT_SHORT[b.key] || b.label };
     });
-    const ic = (k) => '<span class="r3-ic" style="background:' + CAT_TILE(k) + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
+    // One lead: the biggest part of the footprint takes the chart colour,
+    // the rest stay quiet, so the eye lands on what matters.
+    const lead = info.length ? info.reduce((a, x) => (x.b.yearly > a.b.yearly ? x : a), info[0]).b.key : "";
+    const VC = (k) => "var(--e-" + (EARTH[k] ? k : "banking") + ")";
+    const ic = (k) => '<span class="r3-ic' + (k === lead ? " lead" : "") + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
     const rows = info.map(({ b, i, u, share, diff, dcls, name }) =>
       '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
       '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
-      '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + CAT_VAR(b.key) + '"></i></span>' +
+      '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + VC(b.key) + '"></i></span>' +
       (u != null ? '<span class="r3-uk" title="Typical UK resident: ' + t1(u) + ' t"><i style="width:' + Math.max(1, (u / max) * 100).toFixed(1) + '%"></i><small class="tnum">' + t1(u) + " t</small></span>" : '<span class="r3-uk none"><small>No UK figure</small></span>') + "</span>" +
       '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
       '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
@@ -4621,7 +4643,7 @@
     const segs = info.map(({ b, i, share, name }) => {
       const len = now ? (b.yearly / now) * 100 : 0;
       const dash = Math.max(0.2, len - gap);
-      const out = '<a href="' + catHref(b.key) + '" aria-label="' + esc(name) + ", " + share + '%"><circle class="r3-seg" style="--i:' + i + ";stroke:" + CAT_VAR(b.key) + '" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="' + dash.toFixed(2) + " " + (100 - dash).toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"></circle></a>';
+      const out = '<a href="' + catHref(b.key) + '" aria-label="' + esc(name) + ", " + share + '%"><circle class="r3-seg" style="--i:' + i + ";stroke:" + VC(b.key) + '" cx="50" cy="50" r="38" pathLength="100" stroke-dasharray="' + dash.toFixed(2) + " " + (100 - dash).toFixed(2) + '" stroke-dashoffset="' + (-acc).toFixed(2) + '"></circle></a>';
       acc += len;
       return out;
     }).join("");
@@ -4629,7 +4651,7 @@
       '<div class="r3-pie"><figure class="r3-donut"><svg viewBox="0 0 100 100" role="img" aria-label="How your footprint splits"><circle class="r3-ring" cx="50" cy="50" r="38"></circle><g transform="rotate(-90 50 50)">' + segs + "</g></svg>" +
       '<figcaption><b class="display tnum">' + t1(now) + ' t</b><span>a year</span></figcaption></figure>' +
       '<ul class="r3-key">' + info.map(({ b, i, share, diff, dcls, name }) =>
-        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + CAT_VAR(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + share + '%</b><span class="tnum r3-key-t">' + t1(b.yearly) + " t</span></a></li>").join("") +
+        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + VC(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + share + '%</b><span class="tnum r3-key-t">' + t1(b.yearly) + " t</span></a></li>").join("") +
       "</ul></div>";
     const view = ui.whereView || lsGet(KEY_WHERE_VIEW, "bars");
     const where =
@@ -4661,8 +4683,17 @@
     html += '<section class="r3-card r3-pic wide" aria-labelledby="r3-pic-h"><div class="r3-head"><h2 id="r3-pic-h" class="r3-h2 display">Picture it</h2>' +
       (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play light" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Watch it shrink</button>') + "</div>" +
       '<p class="sm muted">A mature tree soaks up about ' + tree + " kg of CO₂ a year. Each tree here stands for 10.</p><div class=\"r3-pic-row\">" +
-      '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>to soak up your year now</span></p>' + dots(now, "now") + "</div>" +
-      (planKg >= 0.5 && !ui.exampleMode ? '<span class="r3-pic-arrow" aria-hidden="true">' + icon("arrowRight") + '<small class="tnum">−' + (trees(now) - trees(Math.max(0, now - planKg))).toLocaleString("en-GB") + " trees</small></span>" + '<div><p class="r3-pic-n"><b class="display tnum">' + trees(Math.max(0, now - planKg)).toLocaleString("en-GB") + ' trees</b><span>after your ' + plan.length + " actions</span></p>" + dots(Math.max(0, now - planKg), "after") + "</div>" : "") +
+      '<div><p class="r3-pic-n"><b class="display tnum">' + trees(now).toLocaleString("en-GB") + ' trees</b><span>' + (ui.exampleMode ? "to soak up their year now" : "to soak up your year now") + "</span></p>" + dots(now, "now") + "</div>" +
+      (() => {
+        // Before and after, always: after your planned actions, or (on the
+        // example, or before you've picked any) at the 1.5°C budget.
+        const byPlan = planKg >= 0.5 && !ui.exampleMode;
+        const afterKg = byPlan ? Math.max(0, now - planKg) : Math.min(now, D.BUDGET_YEARLY);
+        if (trees(now) - trees(afterKg) < 1) return "";
+        const label = byPlan ? "after your " + plan.length + " action" + (plan.length === 1 ? "" : "s") : "at the 1.5°C budget of " + (D.BUDGET_YEARLY / 1000).toFixed(1) + " t";
+        return '<span class="r3-pic-arrow" aria-hidden="true">' + icon("arrowRight") + '<small class="tnum">−' + (trees(now) - trees(afterKg)).toLocaleString("en-GB") + " trees</small></span>" +
+          '<div><p class="r3-pic-n"><b class="display tnum">' + trees(afterKg).toLocaleString("en-GB") + ' trees</b><span>' + label + "</span></p>" + dots(afterKg, "after") + "</div>";
+      })() +
       "</div></section>";
 
     // Your progress over time (only once there's more than one survey).
@@ -4733,11 +4764,11 @@
     const strip =
       '<div class="cx-share"><div class="cx-share-k"><span>Share of your footprint</span><b class="display tnum">' + share + '%</b></div>' +
       '<div class="cx-strip" role="img" aria-label="' + share + '% of your total footprint">' +
-      fp.breakdown.map((b, i) => '<i class="' + (b.key === cat ? "on" : "") + '" style="--i:' + i + ';flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + CAT_VAR(b.key) + '"></i>').join("") +
+      fp.breakdown.map((b, i) => '<i class="' + (b.key === cat ? "on" : "") + '" style="--i:' + i + ';flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + (EARTH[b.key] || "#9a8f7a") + '"></i>').join("") +
       "</div></div>";
 
     let html =
-      '<div class="container cat-v2 cx" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
+      '<div class="container cat-v2 cx" style="--c:var(--viz-you);--ct:var(--viz-you);--ce:' + (EARTH[cat] || "#9a8f7a") + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
       '<a class="back-overview" href="#/results">' + icon("chevronLeft") + " Back to overview</a>" +
       '<header class="cat-hero cx-hero"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
       '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
@@ -6850,7 +6881,7 @@
             (after
               ? '<div class="hb3-party-acts"><button type="button" class="hb3-go" data-action="hb-party-next" data-n="' + after.n + '">Next: ' + esc(after.name) + " " + icon("arrowRight") + "</button>" +
                 '<button type="button" class="hb3-later" data-action="hb-party-off">Later</button></div>'
-              : '<button type="button" class="hb3-go" data-action="hb-party-off">Nice!</button>') + "</section>"
+              : '<button type="button" class="hb3-go" data-action="hb-party-off">Done</button>') + "</section>"
           );
         })()
       : "";
@@ -9737,11 +9768,11 @@
     const plot =
       '<section class="sw-sec"><div class="sw-sec-head"><div><span class="sw-kicker">Where to start</span><h2 class="display">Impact against effort</h2></div>' +
       "<p>Start top left: big saving, little effort.</p></div>" +
-      '<div class="sw-plot"><span class="sw-ytitle">KG SAVED A YEAR ↑</span><div class="sw-area"><div class="sw-quick"></div><div class="sw-vmid"></div><div class="sw-hmid"></div>' +
+      '<div class="sw-plot"><span class="sw-ytitle">Kg saved a year ↑</span><div class="sw-area"><div class="sw-quick"></div><div class="sw-vmid"></div><div class="sw-hmid"></div>' +
       ticks.map((f) => '<div class="sw-tick' + (f ? "" : " zero") + '" style="bottom:' + f * 100 + '%"><span class="tnum">' + kgFmt(maxSave * f) + "</span></div>").join("") +
       '<span class="sw-q" style="left:12px;top:12px;color:#2B4128">★ Quick wins</span><span class="sw-q" style="right:4px;top:calc(50% - 26px)">Big, but a habit</span>' +
       '<span class="sw-q" style="left:12px;top:calc(50% + 10px)">Easy extras</span><span class="sw-q" style="right:4px;top:calc(50% + 10px)">Slow burners</span>' +
-      bubbles + '</div><div class="sw-xaxis"><span>Once, in minutes</span><i></i><b>MORE EFFORT →</b><i></i><span>Every day, a habit</span></div></div>' +
+      bubbles + '</div><div class="sw-xaxis"><span>Once, in minutes</span><i></i><b>More effort →</b><i></i><span>Every day, a habit</span></div></div>' +
       '<ul class="sw-legend">' + areas.map((a) => '<li><a href="/greener-switches/" data-action="jump-switch" data-cat="' + a.key + '"><span class="sw-leg-dot" style="background:' + a.panel + ";color:" + a.panelInk + '">' + svgPath(SW_ICONS[a.key], 16) + '</span><span class="display">' + a.short + '</span><span class="tnum sw-leg-kg">−' + kgFmt(a.save) + ' kg</span><span class="sw-leg-when">' + a.effort.split(" · ")[1] + "</span></a></li>").join("") +
       others.map((a) => '<li><a href="/greener-switches/" data-action="jump-switch" data-cat="' + a.key + '"><span class="sw-leg-dot sw-leg-ind" style="background:' + a.panel + ";color:" + a.panelInk + '">' + svgPath(SW_ICONS[a.key], 16) + '</span><span class="display">' + a.short + '</span><span class="sw-leg-kg">Indirect</span><span class="sw-leg-when">' + a.effort.split(" · ")[1] + "</span></a></li>").join("") + "</ul></section>";
 
@@ -9778,7 +9809,7 @@
     return (
       '<div class="container sw-page">' +
       '<header class="sw-hero"><div class="sw-hero-main"><span class="ab-pill rise">Greener switches · the 7 Acts</span>' +
-      '<h1 class="display rise d1">The 7 Acts.<br><span>Up to ' + kgFmt(total) + " kg</span> a year, and more through others.</h1>" +
+      '<h1 class="display rise d1">The 7 Acts save up to <span>' + kgFmt(total) + " kg</span> a year, and more through others</h1>" +
       '<p class="rise d2">Real Zero\'s <a href="#/habits">7 Acts</a>, worked out ' + (base.mine ? "for your footprint" : "for a typical UK footprint") +
       ". Flip a switch to see the saving.</p></div>" + board + "</header>" +
       plot + feats +
@@ -10410,7 +10441,7 @@
     const topPts = Math.max(1, ...rows.map((r) => Number(r.points) || 0));
     const last = me.last_pos ? Number(me.last_pos) : 0;
     return (
-      (last ? '<p class="wk-last' + (last <= 3 ? " m" + last : "") + '">' + icon(last <= 3 ? "flame" : "flag") + "<span>Last week you finished <b>" + ordinal(last) + "</b> of " + kgFmt(size) + (last === 1 ? ". Champion!" : last <= 3 ? ". On the podium!" : ".") + "</span></p>" : "") +
+      (last ? '<p class="wk-last' + (last <= 3 ? " m" + last : "") + '">' + icon(last <= 3 ? "flame" : "flag") + "<span>Last week you finished <b>" + ordinal(last) + "</b> of " + kgFmt(size) + (last === 1 ? ". You won the week" : last <= 3 ? ". On the podium" : ".") + "</span></p>" : "") +
       '<p class="wk-lede"><span>' + esc(daysLeftText()) + "</span><span>" + kgFmt(size) + " in your league</span></p>" +
       '<ol class="fr-stand lg-list wk-list">' + rows.map((r, i) => {
         const name = r.is_me ? "You" : r.username ? "@" + r.username : "Someone";
@@ -10927,7 +10958,7 @@
     let nudge;
     if (i === 0) {
       const next = board[1];
-      nudge = "You're in the lead, " + kgFmt(next.total_yearly - me.total_yearly) + " kg a year ahead of " + esc(next.display_name) + ". Keep it up!";
+      nudge = "You're in the lead, " + kgFmt(next.total_yearly - me.total_yearly) + " kg a year ahead of " + esc(next.display_name) + ".";
     } else {
       const ahead = board[i - 1];
       const gap = me.total_yearly - ahead.total_yearly;
@@ -11814,7 +11845,7 @@
     else {
       const until = m.until ? m.until.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
       planTag = FREE_MODE ? "Supporter" : "Member";
-      planText = (FREE_MODE ? "Supporter · £2 a year. Thank you! " : "CO2 Counter membership · £2 a year. ") +
+      planText = (FREE_MODE ? "Supporter · £2 a year, thank you " : "CO2 Counter membership · £2 a year. ") +
         (m.status === "active" && until ? "Renews on " + esc(until) + "." : until ? "Access until " + esc(until) + "." : "Active.");
       if (STRIPE_PORTAL_URL && !isNativeApp())
         planExtra = '<a class="acc-support ghost" href="' + esc(STRIPE_PORTAL_URL) + '" target="_blank" rel="noopener">Manage subscription</a>';
@@ -15177,7 +15208,7 @@
     // Friends is ready before you tap it.
     if (currentUser && canSync() && !friends.loaded) loadFriends();
     if (fromConnector) {
-      ui.flash = "Thank you! Your AI connector is ready: make your link on this page.";
+      ui.flash = "Thank you. Your AI connector is ready: make your link on this page";
       render();
       // The webhook can land a moment after the redirect.
       for (let i = 0; i < 8 && currentUser && !(ui.connector && ui.connector.allowed); i++) {
