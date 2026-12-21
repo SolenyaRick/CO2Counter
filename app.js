@@ -3507,18 +3507,15 @@
     if (isNativeApp() || !STRIPE_PAYMENT_LINK) return "";
     if (isSupporter()) {
       return (
-        '<div class="card support-card fade-up"><div class="label-row mb-2"><span class="round-badge sm">' + icon("leaf") + '</span>' +
-        '<span class="eyebrow">Supporter</span></div><h3 class="card-title mb-1">Thank you for supporting CO2 Counter</h3>' +
-        '<p class="sm muted">Your £2 a year helps keep it free for everyone.</p></div>'
+        '<div class="card support-card sup-slim fade-up"><span class="sup-ic" aria-hidden="true">' + icon("leaf") + '</span>' +
+        '<div class="min0"><h3 class="sup-t">Thank you for supporting CO2 Counter</h3><p class="sup-p">Your £2 a year helps keep it free for everyone.</p></div></div>'
       );
     }
     return (
-      '<div class="card support-card fade-up"><div class="label-row mb-2"><span class="round-badge sm">' + icon("leaf") + '</span>' +
-      '<span class="eyebrow">Support CO2 Counter</span></div>' +
-      '<h3 class="card-title mb-1">Free for everyone, kept going by supporters</h3>' +
-      '<p class="sm muted mb-4 max-2xl">CO2 Counter has no ads and never sells your data. If it\'s helped you, you can chip in £2 a year to cover running costs and new features. Cancel any time.</p>' +
-      '<div class="chip-row"><a class="btn btn-green" href="' + esc(supportUrl()) + '">Support for £2 a year</a></div>' +
-      '<p class="xs muted mt-3">Secure payment by Stripe. Optional: everything stays free either way. <a class="link-btn" href="/terms/">Terms</a></p></div>'
+      '<div class="card support-card sup-slim fade-up"><span class="sup-ic" aria-hidden="true">' + icon("leaf") + '</span>' +
+      '<div class="min0"><h3 class="sup-t">Free for everyone, kept going by supporters</h3>' +
+      '<p class="sup-p">No ads, and we never sell your data. If it\'s helped you, chip in £2 a year. Optional, cancel any time, secure payment by Stripe. <a class="link-btn" href="/terms/">Terms</a></p></div>' +
+      '<a class="btn btn-green sup-go" href="' + esc(supportUrl()) + '">Support for £2 a year</a></div>'
     );
   }
 
@@ -3635,7 +3632,14 @@
     const X = (i) => (one ? 30 : 6 + (i / (pts.length - 1)) * 88);
     const Y = (v) => 100 - ((v - lo) / (hi - lo || 1)) * 100;
     const xy = pts.map((p, i) => [X(i), Y(p.kg)]);
-    const line = xy.map((q, i) => (i ? "L" : "M") + q[0].toFixed(2) + " " + q[1].toFixed(2)).join(" ");
+    // A smooth line: each step eases out and in at the midpoint, so it
+    // never overshoots a real value.
+    const f2 = (v) => v.toFixed(2);
+    const line = xy.map((q, i) => {
+      if (!i) return "M" + f2(q[0]) + " " + f2(q[1]);
+      const p = xy[i - 1], mx = (p[0] + q[0]) / 2;
+      return "C" + f2(mx) + " " + f2(p[1]) + " " + f2(mx) + " " + f2(q[1]) + " " + f2(q[0]) + " " + f2(q[1]);
+    }).join(" ");
     const area = one ? "" : line + " L" + xy[xy.length - 1][0].toFixed(2) + " 100 L" + xy[0][0].toFixed(2) + " 100 Z";
     const down = change < -0.5, up = change > 0.5;
     const chip = one ? "" : '<span class="pg-chip ' + (down ? "down" : up ? "up" : "") + '">' + (down ? "▼ " : up ? "▲ " : "") +
@@ -3645,7 +3649,7 @@
       '<section class="glass pg' + (one ? " one" : "") + '" aria-labelledby="pg-h"><div class="pg-head"><h2 id="pg-h" class="card-title">Your progress</h2>' + chip + "</div>" +
       '<div class="pg-plot" role="img" aria-label="Your footprint over time. ' + esc(pts.map(label).join("; ")) + '.">' +
       '<svg class="pg-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
-      '<defs><linearGradient id="pg-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5C7A4E" stop-opacity=".28"></stop><stop offset="1" stop-color="#5C7A4E" stop-opacity="0"></stop></linearGradient>' +
+      '<defs><linearGradient id="pg-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8a45" stop-opacity=".22"></stop><stop offset="1" stop-color="#4f8a45" stop-opacity="0"></stop></linearGradient>' +
       '<clipPath id="pg-sweep"><rect class="pg-reveal" x="-2" y="-10" width="104" height="120"></rect></clipPath></defs>' +
       (one ? '<line class="pg-next" x1="' + X(0) + '" x2="94" y1="' + Y(first.kg).toFixed(2) + '" y2="' + Y(first.kg).toFixed(2) + '" vector-effect="non-scaling-stroke"></line>'
         : '<line class="pg-start" x1="0" x2="100" y1="' + Y(first.kg).toFixed(2) + '" y2="' + Y(first.kg).toFixed(2) + '" vector-effect="non-scaling-stroke"></line>' +
@@ -4700,10 +4704,11 @@
     const hist = ui.exampleMode ? [] : historyByDay();
     const sameYear = (d) => d.getFullYear() === new Date().getFullYear();
     if (hist.length > 1) {
-      html += progressHtml(hist.slice().reverse().map((h) => {
+      // On a laptop, Support sits beside the graph rather than below it.
+      html += '<div class="pg-row">' + progressHtml(hist.slice().reverse().map((h) => {
         const d = new Date(h.completedAt);
         return { kg: h.totalYearly, label: d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), short: d.toLocaleDateString("en-GB", sameYear(d) ? { day: "numeric", month: "short" } : { month: "short", year: "2-digit" }) };
-      }), "Take the survey again in a few months to draw your line.");
+      }), "Take the survey again in a few months to draw your line.") + supportCard() + "</div>";
     } else if (!ui.exampleMode && snapshots.length > 1) {
       html += progressHtml(snapshots.map((s) => ({ kg: snapshotYearly(s), label: monthLabel(s.month), short: monthLabel(s.month).replace(/ (\d{2})(\d{2})$/, " ’$2") })), "Take the survey again next month to draw your line.");
     }
@@ -4714,7 +4719,6 @@
       (currentUser ? "" : '<section class="r3-keep"><div class="min0"><h2 class="r3-h3 display">Keep your results</h2><p class="sm">Your answers are saved on this device. Create a free account to keep them on every device, see how you change over time and compare with friends.</p></div>' +
         '<div class="r3-keep-b"><button type="button" class="btn btn-outline" data-action="start-signup">Create a free account</button><button type="button" class="link-btn xs" data-action="start-signin">I already have one</button></div></section>') +
       '<div class="btn-row mt-6"><button type="button" class="btn btn-outline" data-action="edit-survey">' + icon("refresh") + " Edit my answers</button></div>" +
-      (historyByDay().length >= 2 ? supportCard() : "") +
       '<p class="xs muted footnote">Estimates, to guide you to your biggest wins. Figures updated ' + esc(shortDate(figuresUpdated())) + '. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p></div>';
     return html;
   }
@@ -12936,7 +12940,7 @@
     const save = a.save >= 0.5 && a.n <= 4 ? "−" + kgFmt(a.save) + " kg" : a.n === 6 ? "1 letter" : a.n === 7 ? "Invite 7" : "";
     nextDock.dataset.n = a.n;
     nextDock.setAttribute("aria-label", "Next act: " + a.name);
-    nextDock.innerHTML = glyphify('<span class="nd-ic" style="background:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 18) + '</span><span class="min0 nd-t"><small>Next act</small><b class="display">' + esc(a.name) + "</b></span>" +
+    nextDock.innerHTML = glyphify('<span class="nd-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 18) + '</span><span class="min0 nd-t"><small>Next act</small><b class="display">' + esc(a.name) + "</b></span>" +
       (save ? '<span class="nd-kg tnum">' + save + "</span>" : "") + '<span class="nd-go" aria-hidden="true">' + icon("chevronRight") + "</span>");
     nextDock.hidden = false;
     dockScroll();

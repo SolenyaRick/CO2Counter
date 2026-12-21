@@ -10131,3 +10131,45 @@ body::before, body::after { display: none; }
 .dh-quiz { align-items: start; }
 .dh-quiz-ic { margin-top: 2px; }
 .dh-quiz-go, .dh-quiz-skip { align-self: center; }
+
+/* Support: one slim row instead of a tall card */
+.support-card.sup-slim { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 16px 20px; border-radius: 20px; }
+.sup-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, #4f8a45 16%, #FFFCF5); color: #3f5b3a; }
+.sup-ic .icon { width: 18px; height: 18px; }
+.sup-t { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+.sup-p { margin: 2px 0 0; font-size: 13px; line-height: 19px; color: var(--muted-fg); }
+.sup-go { white-space: nowrap; min-height: 40px; }
+@media (max-width: 640px) { .support-card.sup-slim { grid-template-columns: 36px minmax(0, 1fr); align-items: start; } .sup-go { grid-column: 1 / -1; width: 100%; margin-top: 8px; } }
+@media (prefers-color-scheme: dark) { .sup-ic { background: rgba(196, 229, 125, 0.12); color: #c4e57d; } }
+
+/* Progress: compact, a smooth line, light dots, lime for where you are now */
+.pg { padding: 20px 24px 16px; border-radius: 20px; }
+.pg-head .card-title { font-size: 18px; }
+.pg-chip { padding: 4px 10px; font-size: 15px; }
+.pg-chip small { font-size: 12px; }
+.pg-plot { height: 140px; margin-top: 24px; border-bottom: 1px solid var(--border); }
+.pg-line { stroke: #3f5b3a; stroke-width: 2.5; }
+.pg-start { stroke-width: 1; stroke-dasharray: 3 5; }
+.pg-dot { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-width: 2px; box-shadow: none; }
+.pg-dot.last { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #c4e57d; border: 3px solid #3f5b3a; box-shadow: 0 0 0 4px rgba(196, 229, 125, 0.35); }
+.pg-val { transform: translate(-50%, calc(-100% - 12px)); }
+.pg-val.end { transform: translate(calc(-100% + 7px), calc(-100% - 12px)); }
+.pg-val.below { transform: translate(-50%, 12px); }
+.pg-val.end.below { transform: translate(calc(-100% + 7px), 12px); }
+.pg-val b { font-size: 17px; }
+.pg-x { margin-top: 8px; }
+.pg-x span { font-weight: 500; font-size: 11px; }
+@media (max-width: 640px) { .pg { padding: 16px 16px 12px; } .pg-plot { height: 120px; } }
+@media (prefers-color-scheme: dark) { .pg-line { stroke: #c4e57d; } .pg-dot.last { border-color: #c4e57d; background: #17241a; } }
+/* Dark "Next act" bars: the icon box tinted on the canopy */
+.hbf-nextbar .hbf-ic { background: color-mix(in srgb, var(--c) 18%, #FFFCF5); color: color-mix(in srgb, var(--c) 85%, #17241a); }
+.nd-ic { background: color-mix(in srgb, var(--c) 30%, #17241a); color: color-mix(in srgb, var(--c) 40%, #ffffff); }
+
+/* Progress and Support share a row on wider screens */
+.pg-row { display: grid; gap: 16px; margin-bottom: 24px; }
+.pg-row > .pg, .pg-row > .support-card { margin: 0; }
+@media (min-width: 900px) {
+  .pg-row { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); align-items: stretch; }
+  .pg-row .support-card.sup-slim { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 24px; }
+  .pg-row .sup-go { margin-top: auto; width: 100%; }
+}
