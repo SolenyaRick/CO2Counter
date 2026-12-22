@@ -10187,3 +10187,45 @@ body::before, body::after { display: none; }
   .an-fb { grid-row: 2; grid-column: 1 / -1; }
 }
 @media (prefers-color-scheme: dark) { .an-fb { background: rgba(236, 235, 233, 0.12); } .an-fb i { background: #a9c78f; } }
+
+/* ==================== Friends and Actions: motion ====================
+   Fast and once: things arrive in under 1.2 seconds, start close to their
+   final size, and nothing loops for ever. The entrance runs on the first
+   visit only (see enterPage in app.js). */
+@keyframes fa-in { from { opacity: 0; transform: translateY(6px) scale(0.95); } }
+@keyframes fa-pop { 0% { transform: scale(0.85); } 55% { transform: scale(1.1); } 100% { transform: none; } }
+@keyframes fa-cheer { 0% { transform: none; } 40% { transform: translateY(-3px) rotate(-14deg) scale(1.15); } 100% { transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Friends: the league banner, leaderboard, races, feed */
+  .lgh-t { animation-duration: 360ms; animation-delay: calc(var(--k, 0) * 40ms); }
+  .frx .lgb.rise { animation: none; }
+  .lgh-t.now { animation: fa-in 400ms var(--ease-out) 60ms both; }
+  body.viz-in .lb-track > i, body.viz-in .wk-track > i, body.viz-in .fr-stand .fr-sbar span { animation-duration: 550ms; animation-delay: calc(80ms + var(--i, var(--k, 0)) * 40ms); }
+  body.viz-in .lb-race .wk-n.m1, body.viz-in .lb-race .wk-n.m2, body.viz-in .lb-race .wk-n.m3 { animation: fa-in 280ms var(--ease-out) backwards; animation-delay: calc(120ms + var(--i, 0) * 40ms); }
+  body.viz-in .lb-av .pd-crown { animation: fa-in 280ms var(--ease-out) 420ms backwards; }
+  body.viz-in .lb-line { animation-duration: 280ms; animation-delay: 420ms; }
+  .lg-list li { animation-duration: 320ms; animation-delay: calc(var(--k, 0) * 40ms); }
+  .pd-track > i { animation: viz-wipe 550ms var(--ease-out) 200ms backwards; }
+  .fr-post { animation-duration: 320ms; animation-timing-function: var(--ease-out); }
+  .pd-crown { animation-iteration-count: 2; }
+  .tro-i.got .tro-medal { animation: fa-in 280ms var(--ease-out) both; }
+  .tro-i.got .tro-medal::after { animation-duration: 1.6s; animation-iteration-count: 1; }
+  .fr-cheer.pop svg { animation: fa-cheer 320ms var(--ease-out); transform-origin: 30% 80%; }
+  /* Actions: the level band, daily habits, next act */
+  body.viz-in .a3-seg i.on { animation-duration: 320ms; animation-delay: calc(80ms + var(--i, 0) * 45ms); }
+  body.viz-in .a3-stage { animation: fa-in 320ms var(--ease-out) backwards; animation-delay: calc(100ms + var(--i, 0) * 60ms); }
+  .dh:not(.still) .dh-list li { animation-duration: 280ms; animation-delay: calc(var(--k, 0) * 35ms + 60ms); }
+  .dh-h.pop .dh-tick { animation: fa-pop 280ms var(--ease-out); }
+  .dh-h.pop .dh-ic { animation: none; }
+  .dh-streak.up { animation-duration: 400ms; }
+  .dh-streak.on .dh-flame { animation-iteration-count: 2; }
+  .hb2.hb-anim .hb-item { animation-duration: 320ms; animation-delay: calc(60ms + var(--i, 0) * 35ms); }
+  .hb3.hb-anim .hb3-pin { animation: fa-in 320ms var(--ease-out) backwards; animation-delay: calc(300ms + var(--i, 0) * 40ms); }
+  .hb3-spot-ic, .hb3-months .due i { animation-iteration-count: 2; }
+  .hb3-go::after, .hb3-win-btn::after { animation-iteration-count: 1; }
+  /* The switches: the ink moves between places, so it eases in and out,
+     and no longer springs past the end of the bar. */
+  .frx-ink, .dhc-tabs::before { transition: transform 240ms cubic-bezier(0.645, 0.045, 0.355, 1); }
+}
+/* A tap on a phone leaves "hover" stuck on: lift only for a real pointer. */
+@media (hover: none) { a.fr-story-av:hover, .fr-btn:hover { transform: none; } .fr-btn:active { transform: scale(0.97); } }

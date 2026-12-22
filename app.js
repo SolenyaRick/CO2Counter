@@ -6700,8 +6700,7 @@
     const made = acts.filter((a) => a.done).length;
     const waiting = acts.filter((a) => state(a) === "wait").length;
     const toSave = acts.slice(0, 4).reduce((t, a) => t + (a.done || !a.save ? 0 : a.save), 0);
-    const animate = !ui.habitsSeen;
-    ui.habitsSeen = true;
+    const animate = enterPage(currentPath());
     if (!ui.hbOpen) ui.hbOpen = {};
     const lv = HB_LEVELS.reduce((k, l, i) => (made >= l[0] ? i : k), 0);
     const nextLv = HB_LEVELS[lv + 1];
@@ -8320,7 +8319,6 @@
 
   function hbPhonePage(o) {
     const { acts, ready, made, lv, nextLv, toSave, party, shows, state } = o;
-    setTimeout(() => (ui.hbfDailySeen = true), 0);
     const toNext = nextLv ? nextLv[0] - made : 0;
     const tile = (a) => '<span class="hbf-ic" style="--c:' + HB_COL[a.n] + '" aria-hidden="true">' + svgPath(a.icon, 22) + "</span>";
     const right = (a) =>
@@ -8345,7 +8343,7 @@
       '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
       '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
       a3Band({ made, lv, toSave, ready }) +
-      (ready ? "" : hbStartCard()) + (acted ? dailyCardHtml(ui.hbfDailySeen) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
+      (ready ? "" : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
@@ -11305,12 +11303,24 @@
     const extra = [monthlyPost(), nextMovePost()].filter(Boolean);
     return [...extra.filter((p) => p.pin), ...[...posts.filter(Boolean), ...extra.filter((p) => !p.pin)].sort((a, b) => b.at - a.at)];
   }
+  const cheerInner = (p) =>
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (p.cheered ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9h3Zm0 0 4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>' +
+    (p.cheered ? "Cheered" : "Cheer") + (p.cheers ? ' <span class="tnum">' + p.cheers + "</span>" : "");
+  // A cheer changes only its own button: no redraw, so the thumb can answer
+  // your tap and the keyboard keeps its place.
+  function paintCheer(post, pop) {
+    app.querySelectorAll(".fr-cheer[data-key]").forEach((b) => {
+      if (b.dataset.key !== post.post_key) return;
+      b.classList.toggle("on", !!post.cheered);
+      b.classList.toggle("pop", !!pop);
+      b.setAttribute("aria-pressed", String(!!post.cheered));
+      b.innerHTML = cheerInner(post);
+    });
+  }
   function postHtml(p, i) {
     p = { cheers: 0, cheered: false, cheerers: [], ...p };
     const cheer = p.social && p.key
-      ? '<button type="button" class="fr-cheer' + (p.cheered ? " on" : "") + '" data-action="cheer" data-key="' + esc(p.key) + '" aria-pressed="' + p.cheered + '">' +
-        '<svg width="18" height="18" viewBox="0 0 24 24" fill="' + (p.cheered ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9h3Zm0 0 4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></svg>' +
-        (p.cheered ? "Cheered" : "Cheer") + (p.cheers ? ' <span class="tnum">' + p.cheers + "</span>" : "") + "</button>"
+      ? '<button type="button" class="fr-cheer' + (p.cheered ? " on" : "") + '" data-action="cheer" data-key="' + esc(p.key) + '" aria-pressed="' + p.cheered + '">' + cheerInner(p) + "</button>"
       : p.mine && p.cheers ? '<span class="fr-cheer static"><span class="tnum">' + p.cheers + "</span> " + (p.cheers === 1 ? "cheer" : "cheers") + "</span>" : "";
     const others = p.cheers - (p.cheered ? 1 : 0) - p.cheerers.length;
     const who = p.cheerers && p.cheerers.length ? esc(p.cheerers.join(", ")) + (others > 0 ? " and " + others + (others === 1 ? " other" : " others") : "") : p.social && p.key ? (p.verb === "is now your friend" ? "Say hello" : "Send some encouragement") : "";
@@ -11518,8 +11528,7 @@
     };
     const addOpen = ui.frAddOpen || !accepted.length;
     // Animations play on the first visit only, not on every refresh.
-    const anim = !ui.frSeen;
-    ui.frSeen = true;
+    const anim = enterPage(currentPath());
     const ti = tabs.findIndex((t) => t[0] === tab);
     return (
       '<div class="container friends-v2 fr-page frx' + (anim ? " frx-anim" : "") + '" data-fs-pill="' + esc(myName) + '" data-fs-unit="' + (meBoard ? kgFmt(meBoard.total_yearly) + ' kg' : '') + '">' +
@@ -12951,10 +12960,12 @@
     // someone just typed.
     const kept = PASSWORD_IDS.map((id) => [id, document.getElementById(id)]).filter(([, el]) => el && el.value);
     // Cards slide in the first time you see a page; after that it just shows.
-    document.body.classList.toggle("calm", seenPaths.has(path));
+    const staged = ENTER_PATHS.includes(path);
+    document.body.classList.toggle("calm", staged ? !entering(path) : seenPaths.has(path));
     if (html !== spinner) seenPaths.add(path);
     app.innerHTML = glyphify(fillTokens(html));
-    document.body.classList.toggle("viz-in", !!ui.vizEnter && html !== spinner);
+    document.body.classList.toggle("viz-in", (staged ? entering(path) : !!ui.vizEnter) && html !== spinner);
+    syncEntrance(path);
     if (html !== spinner) lastVizKey = vizKey;
     const stepTabs = app.querySelector(".survey-v2 .section-tabs, .cat-v2 .section-tabs"), stepOn = stepTabs && stepTabs.querySelector(".on");
     if (stepOn) stepTabs.scrollLeft = stepOn.offsetLeft - (stepTabs.clientWidth - stepOn.offsetWidth) / 2;
@@ -13078,6 +13089,45 @@
   window.addEventListener("scroll", () => requestAnimationFrame(dockScroll), { passive: true });
 
   const seenPaths = new Set();
+  // Friends and Actions redraw several times in the first second, as your
+  // data arrives. Their entrance belongs to the visit, not to one redraw:
+  // each redraw picks it up where it had got to, then it ends for good.
+  const ENTER_MS = 1200;
+  const ENTER_PATHS = ["/friends", "/habits", "/check-in", "/habits/level"];
+  const entrance = { path: "", t0: 0, shell: 0, seen: new Set(), timer: null };
+  const entering = (path) => entrance.path === path && !!entrance.t0 && performance.now() - entrance.t0 < ENTER_MS;
+  // The page has real content (not its loading shape): start its entrance,
+  // the first time only. True while it's still playing.
+  function enterPage(path) {
+    if (!entrance.seen.has(path)) {
+      entrance.seen.add(path);
+      if (entrance.path !== path) entrance.shell = 0;
+      entrance.path = path;
+      entrance.t0 = performance.now();
+      clearTimeout(entrance.timer);
+      entrance.timer = setTimeout(() => {
+        if (currentPath() !== path) return;
+        document.body.classList.remove("viz-in");
+        document.body.classList.add("calm");
+        app.querySelectorAll(".frx-anim").forEach((el) => el.classList.remove("frx-anim"));
+      }, ENTER_MS);
+    }
+    return entering(path);
+  }
+  function syncEntrance(path) {
+    if (!ENTER_PATHS.includes(path) || !app.getAnimations) return;
+    const now = performance.now(), loading = !!app.querySelector('[aria-busy="true"]');
+    // The league banner is already there while Friends loads, so it keeps
+    // its own, earlier start.
+    if (loading && (entrance.path !== path || !entrance.shell)) { entrance.path = path; entrance.t0 = 0; entrance.shell = now; }
+    if (!loading && !entering(path)) return;
+    app.getAnimations({ subtree: true }).forEach((a) => {
+      const el = a.effect && a.effect.target;
+      if (!a.animationName || !el || el === app) return;
+      const from = (entrance.shell && el.closest(".lgb") ? entrance.shell : 0) || entrance.t0;
+      if (from && now - from > 16) a.currentTime = now - from;
+    });
+  }
   window.addEventListener("online", () => render());
   window.addEventListener("offline", () => render());
   const PASSWORD_IDS = ["auth-password", "auth-password2", "new-password", "new-password2"];
@@ -13914,16 +13964,17 @@
       const was = !!post.cheered;
       post.cheered = !was;
       post.cheers = Math.max(0, (post.cheers || 0) + (was ? -1 : 1));
-      render();
+      paintCheer(post, post.cheered);
+      if (post.cheered) haptic("light");
       const { data, error } = await sb.rpc("toggle_cheer", { p_key: post.post_key });
       if (error) {
         post.cheered = was;
         post.cheers = Math.max(0, post.cheers + (was ? 1 : -1));
-        render();
+        paintCheer(post);
       } else if (!!data !== post.cheered) {
         post.cheered = !!data;
         post.cheers = Math.max(0, post.cheers + (data ? 1 : -1));
-        render();
+        paintCheer(post);
       }
       if (!error && data) notifyFriends({ kind: "cheer", key: post.post_key });
     },
