@@ -169,6 +169,16 @@ visitor the next time they load the site, with no deploy.
   fewer car commute days, fewer flights), with everyone who made the
   change in brackets.
 
+- **Where people stop**: how many people open each step of their first
+  survey and finish it (last 30 days). One number per step per day.
+- **Website errors**: grouped errors from the live site, with a Clear
+  button. Messages are scrubbed of emails, postcodes, links and quoted
+  text before they're sent.
+
+Those two run only on co2counter.co.uk, not in the phone apps (so the store
+privacy labels stay as they are) or locally. They need
+`supabase/2026-12-site-health.sql`, run once.
+
 Data comes from `owner_analytics()` in `supabase/schema.sql` ("Owner
 analytics" section, run once). People appear only as a scrambled id.
 

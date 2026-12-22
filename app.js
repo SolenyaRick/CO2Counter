@@ -33,7 +33,7 @@
   // Shown on the Privacy and Terms pages. Fill these in before publishing.
   const OPERATOR_NAME = "Jack Brown";
   const CONTACT_EMAIL = "CO2counter@outlook.com";
-  const LEGAL_UPDATED = "11 December 2026";
+  const LEGAL_UPDATED = "22 December 2026";
   // Bump when the privacy policy changes in a way people should be told
   // about: signed-in accounts on an older version see a one-time notice.
   const PRIVACY_VERSION = "2026-11-20";
@@ -286,6 +286,64 @@
   if (window.supabase && typeof window.supabase.createClient === "function") {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
+
+  // ==================== Site health ====================
+  // Two anonymous signals for the owner's Analytics page: how far people get
+  // in their first survey (one number per step per day) and errors. Live
+  // website only: not the phone apps, so their store privacy labels still
+  // hold, and not local testing. Nothing is stored on the device.
+  const LIVE_SITE = location.hostname === "co2counter.co.uk" && !navigator.webdriver;
+
+  const stepsCounted = new Set(); // once each per visit
+  function countSurveyStep(stage) {
+    if (!LIVE_SITE || !sb || stepsCounted.has(stage)) return;
+    stepsCounted.add(stage);
+    sb.rpc("count_survey_step", { p_stage: stage }).then(() => {}, () => {});
+  }
+
+  // Takes out anything in an error message that could be about a person:
+  // quoted text (it can hold answers), emails, postcodes, links, long codes.
+  const scrubError = (m) =>
+    String(m || "")
+      .replace(/"[^"]*"?/g, '"…"')
+      .replace(/\S+@\S+/g, "[email]")
+      .replace(/\b(?:https?|capacitor|blob|data):\S+/gi, "[link]")
+      .replace(/\b[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\b/gi, "[postcode]")
+      .replace(/[\w-]{20,}/g, "[code]")
+      .replace(/\d{5,}/g, "[number]")
+      .slice(0, 200);
+  function browserName() {
+    const ua = navigator.userAgent;
+    const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "other";
+    const m = ua.match(/(Edg|EdgiOS|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome)\/(\d+)/) || ua.match(/(Version)\/(\d+)/);
+    const names = { Edg: "Edge", EdgiOS: "Edge", SamsungBrowser: "Samsung", FxiOS: "Firefox", CriOS: "Chrome", Version: "Safari" };
+    return (m ? (names[m[1]] || m[1]) + " " + m[2] : "Unknown") + " on " + os;
+  }
+  const errorsSent = new Set();
+  function reportError(message, stack) {
+    try {
+      if (!LIVE_SITE || !sb || errorsSent.size >= 5) return;
+      // Only our own files: browser extensions cause errors too.
+      const place = (String(stack || "").match(/(?:app|data|airports|places|supabase)\.js(?:\?v=\d+)?:\d+(?::\d+)?/g) || [])
+        .slice(0, 3).map((x) => x.replace(/\?v=\d+/, "")).join(" < ");
+      // Losing signal isn't a bug.
+      if (!place || /failed to fetch|load failed|networkerror|network connection|aborted/i.test(message)) return;
+      const text = scrubError(message), key = text + place;
+      if (!text || errorsSent.has(key)) return;
+      errorsSent.add(key);
+      let page = "";
+      try { page = (currentPath().match(/^\/[a-z-]*/) || [""])[0]; } catch (e) {}
+      const v = ((document.querySelector('script[src*="app.js?v="]') || { src: "" }).src.split("v=")[1] || "");
+      sb.rpc("log_site_error", { p_message: text, p_place: place, p_page: page, p_browser: browserName(), p_version: v }).then(() => {}, () => {});
+    } catch (e) {}
+  }
+  window.addEventListener("error", (e) => {
+    if (e.message) reportError(e.message, (e.error && e.error.stack) || e.filename + ":" + e.lineno + ":" + e.colno);
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const r = e.reason;
+    if (r && r.stack) reportError((r.name || "Error") + ": " + r.message, r.stack);
+  });
 
   let currentUser = null;
   let authChecked = false;
@@ -2226,6 +2284,7 @@
   }
 
   function finishSurvey() {
+    if (!survey.completedAt && !ui.newSurvey) countSurveyStep("finished");
     const base = ui.newSurvey ? ui.prevSurvey : ui.editBase;
     ui.editBase = null;
     if (ui.newSurvey) {
@@ -2516,6 +2575,7 @@
   }
 
   function renderIntro() {
+    if (survey && !survey.completedAt && !ui.newSurvey) countSurveyStep("welcome");
     const cta = (label) => '<button type="button" class="btn btn-green intro-cta" data-action="start-survey">' + label + " " + icon("arrowRight") + "</button>";
     const faq = [
       ["Do I need an account?", "You can take the whole survey as a guest. To see your full results, create a free account: it also keeps your answers safe across your devices."],
@@ -2685,6 +2745,7 @@
     if (ui.newSurvey && ui.reviewing) return renderReview();
     if (survey.completedAt && !ui.editing) return renderSurveyDone();
     const step = STEPS[ui.step];
+    if (!survey.completedAt && !ui.newSurvey) countSurveyStep(step.key);
     const n = STEPS.length;
     const qKey = ui.step + ":" + (ui.q || 0);
     qAnimate = ui.shownStep !== qKey;
@@ -10120,6 +10181,13 @@
       } catch (e3) {
         analytics.reports = null;
       }
+      // Survey progress and website errors (null until that SQL is run).
+      try {
+        const sh = await sb.rpc("owner_site_health");
+        analytics.health = sh.error ? null : sh.data;
+      } catch (e6) {
+        analytics.health = null;
+      }
       analytics.at = new Date();
     } catch (e) {
       analytics.error = (e && e.message) || "Couldn't load the analytics.";
@@ -10295,6 +10363,48 @@
     );
   }
 
+  // Where people stop in their first survey, over the last 30 days.
+  function funnelCard() {
+    const head = '<section class="glass an-card" id="an-funnel"><h2 class="card-title">Where people stop</h2>';
+    const h = analytics.health;
+    if (!h) return head + '<p class="sm muted">Run 2026-12-site-health.sql in Supabase to see how far people get in the survey.</p></section>';
+    const got = h.last30 || {};
+    const rows = [["welcome", "Saw the welcome page"]].concat(STEPS.map((s) => [s.key, "Opened " + s.title]), [["finished", "Finished"]])
+      .map(([k, label]) => ({ label, n: Number(got[k]) || 0 }));
+    const top = Math.max(...rows.map((r) => r.n));
+    const intro = '<p class="sm muted">First surveys on the website, last 30 days' + (h.since ? " (counting since " + new Date(h.since).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) + ")" : "") +
+      ". Counted once per visit, so someone who comes back to finish can count twice.</p>";
+    if (!top) return head + intro + '<p class="sm muted mt-3">Nothing counted yet.</p></section>';
+    return (
+      head + intro + '<ol class="an-funnel mt-3">' +
+      rows.map((r, i) => {
+        const before = i ? rows[i - 1].n : 0;
+        const lost = before > r.n ? Math.round((1 - r.n / before) * 100) : 0;
+        return '<li><span class="an-fl">' + esc(r.label) + '</span><span class="an-fb" aria-hidden="true"><i style="width:' + ((r.n / top) * 100).toFixed(1) + '%"></i></span>' +
+          '<b class="tnum">' + r.n.toLocaleString() + '</b><span class="xs muted tnum">' + (lost ? "−" + lost + "%" : "") + "</span></li>";
+      }).join("") + "</ol></section>"
+    );
+  }
+
+  // Errors people hit on the website. Clear one once it's fixed.
+  function errorsCard() {
+    const h = analytics.health;
+    if (!h) return "";
+    const list = h.errors || [];
+    const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return (
+      '<section class="glass an-card" id="an-errors"><h2 class="card-title">Website errors</h2>' +
+      '<p class="sm muted">Newest first, with nothing about who hit them. Clear one when it\'s fixed; it comes back if it happens again.</p>' +
+      (list.length
+        ? '<ul class="an-reports mt-3">' + list.map((x) =>
+            '<li class="an-report"><div class="min0"><b class="an-err">' + esc(x.message) + '</b><p class="xs"><code>' + esc(x.place) + '</code></p><p class="xs muted">' +
+            Number(x.n).toLocaleString() + (x.n === 1 ? " time" : " times") + " · last " + esc(when(x.last_seen)) + " · " + esc(x.page || "/") + " · " + esc(x.browser) + " · v" + esc(x.version) + "</p></div>" +
+            '<button type="button" class="btn btn-sm btn-outline" data-action="clear-site-error" data-id="' + Number(x.id) + '">Clear</button></li>').join("") + "</ul>"
+        : '<p class="sm muted mt-3">None in the last 90 days.</p>') +
+      (ui.healthMsg ? '<p class="xs mt-2 red" role="status">' + esc(ui.healthMsg) + "</p>" : "") + "</section>"
+    );
+  }
+
   function renderAnalytics() {
     if (!analytics.loaded) loadAnalytics();
     let html = '<div class="container analytics-page">' + pageHeader("Analytics", "How people use CO2 Counter", "chart");
@@ -10305,7 +10415,7 @@
       '<section class="glass an-card"><h2 class="card-title">Verify a letter to an MP</h2><p class="sm muted">Letters BCC\'d to ' + MP_COPY + " carry a reference like CO2-ABC123. Enter it to verify that person's act 6, then delete the email.</p>" +
       '<form id="verify-mp-form" class="hb-mp-form mt-3"><input class="input" id="verify-mp-code" placeholder="CO2-ABC123" maxlength="12" aria-label="Reference" /><button type="submit" class="btn btn-green btn-sm">Verify</button></form>' +
       (ui.verifyMsg ? '<p class="xs mt-2 ' + (ui.verifyMsg.ok ? "green-dark" : "red") + '" role="status">' + esc(ui.verifyMsg.text) + "</p>" : "") + "</section>";
-    html += reportsCard();
+    html += reportsCard() + funnelCard() + errorsCard();
     const m = analyticsModel();
     const t = m.totals;
     const uk = withInputs(liveInputs, () => footprint(D.UK_TYPICAL_SURVEY).totalYearly);
@@ -11553,6 +11663,8 @@
           "What we collect",
           ul([
             "<strong>Survey answers</strong>: your answers about food, travel, flights, home energy, water, pets, banking and pensions. If you don't have an account, these stay on your device only, and we only count that a survey was finished and when, with nothing about you or your answers.",
+            "<strong>Survey progress (website only)</strong>: a daily count of how many people open each step of their first survey, so we can see where it's too hard. It's only a number: nothing about you or your answers, and nothing is stored on your device for it.",
+            "<strong>Error reports (website only)</strong>: if something breaks, we record the error message (with things like emails, postcodes and quoted text taken out), where in our code it happened, which page, and the type of browser. Not who you are. Reports are deleted once the error hasn't been seen for 90 days.",
             "<strong>Account details</strong>: your email address and a securely hashed password, if you create an account. If you sign in with Apple instead, the email address Apple shares with us (which can be a private relay address Apple makes for you), an Apple account ID, and Apple's sign-in token, kept only so we can revoke it with Apple if you delete your account.",
             "<strong>Optional details</strong>: if you choose to, what best describes your work (for example, nurse or teacher), and whether you agree to share your answers for research.",
             "<strong>Leagues</strong>: if you're signed in, your username, how many of the 7 Acts you've done and your yearly footprint total are shown in the leagues of people ranked near you (Friends, Everyone). Nothing else about you is shown. You can hide from leagues on your Account page; you still see your own place, and you're still counted in anonymous totals.",
@@ -14198,6 +14310,13 @@
       ui.reportMsg = error ? error.message : "";
       const rp = await sb.rpc("admin_reports");
       if (!rp.error) analytics.reports = rp.data || [];
+      render();
+    },
+    "clear-site-error": async (el) => {
+      const id = Number(el.dataset.id);
+      const { error } = await sb.rpc("admin_clear_site_error", { p_id: id }).then((x) => x, (e) => ({ error: e }));
+      ui.healthMsg = error ? "Couldn't clear it: " + error.message : "";
+      if (!error && analytics.health) analytics.health.errors = (analytics.health.errors || []).filter((x) => x.id !== id);
       render();
     },
     "share-card": () => openShareCard(),

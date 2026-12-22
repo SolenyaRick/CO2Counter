@@ -10173,3 +10173,17 @@ body::before, body::after { display: none; }
   .pg-row .support-card.sup-slim { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 24px; }
   .pg-row .sup-go { margin-top: auto; width: 100%; }
 }
+
+/* Owner Analytics: where people stop in the survey, and website errors */
+.an-funnel { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.an-funnel li { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 4rem 3.5rem; gap: 12px; align-items: center; font-size: 15px; }
+.an-funnel b, .an-funnel .xs { text-align: right; }
+.an-fb { height: 12px; border-radius: 6px; background: rgba(63, 91, 58, 0.12); overflow: hidden; }
+.an-fb i { display: block; height: 100%; border-radius: 6px; background: #3f5b3a; }
+#an-errors .an-reports { margin-top: 14px; }
+.an-err, .an-report code { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .an-funnel li { grid-template-columns: minmax(0, 1fr) auto 3rem; gap: 4px 8px; }
+  .an-fb { grid-row: 2; grid-column: 1 / -1; }
+}
+@media (prefers-color-scheme: dark) { .an-fb { background: rgba(236, 235, 233, 0.12); } .an-fb i { background: #a9c78f; } }
