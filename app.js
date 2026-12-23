@@ -2092,7 +2092,8 @@
       if (el.classList.contains("ph-clamp") || (el.innerText.match(/\S+/g) || []).length < 22) return;
       el.classList.add("ph-clamp");
       requestAnimationFrame(() => {
-        if (el.scrollHeight <= el.clientHeight + 2) return el.classList.remove("ph-clamp");
+        const line = parseFloat(getComputedStyle(el).lineHeight) || 22;
+        if (el.scrollHeight <= el.clientHeight + line * 1.5) return el.classList.remove("ph-clamp");
         const more = document.createElement("button");
         more.type = "button";
         more.className = "ph-more";
@@ -6262,8 +6263,8 @@
     7: "Friends copy friends. Seven of you doing the 7 Acts is seven times the cut.",
   };
   const HB_STEPS = {
-    1: [["Pick a bank below", "The Current Account Switch Service moves everything for you in 7 working days."], ["Open an account and switch", ""], ["Update your survey to bank it", ""]],
-    2: [["Pick a supplier below", "Switching online takes about 10 minutes. Your new supplier does the rest."], ["Switch online", ""], ["Update your survey to bank it", ""]],
+    1: [["Pick a bank", "The Current Account Switch Service moves everything for you in 7 working days."], ["Open an account and switch", ""], ["Update your survey to bank it", ""]],
+    2: [["Pick a supplier", "Switching online takes about 10 minutes. Your new supplier does the rest."], ["Switch online", ""], ["Update your survey to bank it", ""]],
     3: [["Try a box or a recipe kit", "Start with one meal a week."], ["Swap a few meals a week", ""], ["Update your survey to bank it", ""]],
     4: [["Pick a trip you make often", "Start with one trip, not all of them."], ["Try it by train, bus or bike", ""], ["Update your survey to bank it", ""]],
     5: [["Retake the survey", "About 5 minutes, every few months."], ["See what changed", ""], ["Come back next season", ""]],
@@ -6948,12 +6949,11 @@
         '<p class="hb-offers-lead display">' + lead + "</p>" +
         '<ul class="hb-offers">' +
         list.map(({ k, ar, l }, i) => {
-          const name = l.label === "The Man in Seat 61" ? "Seat 61" : l.label.replace(/^The /, "");
           // Only the bank list is ranked (by the league table), so only it has a top pick.
-          return '<li style="--k:' + i + '"><a class="hb-offer" ' + linkAttrs(k, l, "habits") + ">" + (bank && i === 0 ? '<span class="hb3-top">★ Top of the league</span>' : "") +
-            '<span class="display sw-mono">' + esc(monogramText(l.label)) + "</span>" +
-            '<span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + '</b><span class="xs muted">' + esc(l.note) + "</span></span>" +
-            '<span class="hb-offer-go"><span>' + esc(ar.verb + " " + name).replace(/-/g, "\u2011") + icon("link") + "</span></span></a></li>";
+          return '<li style="--k:' + i + '"><a class="hb-offer" ' + linkAttrs(k, l, "habits") + ">" + 
+            '<span class="display sw-mono" aria-hidden="true">' + esc(monogramText(l.label)) + "</span>" +
+            '<span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + '</b><span class="xs muted">' + noSplit(l.note) + "</span>" + (bank && i === 0 ? '<span class="hb3-top">Top of the league</span>' : "") + "</span>" +
+            '<span class="hb-offer-go">' + esc(ar.verb.split(" ")[0]) + icon("link") + "</span></a></li>";
         }).join("") + "</ul>" +
         '<p class="xs muted">' + (bank ? "Chosen using the bank league table. " : "") + (paid ? "Some of these are referral links: if you switch, CO2 Counter may get a reward at no cost to you." : bank ? "" : "Independent suggestions. We don't get paid for these links.") + "</p>"
       );
@@ -6969,7 +6969,7 @@
           (label === "Your money footprint" ? "Add your bank and pension in the survey to see it." : "Your survey has none here.") + "</p></figure>";
       const after = Math.max(0, now - cut), pct = now ? Math.round((cut / now) * 100) : 0;
       const d = Math.max(22, 128 * Math.sqrt(after / now));
-      const inside = d >= 70;
+      const inside = d >= 112; // room for "Realistic" inside the bubble
       const real = '<b class="display tnum">' + kgFmt(after) + "</b><span>Realistic</span>";
       const ofWhole = whole && fpNow && fpNow.totalYearly && cut >= 0.5 ? Math.round((cut / fpNow.totalYearly) * 100) : 0;
       return (
@@ -6983,10 +6983,20 @@
         (ofWhole ? '<p class="hb3-ofwhole">' + ofWhole + "% of your whole footprint</p>" : "") + "</figure>"
       );
     };
+    // The steps, in the words that fit you: someone else pays the bills, or
+    // you're signed out and tick the MP letter yourself.
+    const stepsOf = (a) =>
+      a.energy ? [["Send them our message", "A minute or two: we've written it for you."], ["They switch online", ""], ["They tap the link and it ticks itself", ""]]
+        : a.n === 6 && a.manual ? HB_STEPS[6].slice(0, 2).concat([["Tick it off here", ""]])
+        : HB_STEPS[a.n];
     const steps = (a) =>
       '<div class="hb3-quest"><span class="hb3-k">Your quest</span><ol>' +
-      HB_STEPS[a.n].map((s, i) => '<li class="' + (a.done ? "done" : i === 0 ? "on" : "") + '"><span class="hb3-sn">' + (a.done ? icon("check") : i + 1) + "</span><span>" + esc(s[0]) + "</span></li>").join("") +
-      "</ol>" + (HB_STEPS[a.n][0][1] ? '<p class="hb3-time">' + icon("clock") + esc(HB_STEPS[a.n][0][1]) + "</p>" : "") + "</div>";
+      stepsOf(a).map((s, i) => {
+        // Measuring never finishes: once it's done, coming back is what's next.
+        const next = a.n === 5 && i === 2, got = a.done && !next;
+        return '<li class="' + (got ? "done" : i === 0 || (a.done && next) ? "on" : "") + '"><span class="hb3-sn">' + (got ? icon("check") : i + 1) + "</span><span>" + esc(s[0]) + "</span></li>";
+      }).join("") +
+      "</ol>" + (stepsOf(a)[0][1] ? '<p class="hb3-time">' + icon("clock") + esc(stepsOf(a)[0][1]) + "</p>" : "") + "</div>";
     const split = (pic, rest) => (pic ? '<div class="hb-split">' + pic + '<div class="hb-split-r">' + rest + "</div></div>" : rest);
     const explain = (cats) =>
       cats.map(([cat, label]) => '<a class="btn btn-outline btn-sm hb-more" href="' + catHref(cat) + '" data-action="open-move" data-cat="' + cat + '">' + esc(label) + " " + icon("arrowRight") + "</a>").join("");
@@ -7033,7 +7043,7 @@
           '<div class="hb3-left">' + mini("Your whole footprint", fpNow ? fpNow.totalYearly : 0, fpNow ? fpNow.breakdown.reduce((t, b) => t + (tipFor(b.key, survey).saving || 0), 0) : 0) + steps(a) + "</div>",
           streak() +
           foot('<a class="btn btn-green hb3-big" href="#/" data-action="start-survey">' + (ready ? "Update my survey" : "Take the survey") + " " + icon("arrowRight") + "</a>" +
-            (ready ? '<a class="btn btn-outline btn-sm hb-more" href="#/results">Explain more ' + icon("arrowRight") + "</a>" : "")) +
+            (ready ? '<a class="btn btn-outline btn-sm hb-more" href="#/results">See your results ' + icon("arrowRight") + "</a>" : "")) +
           '<a class="hb-page-link xs fw-700" href="#/acts/monitor">More on this act ' + icon("arrowRight") + "</a>");
       if (a.n === 4)
         return why + travelFlow({ commute: areaOf("commute"), flights: areaOf("flights") }, undefined, ready) + split('<div class="hb3-left">' + mini("Your travel footprint", kgOf(["commute", "flights"]), cutOf(["commute", "flights"]), true) + steps(a) + "</div>",
@@ -8547,6 +8557,7 @@
 
   // Act 4 as a little flow chart: green commute and green one-off trips,
   // joined by a line to green travel, which lights up once both are done.
+  const noSplit = (t) => esc(t).replace(/(\w)-(?=\w)/g, "$1\u2011"); // "off-peak" stays on one line
   function travelFlow(areas, branch, ready) {
     const node = (k, title, ic) => {
       const ar = areas[k] || {}, done = ready && !!ar.done;
@@ -8610,7 +8621,7 @@
         body =
           '<p class="hbf-why">' + esc(HB_WHY[2]) + "</p>" + status +
           (ready && now >= 0.5 && cut >= 0.5
-            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + Math.max(4, 100 - pct) + '%"></i></div>' : "") +
+            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + (after < 0.5 ? 0 : Math.max(4, 100 - pct)) + '%"></i></div>' : "") +
           '<section class="hbf-act" aria-labelledby="hbf-ask-h"><span class="hbf-k">Your act</span><h3 id="hbf-ask-h" class="display">Ask them to switch</h3>' +
           (energyVerified()
             ? '<div class="hb2 hb3">' + energyAskBox() + "</div>"
@@ -8652,17 +8663,17 @@
             ? ready && bArea.done ? '<p class="hbf-donenote">' + icon("check") + esc(bArea.doneTitle || "Done") + "</p>" : ""
             : a.done ? '<p class="hbf-donenote">' + icon("check") + esc(a.sub) + "</p>" : "") +
           (ready && now >= 0.5 && cut >= 0.5
-            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + Math.max(4, 100 - pct) + '%"></i></div>' : "") +
+            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + (after < 0.5 ? 0 : Math.max(4, 100 - pct)) + '%"></i></div>' : "") +
           (list.length ? '<h3 class="display hbf-lead">' + lead + "</h3>" : "") + '<ul class="hbf-opts">' +
           list.map(({ l }, i) =>
-            '<li><button type="button" class="hbf-opt" data-action="hb-pick" data-i="' + i + '"><span class="display sw-mono">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + "</b><span>" + esc(l.note) + "</span></span>" + icon("chevronRight") + "</button></li>").join("") +
+            '<li><button type="button" class="hbf-opt" data-action="hb-pick" data-i="' + i + '"><span class="display sw-mono">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + "</b><span>" + noSplit(l.note) + "</span></span>" + icon("chevronRight") + "</button></li>").join("") +
           "</ul>" + (a.n === 1 ? '<p class="xs muted">Chosen using the bank league table.</p>' : "") +
           '<div class="hbf-more">' + explain(cats) + "</div>";
       } else body = '<div class="hb2 hb3 hbf-inside" style="--c:' + HB_COL[a.n] + '">' + (a.sub ? '<p class="hbf-status' + (a.done ? " done" : a.pending ? " wait" : "") + '">' + icon(a.done ? "check" : a.pending ? "clock" : "info") + "<span>" + esc(a.sub) + "</span></p>" : "") + inside(a) + "</div>";
     }
     return (
       '<div class="modal-backdrop sheet-backdrop hbf-bd" data-action="close-modal"><div class="sheet hbf-sheet' + (fresh === true ? "" : " hbf-still") + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
-      '<div class="sheet-body hbf-body' + (fresh === "fwd" ? " hbf-fwd" : fresh === "back" ? " hbf-bk" : "") + '" id="hb-act-' + a.n + '">' + head + body + "</div>" + foot + "</div></div>"
+      '<div class="sheet-body hbf-body' + (fresh === "fwd" ? " hbf-fwd" : fresh === "back" ? " hbf-bk" : "") + '" id="hb-act-' + a.n + '" style="--c:' + HB_COL[a.n] + '">' + head + body + "</div>" + foot + "</div></div>"
     );
   }
   // Draws the open act's sheet. fresh: true (slides up), "fwd"/"back" (a new page), or false (a redraw).
