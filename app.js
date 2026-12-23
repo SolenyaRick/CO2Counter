@@ -2783,7 +2783,7 @@
       '<h1 class="cat-title display">' + esc(step.title) + '</h1><p class="cat-why">' + esc(STEP_INTRO[step.key] || step.subtitle) + "</p></div>" +
       '<div class="cat-hero-side"><div class="cat-figs"><div class="step-kg display tnum">' + kgFmt(kg) + '</div><div class="muted">kg CO₂e a year from this step</div></div>' +
       '<figure class="cat-share"><svg viewBox="0 0 42 42" role="img" aria-label="Step ' + (ui.step + 1) + " of " + n + '"><circle cx="21" cy="21" r="20" fill="rgba(63,91,58,.12)"></circle>' +
-      '<circle cx="21" cy="21" r="10" fill="none" stroke="#3F5B3A" stroke-width="20" pathLength="100" stroke-dasharray="' + pct + ' 100" transform="rotate(-90 21 21)"></circle></svg>' +
+      '<circle cx="21" cy="21" r="10" fill="none" stroke="var(--green)" stroke-width="20" pathLength="100" stroke-dasharray="' + pct + ' 100" transform="rotate(-90 21 21)"></circle></svg>' +
       "<figcaption><span>" + (ui.step + 1) + " of " + n + " steps</span></figcaption></figure></div></header>" +
       '<div class="step-body">' + body + "</div>" +
       '<div class="step-nav-v2">' +
@@ -10181,14 +10181,14 @@
       .map(([k, label], i) => ({ k, label, value: values[i], top: 90 + i * 62, y: 115 + i * 62 }));
     const resultHref = mine ? "#/results" : "#/example";
     const factors = [
-      ["DESNZ", "UK greenhouse gas conversion factors", "#3F5B3A", "#F6F1E6"], ["Defra", "UK carbon footprint and food data", "#8FA58A", "#1F2D1C"],
+      ["DESNZ", "UK greenhouse gas conversion factors", "var(--green)", "#F6F1E6"], ["Defra", "UK carbon footprint and food data", "#8FA58A", "#1F2D1C"],
       ["ONS", "UK household statistics", "#6FA5A1", "#17241A"], ["Ofgem", "Typical home energy use", "#D9A441", "#2E2A22"],
       ["DfT", "Travel statistics", "#C97B4A", "#17241A"], ["Food", "Peer-reviewed food research", "#8A7F6A", "#17241A"],
     ].map(([tag, what, bg, ink], i) => ({ tag, what, bg, ink, left: 317 + i * 62, x: 345 + i * 62 }));
     const dots = [
-      ...answers.flatMap((a, i) => [0, 1].map((j) => ({ path: "M260 " + a.y + "C350 " + a.y + " 340 300 425 300", s: 9, c: "#3F5B3A", dur: 2.6, delay: -(i * 0.43 + j * 1.3) }))),
+      ...answers.flatMap((a, i) => [0, 1].map((j) => ({ path: "M260 " + a.y + "C350 " + a.y + " 340 300 425 300", s: 9, c: "var(--green)", dur: 2.6, delay: -(i * 0.43 + j * 1.3) }))),
       ...factors.map((f, i) => ({ path: "M" + f.x + " 70C" + f.x + " 150 500 130 500 225", s: 8, c: "#D9A441", dur: 2.2, delay: -(i * 0.37) })),
-      ...[0, 1, 2, 3, 4].map((i) => ({ path: "M575 300H740", s: 11, c: i % 2 ? "#D9A441" : "#3F5B3A", dur: 1.6, delay: -(i * 0.32) })),
+      ...[0, 1, 2, 3, 4].map((i) => ({ path: "M575 300H740", s: 11, c: i % 2 ? "#D9A441" : "var(--green)", dur: 1.6, delay: -(i * 0.32) })),
     ];
     const totalT = (typ.totalYearly / 1000).toFixed(1);
     const mix = typ.breakdown.filter((b) => b.yearly > 0).map((b) => '<span style="width:' + ((b.yearly / typ.totalYearly) * 100).toFixed(1) + "%;background:" + CAT_VAR(b.key) + '"></span>').join("");
@@ -10204,13 +10204,13 @@
       ["02", "Make the next step obvious.", "A number alone changes nothing. We point to the few changes that matter most for you."],
     ];
     const principles = [
-      ["Climate first", "We recommend what cuts the most carbon, even when there's nothing in it for us.", "rgba(63,91,58,.14)", "#3F5B3A", "M5 19c0-8 5-13 14-14 0 9-5 14-14 14ZM5 19l7-7"],
+      ["Climate first", "We recommend what cuts the most carbon, even when there's nothing in it for us.", "rgba(63,91,58,.14)", "var(--green)", "M5 19c0-8 5-13 14-14 0 9-5 14-14 14ZM5 19l7-7"],
       ["Free options too", "Free guides like The Man in Seat 61 and Fork Ranger sit alongside paid services.", "rgba(111,165,161,.22)", "#2F5C58", "M4 6h16M4 12h16M4 18h10"],
       ["Figures stay ours", "No partner can change or sponsor the numbers in your results.", "rgba(217,164,65,.22)", "#8A5F12", "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z"],
       ["Money stays clean", "Banks are picked from the league table, whether or not a link pays us. Pension suggestions are never affiliate links.", "rgba(184,101,61,.18)", "#8C4A2A", "M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 20h18"],
     ];
     const stats = [
-      ["£0", "To use, for everyone. No paywall, no premium tier.", "#3F5B3A", "#F6F1E6"],
+      ["£0", "To use, for everyone. No paywall, no premium tier.", "var(--green)", "#F6F1E6"],
       ...(isNativeApp() ? [] : [["£2", "A year, if you'd like to support it. Entirely optional.", "#E8C88A", "#2E2A22"]]),
       [String(paidCount), (paidCount === 1 ? "Affiliate link" : "Affiliate links") + " on the site today.", "rgba(255,252,245,.75)", "#2E2A22"],
     ];
@@ -11455,7 +11455,7 @@
         '<span class="fr-mname">' + esc(b.is_self ? "You" : b.display_name) + '</span><span class="fr-move ' + (move[0] === "▲" ? "up" : move[0] === "▼" ? "down" : move === "New" ? "new" : "") + '">' + move + "</span></li>";
     }).join("");
     return {
-      at: end, tag: ["Monthly", "green"], name: "CO2 Counter", verb: "monthly standings", av: '<span class="fr-av" style="width:44px;height:44px;font-size:15px;background:#3F5B3A;color:#F6F1E6" aria-hidden="true">CO</span>',
+      at: end, tag: ["Monthly", "green"], name: "CO2 Counter", verb: "monthly standings", av: '<span class="fr-av" style="width:44px;height:44px;font-size:15px;background:var(--green);color:#F6F1E6" aria-hidden="true">CO</span>',
       body: '<div class="fr-pcard dark"><div class="fr-pcard-top"><span class="fr-eyeb">Your circle in ' + esc(month) + "</span>" +
         (both.length && Math.round(net) !== 0 ? '<span><b class="display tnum fr-big honey">' + (net <= 0 ? "−" : "+") + kgFmt(Math.abs(net)) + '</b> <span class="fr-small">kg a year, net</span></span>' : "") +
         '</div><ol class="fr-moves">' + rows + '</ol><p class="fr-small mt-2">' + retakes + (retakes === 1 ? " retake" : " retakes") + " last month</p></div>",
@@ -12196,8 +12196,8 @@
       '<span class="min0 grow"><span class="display acc-name">' + esc(name) + '</span><span class="acc-sub">' + [ui.username ? "@" + esc(ui.username) : "", since ? "since " + esc(since) : ""].filter(Boolean).join(" · ") + "</span></span></div>" +
       tiles + '<button type="button" class="acc-signout" data-action="sign-out">' + icon("logOut") + "Sign out</button></section>";
     const LINKS = [
-      ["Retake survey", "#/", "M20 11A8 8 0 1 0 18 16.5M20 5v6h-6", "#3F5B3A", "#F6F1E6"],
-      ["View results", "#/results", HB_CHART, "rgba(63,91,58,.12)", "#3F5B3A"],
+      ["Retake survey", "#/", "M20 11A8 8 0 1 0 18 16.5M20 5v6h-6", "var(--green)", "#F6F1E6"],
+      ["View results", "#/results", HB_CHART, "rgba(63,91,58,.12)", "var(--green)"],
       ["Friends", "#/friends", SW_ICONS.motivate, "rgba(111,165,161,.22)", "#2F5C58"],
       ["Actions", "#/habits", "M5 12.5l4.5 4.5L19 7.5", "rgba(217,164,65,.22)", "#8A5F12"],
     ];
