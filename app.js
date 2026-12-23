@@ -3550,7 +3550,14 @@
             : '<div class="q-sub"><p class="q-sub-title display">Who chooses your energy supplier?</p><div class="chip-wrap">' +
               chip(e.billPayer !== "other", 'data-action="set-billpayer" data-value="me"', "Me or my household") +
               chip(e.billPayer === "other", 'data-action="set-billpayer" data-value="other"', "Someone else", "landlord, family, bills included") +
-              "</div>" + (e.billPayer === "other" ? '<p class="q-tip">No problem. We\'ll give you a ready-made message to send whoever does, asking them to switch.</p>' : "") + "</div>")
+              "</div>" + (e.billPayer === "other" ? '<p class="q-tip">No problem. We\'ll give you a ready-made message to send whoever does, asking them to switch.</p>'
+                : '</div><div class="q-sub"><p class="q-sub-title display">Is your energy price fixed?</p><div class="chip-wrap">' +
+                  chip(e.tariff === "fixed", 'data-action="set-tariff" data-value="fixed"', "Yes, a fixed deal") +
+                  chip(e.tariff === "standard", 'data-action="set-tariff" data-value="standard"', "No or not sure") + "</div>" +
+                  (e.tariff === "fixed"
+                    ? '<p class="q-sub-title display mt-4">How much do you pay a month?</p>' + fieldInput("energy.payMonthly", e.payMonthly || "", e.gasKwh > 0 ? "a month, gas and electricity" : "a month", "What your home pays for energy a month, in pounds", "£") +
+                      '<p class="q-tip">Your monthly Direct Debit, for the whole home. It doesn\'t change your footprint: it lets us show what a green tariff would cost you.</p>'
+                    : e.tariff === "standard" ? '<p class="q-tip">Then we can work it out from your area\'s price cap. See it in Actions, under Move your energy.</p>' : "")) + "</div>")
       ),
       qCard(4, "How many people live in your home?", "We share the home's energy, water and pets between everyone who lives there.", stepper("energy.household", hh, 1, 1, hh === 1 ? "person" : "people", "People in your home")),
       qCard(5, "How much water does your home use a month?",
@@ -6751,7 +6758,7 @@
       answers: {
         summaries: STEPS.map((st) => ({ part: STEP_TAB[st.key], answers: answerSummary(st.key, survey).join(" · ") })),
         meals: { diet: (survey.meals || {}).diet || "", by_day: DAYS.reduce((o, d) => ((o[d] = (survey.meals || {})[d] || null), o), {}), week_mix: (survey.meals || {}).weekMix || null, eat_out_per_week: (survey.meals || {}).eatOut || 0 },
-        energy: { electricity_kwh_month: Math.round(e.electricityKwh || 0), gas_kwh_month: Math.round(e.gasKwh || 0), people_at_home: e.household || 1, green_tariff: !!e.greenTariff },
+        energy: { electricity_kwh_month: Math.round(e.electricityKwh || 0), gas_kwh_month: Math.round(e.gasKwh || 0), people_at_home: e.household || 1, green_tariff: !!e.greenTariff, ...(e.tariff && e.billPayer !== "other" ? { price: e.tariff === "fixed" ? "fixed deal" : "standard or not sure" } : {}), ...(e.tariff === "fixed" && e.payMonthly > 0 && e.billPayer !== "other" ? { pays_gbp_month: Math.round(e.payMonthly) } : {}) },
         pets: { dogs: (survey.pets || {}).dogs || 0, cats: (survey.pets || {}).cats || 0 },
         money: { savings_gbp: Math.round(b.amount || 0), pension_pot_gbp: Math.round(b.pensionPot || 0) },
       },
@@ -9588,7 +9595,7 @@
 
   // ---------- What would a green tariff cost? ----------
   // Ofgem's cap for a standard tariff against a renewable one, in their region
-  // and for their own usage. Supplier, area and rates stay on this device.
+  // and for their own usage. Supplier and area stay on this device.
   const KEY_TARIFF = "co2_tariff";
   const TARIFF_SUPPLIERS = ["British Gas", "EDF", "E.ON Next", "Octopus Energy", "OVO Energy", "ScottishPower", "Good Energy", "Ecotricity", "Another supplier"];
   const tariffSaved = () => lsGet(KEY_TARIFF, null) || {};
@@ -9602,9 +9609,11 @@
     const live = ukDay(new Date()) <= P.to;
     if (!reg || !live) return { reg, live, kwh, gas, hh, own, co2 };
     const year = ([u, s, gu, gs]) => (u * kwh + s * 365 + (gas ? gu * gas + gs * 365 : 0)) / 100;
-    const b = st.rates && st.rates.length === 4 && st.rates[0] > 0 && (!gas || st.rates[2] > 0) ? st.rates : null;
-    const cost = { std: year(b || reg.cap), green: year(reg.green) };
-    return { reg, live, kwh, gas, hh, own, co2, cost, diff: cost.green - cost.std, bill: !!b };
+    // On a fixed deal, what they pay now is what they'd go on paying. A
+    // standard tariff follows the cap, so today's payment would soon be wrong.
+    const pay = e.tariff === "fixed" && e.billPayer !== "other" && Number(e.payMonthly) > 0 ? 12 * Number(e.payMonthly) : 0;
+    const cap = year(reg.cap), cost = { std: pay || cap, green: year(reg.green) };
+    return { reg, live, kwh, gas, hh, own, co2, cost, diff: cost.green - cost.std, bill: !!pay, odd: !!pay && (pay < cap * 0.5 || pay > cap * 1.5) };
   }
   const TC_SCENE =
     '<svg class="tc-scene" viewBox="0 0 640 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
@@ -9651,11 +9660,10 @@
       const max = Math.max(a, b, 1e-9);
       return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + f(a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>';
     };
-    const rates = st.rates || [], n = (i, l, u) => '<label class="xs fw-700">' + l + '<span class="tc-u"><input class="input" type="number" inputmode="decimal" min="0" max="300" step="any" name="r' + i + '" value="' + (rates[i] || "") + '"' + (i % 2 ? "" : " required") + " /><span>" + u + "</span></span></label>";
     return wrap(
       who +
       '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" +
-      '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">' + (s.bill ? "My rates" : "Standard") + '</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
+      '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">' + (s.bill ? "My deal" : "Standard") + '</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
       '<div class="tc-ms">' +
       (s.cost ? meter("cost", (s.gas ? "Gas and electricity" : "Electricity") + ", a year", s.cost.std, s.cost.green, tcMoney, "var(--clay)") : "") +
       meter("co2", s.hh > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year", s.co2.std, s.co2.green, (v) => kgFmt(v) + " kg", "var(--em-600)") + "</div>" +
@@ -9664,10 +9672,10 @@
         ? "That's " + tcMoney(Math.abs(s.diff)) + " a year " + (s.diff >= 0 ? "more" : "less") + " for the home, and " + kgFmt(cut) + " kg less CO₂e a year" + (s.hh > 1 ? " for each of you" : "") + "."
         : "Energy prices change every three months and we're updating ours, so check the price with a quote.") + "</p>" +
       (s.cost
-        ? '<ul class="tc-notes xs"><li>' + (s.bill ? "My rates: from your bill." : "Standard: Ofgem's price cap, the most " + (st.supplier === "Another supplier" ? "a supplier" : esc(st.supplier)) + " can charge on a standard tariff. You may pay a little less, or have a fixed deal.") + "</li><li>Green: " + esc(P.green.tariff) + ", which backs all its electricity with UK renewables. Your own supplier may have a renewable tariff too, sometimes at no extra cost, so ask.</li>" +
+        ? '<ul class="tc-notes xs"><li>' + (s.bill ? "My deal: the " + tcMoney(e.payMonthly) + " a month you pay now. Leaving a fixed deal early can mean an exit fee, so check your bill." + (s.diff > 120 ? " It may be worth switching when your deal ends instead." : "") + (s.odd ? " <b>That's quite different from what your energy use would usually cost, so check both in your survey.</b>" : "") : "Standard: Ofgem's price cap, the most " + (st.supplier === "Another supplier" ? "a supplier" : esc(st.supplier)) + " can charge on a standard tariff. You may pay a little less, or have a fixed deal.") + "</li><li>Green: " + esc(P.green.tariff) + ", which backs all its electricity with UK renewables. Your own supplier may have a renewable tariff too, sometimes at no extra cost, so ask.</li>" +
           "<li>Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit, for " + (s.own ? "your " : "a typical home's ") + s.kwh.toLocaleString("en-GB") + " kWh of electricity" + (s.gas ? " and " + s.gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year. They can change every three months. Gas CO₂e stays the same.</li></ul>" +
-          '<details class="tc-bill"' + (ui.tariffBill ? " open" : "") + "><summary>" + (s.bill ? "Change the rates from my bill" : "On a fixed deal? Use the rates on your bill") + '</summary><form id="tariff-rates" class="tc-rates">' + n(0, "Electricity unit rate", "p per kWh") + n(1, "Electricity standing charge", "p a day") + (s.gas ? n(2, "Gas unit rate", "p per kWh") + n(3, "Gas standing charge", "p a day") : "") +
-          '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Use these</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">Use the price cap</button>' : "") + '</div><p class="xs muted">Leaving a fixed deal early can mean an exit fee: it\'s on your bill.</p></form></details>' +
+          (e.billPayer === "other" ? "" : '<details class="tc-bill"><summary>' + (s.bill ? "Change what I pay" : "On a fixed deal? Add what you pay") + '</summary><form id="tariff-pay" class="tc-rates"><label class="xs fw-700">' + (s.gas ? "Gas and electricity, a month" : "Electricity, a month") + '<span class="tc-u"><span>£</span><input class="input" type="number" inputmode="decimal" min="1" max="3000" step="any" name="pay" value="' + (e.payMonthly || "") + '" required /></span></label>' +
+          '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Compare with this</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">I\'m not on a fixed deal</button>' : "") + "</div></form></details>") +
           '<p class="xs muted mt-2">Sources: <a href="' + P.capUrl + '" target="_blank" rel="noopener">Ofgem</a> and <a href="' + P.green.url + '" target="_blank" rel="noopener">Good Energy</a>, checked 23 December 2026. Not the whole market: compare quotes before you switch.</p>'
         : "")
     );
@@ -12634,7 +12642,7 @@
               "<strong>GitHub Pages</strong>: hosting the website.",
               "<strong>Apple Push Notification service</strong>: delivers app notifications about friends' activity, if you turn them on.",
               "<strong>Energy certificate register (MHCLG)</strong>: if you choose to estimate your home's energy from its certificate, your postcode, then the certificate you pick, is looked up there through our server. We don't save either, only the energy figure if you use it.",
-              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, there or to compare energy prices (here or through the AI connector), the first half of your postcode is sent too. It's kept on your device, not by us, and so are the supplier and rates you compare.",
+              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, there or to compare energy prices (here or through the AI connector), the first half of your postcode is sent too. It's kept on your device, not by us, and so is the supplier you compare.",
               "<strong>Google Travel Impact Model</strong>: if you compare a flight with Google's figure, our server sends Google the two airport codes and nothing about you.",
               "<strong>postcodes.io</strong>: if you use <em>Work it out from two postcodes</em> for your commute, the two postcodes are looked up there to find the distance. We don't save them.",
               "<strong>DVSA MOT history service</strong>: if you look up your car's miles from its number plate, the plate is sent to the DVSA to read its MOT mileage. We don't save the plate, only the miles you keep.",
@@ -14402,7 +14410,16 @@
       survey.energy = { ...survey.energy, billPayer: el.dataset.value };
       surveyChanged();
       render();
-      autoAdvance();
+      // "Me" goes on to ask about their deal, on the same question.
+      if (el.dataset.value === "other") autoAdvance();
+    },
+    "set-tariff": (el) => {
+      survey.energy = { ...survey.energy, tariff: el.dataset.value };
+      surveyChanged();
+      render();
+      if (el.dataset.value !== "fixed") return;
+      const i = document.querySelector('input[data-field="energy.payMonthly"]');
+      if (i) i.focus({ preventScroll: true });
     },
     "energy-asked": () => {
       const t = { ...actsTicked(), energyAsked: true };
@@ -14446,7 +14463,7 @@
     "tariff-open": () => openTariffSheet(),
     "tariff-edit": () => { ui.tariffEdit = true; paintTariff("#tc-sup"); },
     "tariff-side": (el) => { clearTimeout(tcTimer); if (tcObs) tcObs.disconnect(); tariffSide(el.dataset.side); },
-    "tariff-cap": () => { tariffSave({ rates: null }); ui.tariffBill = false; paintTariff("#tc-h"); },
+    "tariff-cap": () => { survey.energy = { ...survey.energy, tariff: "standard" }; surveyChanged(); paintTariff("#tc-h"); },
     "tariff-already": () => {
       survey.energy = { ...survey.energy, greenTariff: true };
       surveyChanged();
@@ -16000,11 +16017,11 @@
       const v = (id) => { const x = document.getElementById(id); return x ? x.value.trim() : ""; };
       return tariffFind(v("tc-sup"), v("tc-pc") || ui.tariffPc || "", v("tc-reg"));
     }
-    if (e.target.id === "tariff-rates") {
+    if (e.target.id === "tariff-pay") {
       e.preventDefault();
-      const f = new FormData(e.target);
-      tariffSave({ rates: [0, 1, 2, 3].map((i) => Math.max(0, Math.min(300, Number(f.get("r" + i)) || 0))) });
-      ui.tariffBill = false;
+      const pay = Math.max(1, Math.min(3000, Number(new FormData(e.target).get("pay")) || 0));
+      survey.energy = { ...survey.energy, tariff: "fixed", payMonthly: pay };
+      surveyChanged();
       return paintTariff("#tc-h");
     }
     if (e.target.id === "grid-form") {

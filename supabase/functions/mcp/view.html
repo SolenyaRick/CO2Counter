@@ -372,7 +372,7 @@ function after(note, link) {
 
 /* What a green tariff would cost: standard first, then green. */
 var SUPPLIERS = ["British Gas", "EDF", "E.ON Next", "Octopus Energy", "OVO Energy", "ScottishPower", "Good Energy", "Ecotricity", "Another supplier"];
-var side = "", sideT = 0, billOpen = false;
+var side = "", sideT = 0;
 function tariff(d) {
   clearTimeout(sideT); side = "";
   if (d.needs) {
@@ -385,13 +385,12 @@ function tariff(d) {
   }
   var cost = d.cost_gbp_per_year, co = d.electricity_kg_co2e_per_year;
   var meter = function (id, label, a, b) { var m = Math.max(a, b, 1); return '<div class="meter ' + id + '" style="--a:' + (a / m).toFixed(4) + ";--b:" + (b / m).toFixed(4) + '"><span class="sm dim">' + label + '</span><b class="num" data-m="' + id + '" data-a="' + a + '" data-b="' + b + '">' + money(id, a) + "</b><i></i></div>"; };
-  var rate = function (i, label) { return '<label for="r' + i + '">' + label + '</label><input id="r' + i + '" type="number" inputmode="decimal" min="0" max="300" step="any" value="' + ((d.rates || [])[i] || "") + '">'; };
   page("film tariff", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="card"><p class="sm dim">' + esc((d.supplier_name === "your supplier" ? "Your supplier" : d.supplier_name) + " · " + d.region) + ' <button type="button" class="link" data-do="retariff">Change</button></p>' +
-    '<div class="seg" role="group" aria-label="Compare"><button type="button" data-do="side" data-side="a" aria-pressed="true">' + (d.bill ? "My rates" : "Standard") + '</button><button type="button" data-do="side" data-side="b" aria-pressed="false">Green tariff</button></div>' +
+    '<div class="seg" role="group" aria-label="Compare"><button type="button" data-do="side" data-side="a" aria-pressed="true">' + (d.bill ? "My deal" : "Standard") + '</button><button type="button" data-do="side" data-side="b" aria-pressed="false">Green tariff</button></div>' +
     (cost ? meter("cost", d.has_gas ? "Gas and electricity, a year" : "Electricity, a year", cost.standard, cost.green) : "") + meter("co2", d.people > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year", co.standard, co.green) +
     '<h2 tabindex="-1">' + esc(d.headline) + "</h2><p>" + esc(d.detail) + "</p>" +
     (d.notes.length ? '<ul class="know">' + d.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
-    (cost ? '<button type="button" class="link" data-do="bill" aria-expanded="' + billOpen + '">On a fixed deal? Use the rates on your bill</button><div class="form rates"' + (billOpen ? "" : " hidden") + ">" + rate(0, "Electricity, pence per kWh") + rate(1, "Electricity, pence a day") + (d.has_gas ? rate(2, "Gas, pence per kWh") + rate(3, "Gas, pence a day") : "") + '<div class="acts"><button type="button" class="btn alt" data-do="rates">Use these rates</button></div></div>' : "") +
+    (cost ? '<button type="button" class="link" data-do="bill" aria-expanded="false">' + (d.bill ? "Change what I pay" : "On a fixed deal? Add what you pay") + '</button><div class="form rates" hidden><label for="pay">' + (d.has_gas ? "Gas and electricity" : "Electricity") + ', £ a month</label><input id="pay" type="number" inputmode="decimal" min="1" max="3000" step="any" value="' + (d.pays_gbp_per_month || "") + '"><div class="acts"><button type="button" class="btn alt" data-do="rates">Compare with this</button>' + (d.bill ? '<button type="button" class="btn alt" data-do="nofix">I\'m not on a fixed deal</button>' : "") + "</div></div>" : "") +
     '<p class="err" role="alert"></p><div class="acts"><button type="button" class="btn grow" data-do="switchenergy">Show me how to switch</button><button type="button" class="btn alt" data-do="priceno">Not for me</button></div></div>');
   film.set("energy", 1, 0);
   if (still.matches) turn("b", true); else sideT = setTimeout(function () { turn("b"); }, 1700);
@@ -493,7 +492,7 @@ var DO = {
       b.disabled = false; b.textContent = S.label; oops(e && e.message && e.message.length > 12 && e.message.length < 200 && e.message !== "timeout" ? e.message : ""); });
   },
   link: function (b) { openLink(b.dataset.url); },
-  price: function (b) { stopPlay(); billOpen = false; load("compare_energy_tariff", {}, b, "What would a green energy tariff cost me?"); },
+  price: function (b) { stopPlay(); load("compare_energy_tariff", {}, b, "What would a green energy tariff cost me?"); },
   compare: function (b) {
     var s = document.getElementById("sup"), o = document.getElementById("reg") || document.getElementById("pc");
     if (!s.value || !o.value.trim()) { var e = $(".err"); e.textContent = !s.value ? "Choose your supplier first." : o.id === "reg" ? "Choose your region first." : "Add the first half of your postcode."; (s.value ? o : s).focus(); return size(); }
@@ -501,12 +500,13 @@ var DO = {
   },
   retariff: function () { clearTimeout(sideT); render({ view: "tariff", needs: true, supplier: now.supplier, area: now.area, suppliers: SUPPLIERS }); },
   side: function (b) { clearTimeout(sideT); turn(b.dataset.side); },
-  bill: function (b) { billOpen = !billOpen; $(".rates").hidden = !billOpen; b.setAttribute("aria-expanded", billOpen); size(); },
+  bill: function (b) { var f = $(".rates"); f.hidden = !f.hidden; b.setAttribute("aria-expanded", !f.hidden); if (!f.hidden) document.getElementById("pay").focus({ preventScroll: true }); size(); },
   rates: function (b) {
-    var x = [0, 1, 2, 3].map(function (i) { var e = document.getElementById("r" + i); return e ? +e.value || 0 : 0; });
-    if (!x[0] || now.has_gas && !x[2]) { $(".err").textContent = "Add the pence per kWh from your bill."; return size(); }
-    billOpen = false; askPrice(b, { bill_rates: { electricity_p_per_kwh: x[0], electricity_p_per_day: x[1], gas_p_per_kwh: x[2], gas_p_per_day: x[3] } });
+    var x = +document.getElementById("pay").value || 0;
+    if (x < 1) { $(".err").textContent = "Add what your home pays a month, in pounds."; return size(); }
+    askPrice(b, { pays_gbp_per_month: x });
   },
+  nofix: function (b) { askPrice(b, { pays_gbp_per_month: 0 }); },
   switchenergy: function (b) { load("show_switch_path", { switch: "energy" }, b, "Show me how switching my energy would go."); },
   priceno: function (b) { tell("the person looked at the price of a green tariff and said it's not for them. Don't push it."); load("choose_switch", {}, b, "Not for me. What else could I switch?"); },
   more: function (b) { load("choose_switch", {}, b, "Yes, what else could I switch?"); },
