@@ -10624,3 +10624,16 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 
 /* An open airport list sits over the cards and buttons below it */
 .q:has(.picker-panel) { position: relative; z-index: 30; }
+
+/* Signed in with two finished surveys: which one to keep */
+.sv-sheet .sheet-body { display: grid; gap: 12px; }
+.sv-lead { margin: 0 0 4px; }
+.sv-opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 16px 18px; border: 0; border-radius: 18px; background: #fffcf5; color: #2e2a22; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 0 0 1px rgba(46, 42, 34, 0.1), 0 2px 6px rgba(46, 42, 34, 0.06); transition: box-shadow 0.18s ease-out, scale 0.12s ease-out; }
+.sv-opt:active { scale: 0.98; }
+.sv-opt b { display: block; font-size: 16px; font-weight: 600; }
+.sv-opt small { display: block; margin-top: 2px; font-size: 13px; color: #5c5649; }
+.sv-t { flex: none; text-align: right; }
+.sv-t b { font-size: 24px; line-height: 1.1; }
+@media (hover: hover) { .sv-opt:hover { box-shadow: 0 0 0 2px var(--green), 0 4px 12px rgba(46, 42, 34, 0.1); } }
+@media (max-width: 600px) { .sv-sheet { min-height: 0; margin-top: auto; } }
+@media (prefers-color-scheme: dark) { .sv-opt { background: #38332a; color: #f1ede4; box-shadow: 0 0 0 1px rgba(236, 235, 233, 0.12); } .sv-opt small { color: #cbc7be; } }

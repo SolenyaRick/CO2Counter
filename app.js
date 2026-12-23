@@ -89,6 +89,9 @@
   const CATEGORIES = Object.keys(D.EXPLAINERS);
 
   const KEY_SURVEY = "ecoimpact_survey";
+  // Finished signed out, by someone whose account already has a survey: kept
+  // here until they say which one they want.
+  const KEY_SURVEY_PICK = "co2_survey_pick";
   const KEY_SNAPSHOTS = "ecoimpact_monthly_snapshots";
   // Completed surveys on this device (guests, and a fallback when offline).
   const KEY_HISTORY = "co2_survey_history";
@@ -583,7 +586,13 @@
     };
   }
 
-  async function loadSurvey() {
+  // Nothing answered yet (the untouched starting figures don't count).
+  const blankSurvey = (s) => !s.completedAt && !s.meals.diet && !Object.keys(s.meals.weekMix || {}).length && !s.car.owns && !s.flights.length && !DAYS.some((d) => s.commute[d]);
+  const doneAt = (s) => (s.completedAt && Date.parse(s.completedAt)) || (s.completedAt ? 1 : 0);
+
+  // signingIn: they've just signed in, so a survey on this phone was done as
+  // a guest. Otherwise it's the same person's own copy.
+  async function loadSurvey(signingIn) {
     if (currentUser && sb) {
       try {
         const { data, error } = await sb
@@ -605,6 +614,19 @@
               delete s.completedAt;
               if (was) saveSurveyRemote(s); // put right one marked finished by mistake
             }
+          }
+          // What's on this phone is never thrown away without asking. It wins
+          // when the account has nothing finished; between two finished
+          // surveys, a newer one done as a guest is their choice.
+          const mine = canSync() && lsGet(KEY_SURVEY, null) ? localSurvey() : null;
+          if (mine && ((doneAt(mine) > doneAt(s)) || (blankSurvey(s) && !blankSurvey(mine)))) {
+            if (!s.completedAt || !signingIn) {
+              if (mine.completedAt) ui.adopted = mine;
+              saveSurveyRemote(mine);
+              return mine;
+            }
+            lsSet(KEY_SURVEY_PICK, mine);
+            lsRemove(KEY_HISTORY);
           }
           if (pinFactors(s)) saveSurveyRemote(s);
           lsSet(KEY_SURVEY, s);
@@ -650,6 +672,30 @@
     }
     return res;
   }
+  const surveyTotal = (s) => withInputs(factorsFor(s), () => footprint(s).totalYearly);
+
+  // Two finished surveys, one from before signing in: which to keep?
+  function askWhichSurvey() {
+    const mine = lsGet(KEY_SURVEY_PICK, null);
+    if (!mine || !currentUser || !canSync()) return;
+    // Nothing left to ask if the account has moved on since.
+    if (doneAt(mine) <= doneAt(survey)) return lsRemove(KEY_SURVEY_PICK);
+    if (modalRoot.firstElementChild || storyEl || ui.recovery) return;
+    const opt = (v, title, s) => {
+      const at = Date.parse(s.completedAt);
+      return '<button type="button" class="sv-opt" data-action="pick-survey" data-v="' + v + '"><span class="min0"><b>' + title + "</b><small>" + (at ? "Finished " + new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "From an earlier survey") +
+        '</small></span><span class="sv-t"><b class="display tnum">' + (surveyTotal(s) / 1000).toFixed(1) + " t</b><small>a year</small></span></button>";
+    };
+    modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop pl-bd" data-action="close-modal"><div class="sheet pl-sheet sv-sheet" role="dialog" aria-modal="true" aria-labelledby="sv-h"><div class="sheet-body">' +
+      '<div class="sheet-head"><div class="min0"><h2 id="sv-h" class="display">Which survey should we keep?</h2></div>' +
+      '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Decide later">' + icon("x") + "</button></div>" +
+      '<p class="sm sv-lead">You finished a survey before signing in, and your account already has one.</p>' +
+      opt("new", "The one you just did", mine) + opt("old", "The one on your account", survey) +
+      '<p class="xs muted">Keep the new one and your old one stays in your history, so you can see what changed. Keep the old one and the new one is deleted.</p></div></div></div>';
+    document.body.classList.add("modal-open");
+    const b = modalRoot.querySelector(".sv-opt");
+    if (b) b.focus({ preventScroll: true });
+  }
   let surveySaveSeq = 0;
   async function saveSurveyRemote(s) {
     if (!currentUser || !sb) return;
@@ -694,6 +740,14 @@
         );
         ui.history = local;
         return;
+      }
+      // A survey brought in from this phone joins the account's history.
+      const add = ui.adopted;
+      ui.adopted = null;
+      if (add && data.length && !data.some((h) => Math.abs(Date.parse(h.completed_at) - doneAt(add)) < 60000)) {
+        const row = { survey_data: add, total_yearly: Math.round(surveyTotal(add)), completed_at: add.completedAt };
+        const { error: e2 } = await sb.from("survey_history").insert({ user_id: currentUser.id, ...row });
+        if (!e2) data.unshift(row);
       }
       ui.history = data.map((h) => ({ completedAt: h.completed_at, totalYearly: Number(h.total_yearly) || 0 }));
     } catch (e) {
@@ -13340,14 +13394,17 @@
     if (canSync()) {
       // Answers entered on this device as a guest are uploaded if the
       // account has nothing saved yet.
-      survey = await loadSurvey();
-      saveSurveyRemote(survey);
+      survey = await loadSurvey(true);
+      // Never an empty one: it would stand in the way of a survey finished
+      // on another phone or browser (as when the email link opens elsewhere).
+      if (!blankSurvey(survey)) saveSurveyRemote(survey);
       await loadHistory();
       loadDaily();
       if (currentPath() === "/account") location.hash = landingAfterSignIn();
     }
     notifStart();
     render();
+    setTimeout(askWhichSurvey, 600);
   }
 
   // ==================== login & paywall screens ====================
@@ -14127,6 +14184,25 @@
       }
       render();
     },
+    "pick-survey": async (el) => {
+      const mine = lsGet(KEY_SURVEY_PICK, null);
+      lsRemove(KEY_SURVEY_PICK);
+      closeModal();
+      if (el.dataset.v === "new" && mine) {
+        survey = normaliseSurvey(mine);
+        lsSet(KEY_SURVEY, survey);
+        applyInputs(factorsFor(survey));
+        ui.adopted = survey;
+        saveSurveyRemote(survey);
+        await loadHistory();
+        ui.flash = "Your new survey is saved to your account.";
+      } else {
+        // This month's saved total came from the survey they didn't want.
+        if (mine) lsSet(KEY_SNAPSHOTS, getSnapshots().filter((s) => Math.abs(Date.parse(s.savedAt) - doneAt(mine)) > 60000));
+        ui.flash = "We've kept the survey on your account.";
+      }
+      render();
+    },
     "water-unit": (el) => {
       survey.water = { ...survey.water, unit: el.dataset.v };
       surveyChanged();
@@ -14624,6 +14700,7 @@
       ui.cases = null;
       // The next person to use this device shouldn't see these answers.
       lsRemove(KEY_SURVEY);
+      lsRemove(KEY_SURVEY_PICK);
       lsRemove(KEY_HB_LEVEL);
       lsRemove(KEY_HB_WON);
       lsRemove(KEY_FRIENDS_CACHE);
@@ -15255,7 +15332,7 @@
         return render();
       }
       await sb.auth.signOut().catch(() => {});
-      [KEY_SURVEY, KEY_SNAPSHOTS, KEY_GOALS, KEY_STREAKS, KEY_HISTORY].forEach(lsRemove);
+      [KEY_SURVEY, KEY_SURVEY_PICK, KEY_SNAPSHOTS, KEY_GOALS, KEY_STREAKS, KEY_HISTORY].forEach(lsRemove);
       ui.history = [];
       ui.newSurvey = ui.reviewing = ui.fromReview = false;
       ui.draft = ui.prevSurvey = null;
@@ -16109,10 +16186,11 @@
     // The latest figures from the Inputs page (the cached ones are already in use).
     loadInputs().then((changed) => changed && render());
     // Members get their saved answers; everyone else uses this device's.
-    survey = await loadSurvey();
+    survey = await loadSurvey(fromEmail && !!currentUser);
     await loadHistory();
     loadDaily();
     notifStart();
+    setTimeout(askWhichSurvey, 900);
     // Coming back with a finished survey: start on your plan (or your results
     // when signed out), not on the survey you've already done.
     // Back from an email link or Sign in with Apple: where you were going,
