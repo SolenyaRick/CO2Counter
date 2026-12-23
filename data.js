@@ -1311,27 +1311,27 @@
     "title": "Home energy",
     "fact": "A renewable tariff can cut electricity emissions by {{green_cut}}, with no new equipment.",
     "icon": "⚡",
-    "why": "Heating and powering your home runs every day of the year, so one good decision keeps paying off.",
+    "why": "It runs every day, so one good change keeps paying off.",
     "sections": [
       {
         "heading": "Switch to a green tariff",
         "dynamicKey": "greenTariff",
-        "body": "The biggest easy win: renewable power through the same sockets. It takes about ten minutes, once."
+        "body": "Renewable power, same sockets. Ten minutes, once."
       },
       {
         "heading": "Use less, smartly",
         "dynamicKey": "useLess",
-        "body": "Five small changes that add up. Put the ones you like on your daily habits."
+        "body": "Small changes that add up."
       },
       {
-        "heading": "Insulate and draught-proof",
+        "heading": "Insulate your home",
         "dynamicKey": "insulate",
-        "body": "Keep the heat you've paid for. Start with draughts, then the loft, then the walls."
+        "body": "Keep the heat you've paid for."
       },
       {
-        "heading": "Electrify heating when you can",
+        "heading": "Get a heat pump",
         "dynamicKey": "heatPump",
-        "body": "A heat pump moves heat into your home instead of burning gas to make it. One to plan for when your boiler's due."
+        "body": "Moves heat in instead of burning gas. Plan it for when your boiler's due."
       }
     ],
     "habits": [
@@ -2119,9 +2119,9 @@
   // typical gas-heated three-bed semi in Great Britain with none of it done
   // yet, at July 2026 fuel prices (checked December 2026).
   const HOME_FIXES = [
-    { key: "draughts", name: "Stop the draughts", what: "Strips round doors and windows, and a brush on the letterbox.", cost: 250, costNote: "fitted, much less if you do it", save: 55, who: "Fine for renters" },
-    { key: "loft", name: "Insulate the loft", what: "Up to a quarter of the heat leaves through a bare loft.", cost: 750, costNote: "fitted", save: 190, who: "Ask your landlord if you rent" },
-    { key: "walls", name: "Fill the cavity walls", what: "About a third leaves through the walls. Most homes built after the 1920s have a gap to fill.", cost: 2200, costNote: "fitted", save: 200, who: "Ask your landlord if you rent" },
+    { key: "draughts", name: "Stop the draughts", what: "Strips round doors and windows.", cost: 250, costNote: " fitted, less if you DIY", save: 55 },
+    { key: "loft", name: "Insulate the loft", what: "Up to a quarter of the heat goes here.", cost: 750, costNote: "", save: 190 },
+    { key: "walls", name: "Fill the cavity walls", what: "About a third goes here.", cost: 2200, costNote: "", save: 200 },
   ];
   // Heat out for each unit of electricity in: the middle result from 742 heat
   // pumps in British homes (Energy Systems Catapult, Electrification of Heat).

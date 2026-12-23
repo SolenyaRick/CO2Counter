@@ -2282,6 +2282,22 @@
 
   const app = document.getElementById("app");
   const modalRoot = document.getElementById("modal-root");
+  // Any pop-up: focus moves into it, can't wander onto the page behind, and
+  // goes back to what opened it.
+  let modalFrom = null;
+  document.addEventListener("click", (e) => { if (!modalRoot.firstElementChild) modalFrom = e.target.closest && e.target.closest("button, a, [tabindex]"); }, true);
+  new MutationObserver(() => {
+    const open = !!modalRoot.firstElementChild;
+    [...document.body.children].forEach((x) => { if (/^(HEADER|MAIN|FOOTER|NAV)$/.test(x.tagName) || x.classList.contains("tabbar")) x.inert = open; });
+    if (open) {
+      if (modalRoot.contains(document.activeElement)) return;
+      const h = modalRoot.querySelector('[role="dialog"] h1, [role="dialog"] h2');
+      if (h) { h.tabIndex = -1; h.style.outline = "none"; h.focus({ preventScroll: true }); }
+    } else if (modalFrom) {
+      if (modalFrom.isConnected && (document.activeElement === document.body || !document.activeElement)) modalFrom.focus({ preventScroll: true });
+      modalFrom = null;
+    }
+  }).observe(modalRoot, { childList: true });
 
   // ==================== Survey page ====================
 
@@ -9811,9 +9827,9 @@
         (failed
           ? '<label class="xs fw-700" for="tc-reg">Your region</label><select class="input" id="tc-reg" required><option value="">Choose…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select>"
           : '<label class="xs fw-700" for="tc-pc">First half of your postcode</label><input class="input" id="tc-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(ui.tariffPc != null ? ui.tariffPc : area) + '" required />') +
-        (ui.tariffMsg ? '<p class="sm red" role="alert">' + (failed ? "We couldn't look that area up. Pick your region instead." : esc(ui.tariffMsg)) + "</p>" : "") +
+        (ui.tariffMsg ? '<p class="sm red" role="alert">' + (failed ? "We couldn't find that area. Pick your region instead." : esc(ui.tariffMsg)) + "</p>" : "") +
         '<span class="chip-row"><button type="submit" class="btn btn-green"' + (ui.tariffBusy ? " disabled" : "") + ">" + (ui.tariffBusy ? "Finding your prices…" : "Compare prices") + '</button><button type="button" class="btn btn-outline" data-action="tariff-back">Back</button></span></form>' +
-        '<p class="xs muted mt-2">Kept on this device. Only the first half of your postcode is sent, to find your region.</p>'
+        '<p class="xs muted mt-2">Stays on this device. We only send the first half of your postcode.</p>'
       );
     }
     const ready = st.supplier && P.regions[st.region], s = tariffSums(ready ? st : { region: 0 });
@@ -9821,7 +9837,7 @@
     const co2 = tcMeter("co2", each, s.co2.std, s.co2.green, "var(--em-600)");
     // Already there: just what it's doing for them.
     if (e.greenTariff)
-      return wrap('<div class="tc-stage" data-side="green">' + TC_SCENE + '</div><p id="tc-h" class="tc-v display">You\'re there: ' + kgFmt(cut) + ' kg less a year</p><p class="sm">That\'s ' + pct + "% off your electricity's CO₂e, every year you stay on it.</p>");
+      return wrap('<div class="tc-stage" data-side="green">' + TC_SCENE + '</div><p id="tc-h" class="tc-v display">You\'re there: ' + kgFmt(cut) + ' kg less a year</p><p class="sm">' + pct + "% off your electricity's CO₂e.</p>");
     const greenAlready = ready && (st.supplier === "Good Energy" || st.supplier === "Ecotricity") && !s.bill;
     const month = s.cost ? Math.abs(s.diff) / 12 : 0;
     const verdict = !s.cost ? pct + "% less CO₂e from your electricity"
@@ -9838,8 +9854,8 @@
       '<div class="tc-ms">' + (s.cost ? tcMeter("cost", (s.gas ? "Gas and electricity" : "Electricity") + ", a year", s.cost.std, s.cost.green, "var(--clay)") : "") + co2 + "</div>" +
       '<p id="tc-h" class="tc-v display">' + verdict + "</p>" +
       (greenAlready ? '<p class="sm">' + esc(st.supplier) + '\'s electricity is already 100% renewable, so you may be there.</p><button type="button" class="btn btn-green btn-sm mt-3" data-action="tariff-already">Mark my tariff as green</button>'
-        : s.bill && s.diff > 120 ? '<p class="sm">Yours is a good deal. It may be worth switching when it ends, and check for an exit fee.</p>'
-        : s.odd ? '<p class="sm">What you pay is quite different from what your energy use would usually cost, so check both in your survey.</p>' : "") +
+        : s.bill && s.diff > 120 ? '<p class="sm">That\'s a good deal. It may be worth waiting until it ends.</p>'
+        : s.odd ? '<p class="sm">What you pay doesn\'t match your energy use. Check both in your survey.</p>' : "") +
       (ready ? "" : s.live ? '<button type="button" class="btn btn-outline tc-open" data-action="tariff-edit">See what it would cost</button>' : "") +
       '<div class="sf-list">' + fold("How we worked this out", how + (ready ? '<button type="button" class="link-btn xs" data-action="tariff-edit">Change my supplier or area</button>' : "")) +
       (s.cost && e.billPayer !== "other"
@@ -9851,8 +9867,8 @@
 
   // Results come from the energy on their bills, so doing one of these only
   // shows there once the bills drop. Says so, with the way to update them.
-  const billNote = (text, more) =>
-    '<div class="bill-note"><p><b>' + text + "</b> " + (more || "Your footprint uses the gas and electricity on your bills, so update those when they drop.") + '</p><button type="button" class="btn btn-outline btn-sm" data-action="update-step" data-step="' + Math.max(0, STEPS.findIndex((x) => x.key === "energy")) + '">Update my energy use</button></div>';
+  const billNote = (text) =>
+    '<div class="bill-note"><p>' + text + '</p><button type="button" class="link-btn" data-action="update-step" data-step="' + Math.max(0, STEPS.findIndex((x) => x.key === "energy")) + '">Update my energy use</button></div>';
 
   // ---------- Use less, smartly: a small picture for each ----------
   // Each plays once as it comes into view, from "before" to "after", and
@@ -9864,7 +9880,7 @@
     standby: '<rect x="20" y="20" width="58" height="38" rx="4" fill="#22382a"/><path d="M40 66h18M49 58v8" stroke="#22382a" stroke-width="3" stroke-linecap="round"/><circle class="mv-led" cx="70" cy="52" r="2.800"/><circle class="mv-glow" cx="70" cy="52" r="8"/><rect x="88" y="34" width="22" height="34" rx="4" fill="#fffcf5" stroke="#22382a" stroke-width="2.500"/><g class="mv-switch"><rect x="94" y="40" width="10" height="11" rx="2"/></g><path d="M78 74q10 8 21-6" fill="none" stroke="#22382a" stroke-width="2.500"/>',
     led: '<circle class="mv-halo" cx="46" cy="38" r="27"/><path d="M46 16a21 21 0 0 0-11 39v7h22v-7a21 21 0 0 0-11-39z" fill="#fff3c9" stroke="#22382a" stroke-width="2.500"/><path d="M37 68h18M39 74h14" stroke="#22382a" stroke-width="3" stroke-linecap="round"/><path class="mv-fil" d="M40 52V40l6 5 6-5v12"/><rect x="92" y="18" width="12" height="62" rx="6" fill="#d9d2c0"/><rect class="mv-bar" x="92" y="18" width="12" height="62" rx="6"/>',
   };
-  const mvPic = (k) => '<button type="button" class="mv" data-action="mv-play" data-k="' + k + '" aria-label="Play again"><svg viewBox="0 0 124 96" aria-hidden="true">' + MV[k] + "</svg></button>";
+  const mvPic = (k, name) => '<button type="button" class="mv" data-action="mv-play" data-k="' + k + '" aria-label="Replay the picture: ' + name + '"><svg viewBox="0 0 124 96" aria-hidden="true">' + MV[k] + "</svg></button>";
   // A year of each, from the same daily figures as Daily habits: heating less
   // in the warmer months, four washes a week, a shower and standby every day.
   function ulYear(k) {
@@ -9875,19 +9891,19 @@
     const picks = (dhSetup() || { picks: [] }).picks, gas = (survey.energy || {}).gasKwh > 30;
     const row = (k, name, what, habit) => {
       const kg = habit ? ulYear(habit) : 0, key = "a2:" + habit, on = picks.includes(key);
-      return '<li class="ul-i" data-k="' + k + '">' + mvPic(k) + '<div class="min0"><h3 class="display">' + name + "</h3><p>" + what + "</p>" +
+      return '<li class="ul-i" data-k="' + k + '">' + mvPic(k, name) + '<div class="min0"><h3 class="display">' + name + "</h3><p>" + what + "</p>" +
         (kg >= 1 ? '<span class="ul-kg tnum">About −' + kgFmt(kg) + " kg a year</span>" : "") +
         (habit
-          ? '<button type="button" class="ul-add' + (on ? " on" : "") + '" data-action="habit-add" data-k="' + key + '" aria-pressed="' + on + '">' + icon(on ? "check" : "plus") + (on ? "On your daily habits" : "Add to daily habits") + "</button>"
-          : '<span class="ul-once">A one-off: swap each bulb as it goes</span>') + "</div></li>";
+          ? '<button type="button" class="ul-add' + (on ? " on" : "") + '" data-action="habit-add" data-k="' + key + '" aria-pressed="' + on + '">' + icon(on ? "check" : "plus") + (on ? "In my habits" : "Add to my habits") + "</button>"
+          : '<span class="ul-once">Swap each one as it goes</span>') + "</div></li>";
     };
     return '<ul class="ul-list">' +
-      row("heating", "Turn it down a degree", gas ? "Cuts the gas you use for heating by up to a tenth." : "Cuts the energy you use for heating by up to a tenth.", "heating") +
-      row("wash30", "Wash at 30°, then line-dry", "Most of a wash's energy goes on heating the water.", "wash30") +
-      row("shower", "Five-minute showers", "Three minutes less means about 24 litres less hot water.", "shower") +
-      row("standby", "Off at the wall", "TVs, consoles and chargers use power while they wait.", "standby") +
-      row("led", "Switch to LED bulbs", "The same light for about a quarter of the power, or less.", "") +
-      '</ul><p class="sm red" id="ul-msg" role="status"></p><a class="btn btn-green ul-go" href="#/habits" data-action="close-and-go">See my daily habits ' + icon("arrowRight") + "</a>" + billNote("Habits have their own score, and won't change your results by themselves.") +
+      row("heating", "Turn it down a degree", "Up to a tenth less " + (gas ? "gas" : "energy") + " for heating.", "heating") +
+      row("wash30", "Wash at 30°, line-dry", "Heating the water uses most of the energy.", "wash30") +
+      row("shower", "Five-minute showers", "About 24 litres less hot water.", "shower") +
+      row("standby", "Off at the wall", "TVs, consoles and chargers.", "standby") +
+      row("led", "Switch to LED bulbs", "A quarter of the power, or less.", "") +
+      '</ul><p class="sm red" id="ul-msg" role="status"></p><a class="btn btn-green ul-go" href="#/habits" data-action="close-and-go">My daily habits ' + icon("arrowRight") + "</a>" + billNote("Your results change when your bills do.") +
       '<div class="sf-list">' + fold("How we worked this out", '<ul class="tc-notes"><li>' + ["heating", "wash30", "shower", "standby"].map((k) => habitSaving(k)).filter((x) => x.kg > 0).map((x) => esc(x.how)).join("</li><li>") + "</li><li>Over a year: heating mostly in the colder months, four washes a week, and a shower and standby every day.</li></ul>") + "</div>";
   }
 
@@ -9907,11 +9923,10 @@
       heat("loft", "M270 74q-10-13 0-26t0-26M320 48q-10-13 0-26t0-20M370 74q-10-13 0-26t0-26") + heat("walls", "M184 160q-13-10-26 0t-26 0M184 226q-13-10-26 0t-26 0M456 160q13-10 26 0t26 0M456 206q13-10 26 0t26 0") + heat("draughts", "M224 180q-10-7-20 0t-20 0M405 236q10-7 20 0t20 0") + "</g></svg>";
     return '<section class="sheet-panel hs-card" id="hs-card"><div class="hs-stage" data-fit="">' + scene + '<span class="hs-chip">Up to <b class="display tnum" data-n="0">£0</b> a year</span></div><p class="hs-ask display">Tick any you\'ve done</p>' +
       '<ul class="hs-list">' + D.HOME_FIXES.map((f, i) =>
-        '<li><button type="button" class="hs-fix" data-action="hs-fit" data-k="' + f.key + '" aria-pressed="' + homeFixes().includes(f.key) + '"><span class="hs-n display">' + (i + 1) + '</span><span class="min0"><b class="display">' + f.name + "</b><span>" + f.what + '</span><span class="hs-tags"><em>Saves about £' + f.save + " a year</em> · about £" + f.cost.toLocaleString("en-GB") + " " + f.costNote + ". " + f.who + ".</span></span><span class=\"hs-tick\" aria-hidden=\"true\">" + icon("check") + "</span></button></li>").join("") + "</ul>" +
-      (tenth >= 5 ? '<p class="sm hs-you">For you, every tenth off your gas is about <b>' + kgFmt(tenth) + " kg CO₂e a year</b>.</p>" : "") +
-      billNote("Ticks are for you to keep track, and won't change your results.") +
-      '<div class="sf-list">' + fold("Before you start", '<ul class="tc-notes"><li>Don\'t block air bricks, extractor fans, trickle vents or a boiler\'s flue: your home needs fresh air.</li><li>Fix any damp first, and get cavity walls checked. They don\'t suit every home, such as ones that get heavy driving rain.</li><li>If money\'s tight, ask your energy supplier or council about insulation grants.</li></ul>') +
-      fold("How we worked this out", '<ul class="tc-notes"><li>Energy Saving Trust figures for a typical gas-heated three-bed semi with none of it done yet, at July 2026 fuel prices. Yours will differ, and doing them together can save a little less than the sum.</li></ul>') + "</div></section>";
+        '<li><button type="button" class="hs-fix" data-action="hs-fit" data-k="' + f.key + '" aria-pressed="' + homeFixes().includes(f.key) + '"><span class="hs-n display">' + (i + 1) + '</span><span class="min0"><b class="display">' + f.name + "</b><span>" + f.what + '</span><span class="hs-tags"><em>Saves about £' + f.save + " a year</em> · costs £" + f.cost.toLocaleString("en-GB") + f.costNote + "</span></span><span class=\"hs-tick\" aria-hidden=\"true\">" + icon("check") + "</span></button></li>").join("") + "</ul>" +
+      billNote("Ticks don't change your results. Lower bills do.") +
+      '<div class="sf-list">' + fold("Before you start", '<ul class="tc-notes"><li>Never block air bricks, trickle vents, extractor fans or a boiler\'s flue.</li><li>Fix damp first, and have cavity walls checked: some homes don\'t suit it.</li><li>Renting? Draught strips are usually fine. Ask your landlord about the rest.</li><li>Ask your council or energy supplier about grants.</li></ul>') +
+      fold("How we worked this out", '<ul class="tc-notes"><li>About what a gas-heated three-bed semi with none of it done would save (Energy Saving Trust, July 2026 prices). Together they can save a little less than the sum.</li>' + (tenth >= 5 ? "<li>For you, a tenth less gas is about " + kgFmt(tenth) + " kg CO₂e a year.</li>" : "") + '</ul>') + "</div></section>";
   }
 
   // ---------- Heat pumps: one unit in, nearly three out ----------
@@ -9933,10 +9948,10 @@
     return '<section class="sheet-panel tc" id="hp-card" aria-label="A gas boiler against a heat pump"><div class="tc-stage hp-stage" data-side="std">' + scene + "</div>" + tcSeg("Gas boiler", "Heat pump") + '<p class="hp-caps"><span class="a">1 unit of gas in, <b>0.9 of heat</b> out</span><span class="b">1 unit of electricity in, <b>2.8 of heat</b> out</span></p>' +
       '<div class="tc-ms">' + tcMeter("co2", hh > 1 ? "Your share of heating CO₂e" : "Heating CO₂e, a year", a, b, "var(--em-600)") + "</div>" +
       '<p class="tc-v display">' + Math.round((1 - b / a) * 100) + "% less CO₂e, about " + kgFmt(a - b) + " kg a year</p>" +
-      '<p class="sm">' + (own ? "" : "For a typical gas-heated home, as there's no gas in your answers. ") + (live ? "Running it costs about " + (Math.abs(d) < 5 ? "the same as your boiler" : tcMoney(Math.abs(d)) + " a month " + (d < 0 ? "less" : "more")) + " at January's prices, once you've no gas supply to pay for." : "Running costs are similar to a boiler's on many tariffs.") + "</p>" +
-      '<a class="btn btn-green tc-open" href="https://www.gov.uk/apply-boiler-upgrade-scheme" target="_blank" rel="noopener">Check the £7,500 grant ' + icon("link") + "</a>" + (own ? billNote("Got one fitted? This one does change your results.", "Put in your new use: your gas falls, often to 0, and your electricity goes up a bit.") : "") +
-      '<div class="sf-list">' + fold("When to do it", '<ul class="tc-notes"><li>Plan it before your boiler breaks, so you\'re not choosing in a hurry.</li><li>Draughts and loft insulation first: a home that holds its heat needs a smaller pump.</li><li>The £7,500 is for England and Wales. Scotland has its own grant and loan, through Home Energy Scotland.</li><li>If you rent, this one\'s for your landlord.</li></ul>') +
-      fold("How we worked this out", '<ul class="tc-notes"><li>' + (own ? "Your home's " : "A typical home's ") + Math.round(gas).toLocaleString("en-GB") + " kWh of gas a year, treated as all for heat and hot water. A boiler turns about 90% of it into heat.</li><li>2.8 units of heat for each unit of electricity is the middle result from 742 heat pumps in British homes (Energy Systems Catapult).</li><li>" + (e.greenTariff ? "On your green tariff." : "On today's UK grid. On a green tariff it would be about " + Math.round((1 - (elec * D.GREEN_ELECTRICITY_FACTOR) / hh / a) * 100) + "% less.") + "</li>" + (live ? "<li>Costs use Ofgem's January 2027 price cap" + (reg ? " for " + esc(reg.name) : ", averaged across Britain") + ".</li>" : "") + "</ul>") + "</div></section>";
+      '<p class="sm">' + (own ? "" : "For a typical gas-heated home. ") + (live ? "About " + (Math.abs(d) < 5 ? "the same to run" : tcMoney(Math.abs(d)) + " a month " + (d < 0 ? "less" : "more") + " to run") + ", with no gas supply to pay for." : "") + "</p>" +
+      '<a class="btn btn-green tc-open" href="https://www.gov.uk/apply-boiler-upgrade-scheme" target="_blank" rel="noopener">Check the £7,500 grant ' + icon("link") + "</a>" + (own ? billNote("Got one? Add your new gas and electricity use to change your results.") : "") +
+      '<div class="sf-list">' + fold("When to do it", '<ul class="tc-notes"><li>Before your boiler breaks, so you\'re not rushed.</li><li>After draughts and the loft, so you need a smaller pump.</li><li>The £7,500 is for England and Wales. In Scotland, try Home Energy Scotland.</li><li>Renting? This one\'s up to your landlord.</li></ul>') +
+      fold("How we worked this out", '<ul class="tc-notes"><li>' + (own ? "Your home's " : "A typical home's ") + Math.round(gas).toLocaleString("en-GB") + " kWh of gas a year, all counted as heating. A boiler turns about 90% of it into heat.</li><li>2.8 is the middle result from 742 heat pumps in British homes (Energy Systems Catapult).</li><li>" + (e.greenTariff ? "On your green tariff." : "On today's UK grid. On a green tariff it would be about " + Math.round((1 - (elec * D.GREEN_ELECTRICITY_FACTOR) / hh / a) * 100) + "% less.") + "</li>" + (live ? "<li>Costs use Ofgem's January 2027 price cap" + (reg ? " for " + esc(reg.name) : ", averaged across Britain") + ".</li>" : "") + "</ul>") + "</div></section>";
   }
   // Starts whatever this sheet has to show, once it's on screen.
   let mvObs = null, hsTimers = [];
@@ -10048,7 +10063,7 @@
     let id = Number(region) || 0;
     if (!id) {
       const pc = outward(area);
-      ui.tariffMsg = !pc ? "Please check it: the first half looks like M13 or SW1A." : /^BT/.test(pc) ? "Northern Ireland has its own energy market, so we can't compare prices there." : "";
+      ui.tariffMsg = !pc ? "That doesn't look right. Try the first half, like M13 or SW1A." : /^BT/.test(pc) ? "We can't compare prices in Northern Ireland yet, as it has its own energy market." : "";
       if (ui.tariffMsg) return paintTariff("#tc-pc");
       ui.tariffBusy = true;
       paintTariff();
@@ -10069,6 +10084,8 @@
   // The same comparison as a sheet of its own, from Act 2 on Actions.
   function openTariffSheet() {
     ui.hbSheet = null;
+    // They asked for the cost, so go straight to the two questions if we need them.
+    ui.tariffEdit = !D.ENERGY_PRICES.regions[tariffSaved().region] && ukDay(new Date()) <= D.ENERGY_PRICES.to;
     modalRoot.innerHTML =
       '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet" style="--c:' + CAT_VAR("energy") + ";--ct:" + CAT_TILE("energy") + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-body"><div class="sheet-head"><div class="min0"><h2 id="sheet-title" class="display">Standard or green?</h2></div>' +
       '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" + tariffCard() + "</div></div></div>";
@@ -10104,12 +10121,13 @@
     return html;
   }
   function greenTariffSheet() {
+    ui.tariffEdit = false;
     const e = survey.energy || {};
     let html = tariffCard();
     if (e.greenTariff) return html;
     if (asksBillPayer(survey)) return html + panel("Next: ask whoever chooses your supplier", energyAskBox());
-    return html + '<section class="sheet-panel gt-next"><h3 class="display">Ready to switch?</h3><p class="sm">Get a quote, sign up, and your new supplier does the rest in about 5 working days. The power never goes off.</p>' + linkChips("energy", 0, "popup") +
-      '<button type="button" class="btn btn-outline btn-sm mt-3" data-action="tariff-already">' + icon("check") + "I've switched</button><p class=\"xs muted mt-2\">This one updates your results straight away.</p></section>";
+    return html + '<section class="sheet-panel gt-next"><h3 class="display">Ready to switch?</h3><p class="sm">Your new supplier does the rest, in about 5 working days.</p>' + linkChips("energy", 0, "popup") +
+      '<button type="button" class="btn btn-outline btn-sm mt-3" data-action="tariff-already">' + icon("check") + "I've switched</button><p class=\"xs muted mt-2\">Updates your results.</p></section>";
   }
 
   // Cheese and dairy: kilo for kilo against meat, what dropping cheese, milk
@@ -14778,13 +14796,13 @@
     // Adds or takes off one daily habit, where they are.
     "habit-add": (el) => {
       const k = el.dataset.k, was = lsGet(KEY_DH_SETUP, null) || {}, picks = (was.picks || []).slice(), on = picks.includes(k), msg = document.getElementById("ul-msg");
-      if (!on && picks.length >= DH_MAX) { if (msg) msg.textContent = "You've got " + DH_MAX + " daily habits already, which is plenty. Swap one from Actions."; return; }
+      if (!on && picks.length >= DH_MAX) { if (msg) msg.textContent = "You've got " + DH_MAX + " habits, the most you can have. Take one off in My daily habits first."; return; }
       const next = on ? picks.filter((x) => x !== k) : picks.concat(k);
       lsSet(KEY_DH_SETUP, { v: 1, at: new Date().toISOString(), picks: next, answers: was.answers || {} });
       if (msg) msg.textContent = "";
       el.classList.toggle("on", !on);
       el.setAttribute("aria-pressed", !on);
-      el.innerHTML = icon(on ? "plus" : "check") + (on ? "Add to daily habits" : "On your daily habits");
+      el.innerHTML = icon(on ? "plus" : "check") + (on ? "Add to my habits" : "In my habits");
       haptic("success");
       syncDailyReminder(); syncPlanReminders(); syncWidget();
     },
