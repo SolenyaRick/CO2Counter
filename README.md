@@ -730,3 +730,6 @@ compares Ofgem's price cap with Good Energy's standard tariff by region, from
 the card stops showing pounds, and shows only the CO₂e, until the table is
 updated from Ofgem's regional rates and Good Energy's tariff information label.
 Ofgem announces new caps about five weeks before each quarter starts.
+
+The connector uses the same table (`compare_energy_tariff`). After updating
+`data.js`, run `node scripts/build-mcp.cjs` and deploy `index.ts` again.

@@ -118,6 +118,23 @@ button:disabled { cursor: default; opacity: .6; }
 .sk { height: 72px; border-radius: 16px; background: var(--bg2); animation: pulse 1.1s ease-in-out infinite alternate; }
 .expand { position: absolute; z-index: 2; top: 10px; right: 10px; background: rgba(23, 36, 26, .72); color: #fff; box-shadow: none; }
 
+/* Standard against green */
+.form { display: grid; gap: 6px; } .form[hidden] { display: none; }
+.form label { font-size: 14px; font-weight: 600; margin-top: 6px; }
+.form select, .form input { width: 100%; max-width: 420px; min-height: 46px; padding: 0 12px; border: 1px solid var(--ink3); border-radius: 12px; background: var(--bg); color: var(--ink); font: 400 16px/1.2 var(--font); }
+.form select:focus-visible, .form input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.form .acts { margin-top: 8px; }
+.tariff .card > * + * { margin-top: 10px; }
+.tariff .card .link { min-height: 40px; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--bg2); }
+.seg button { flex: 1; min-height: 44px; border: 0; border-radius: 99px; background: transparent; font-weight: 600; transition: background-color .2s, color .2s; }
+.seg button[aria-pressed="true"] { background: var(--green); color: var(--on-green); }
+.meter { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 12px; }
+.meter b { font-size: 26px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; }
+.meter i { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: var(--bg2); overflow: hidden; }
+.meter i::after { content: ""; display: block; height: 100%; border-radius: 99px; background: var(--leaf); transform-origin: 0 50%; transform: scaleX(var(--a)); transition: transform 1.5s var(--out); }
+.meter.cost i::after { background: var(--warm); }
+.green .meter i::after { transform: scaleX(var(--b)); }
 /* Full screen and side panel: the scene fills it, the words sit on a card */
 .full.film .wrap, .film.full .wrap { position: relative; display: flex; flex-direction: column; }
 .film.full .scene { flex: 1; min-height: 240px; height: auto; border-radius: 0; }
@@ -243,6 +260,7 @@ function render(d, first) {
   if (d.view === "choose") choose(d);
   else if (d.view === "path") path(d, first);
   else if (d.view === "habit") habits(d);
+  else if (d.view === "tariff") tariff(d);
   else { page("plain", '<div class="ask"><h1>' + esc(d.title) + '</h1><p class="dim">' + esc(d.text) + "</p>" + (d.link ? '<div class="acts" style="margin:14px 0 10px"><button type="button" class="btn" data-do="link" data-url="' + esc(d.link.url) + '">' + esc(d.link.label) + "</button></div>" : "") + "</div>"); film.stop(); }
   if (!first) focusTitle();
   size();
@@ -289,6 +307,7 @@ function draw(fresh) {
   var d = now, R = route, N = R.scenes.length, mine = R.scenes.filter(function (s) { return s.who === "you"; }).length;
   var shots = ['<div class="shot own"><h1>' + esc(named(R)) + "</h1><p>" + esc(R.opening) + "</p>" +
     (d.routes.length > 1 ? '<div class="chips" role="group" aria-label="Which way?">' + d.routes.map(function (r) { return '<button type="button" class="chip" data-do="route" data-k="' + r.key + '" aria-pressed="' + (r === R) + '">' + esc(r.label) + "</button>"; }).join("") + "</div>" + '<p class="sm dim">' + esc(String(R.note).replace(/\.$/, "")) + (R.partner_link ? ". This is a partner link: CO2 Counter may earn a commission, at no cost to you" : "") + ".</p>" : "") +
+    (d.switch === "energy" ? '<button type="button" class="link" data-do="price">See what it would cost</button>' : "") +
     '<p class="sm"><b class="k">' + (mine === 1 ? "Only one of these " + N + " steps is yours." : mine <= N / 2 ? "Only " + mine + " of these " + N + " steps are yours." : ["", "", "Two", "Three", "Four", "Five", "Six"][N] + " small steps, one at a time.") + "</b></p></div>"]
     .concat(R.scenes.map(function (s, i) {
       return '<div class="shot"><p class="tag"><span class="who ' + s.who + '">' + WHO[s.who] + "</span><span>" + esc(s.time) + "</span></p><h2>" + esc(s.title) + "</h2><p>" + esc(s.text) + "</p></div>";
@@ -349,6 +368,53 @@ function after(note, link) {
     '<h2 tabindex="-1">Any more switches while you\'re here?</h2><div class="acts"><button type="button" class="btn ' + (link ? "alt" : "") + '" data-do="more">Yes, show me</button><button type="button" class="btn alt" data-do="tohabit">No, that\'s it</button></div><p class="err" role="alert"></p></div>';
   film.cheer(); size();
   var h = c.querySelector("h2"); if (h) h.focus({ preventScroll: true });
+}
+
+/* What a green tariff would cost: standard first, then green. */
+var SUPPLIERS = ["British Gas", "EDF", "E.ON Next", "Octopus Energy", "OVO Energy", "ScottishPower", "Good Energy", "Ecotricity", "Another supplier"];
+var side = "", sideT = 0, billOpen = false;
+function tariff(d) {
+  clearTimeout(sideT); side = "";
+  if (d.needs) {
+    var opts = function (list, on) { return '<option value="">Choose…</option>' + list.map(function (x) { return "<option" + (x === on ? " selected" : "") + ">" + esc(x) + "</option>"; }).join(""); };
+    page("choose", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="ask"><h1>What would a green tariff cost you?</h1><p class="sm dim">Tell us who you\'re with and roughly where.</p></div>' +
+      '<div class="ask form"><label for="sup">Your supplier</label><select id="sup">' + opts(d.suppliers, d.supplier) + "</select>" +
+      (d.regions ? '<label for="reg">Your region</label><select id="reg">' + opts(d.regions, "") + "</select>" : '<label for="pc">First half of your postcode</label><input id="pc" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="M13" value="' + esc(d.area || "") + '">') +
+      '<p class="err" role="alert">' + esc(d.message || "") + '</p><div class="acts"><button type="button" class="btn" data-do="compare">Compare prices</button></div><p class="sm faint">Only used to find your energy region. Not saved.</p></div>');
+    film.set("energy", 1, 0); return;
+  }
+  var cost = d.cost_gbp_per_year, co = d.electricity_kg_co2e_per_year;
+  var meter = function (id, label, a, b) { var m = Math.max(a, b, 1); return '<div class="meter ' + id + '" style="--a:' + (a / m).toFixed(4) + ";--b:" + (b / m).toFixed(4) + '"><span class="sm dim">' + label + '</span><b class="num" data-m="' + id + '" data-a="' + a + '" data-b="' + b + '">' + money(id, a) + "</b><i></i></div>"; };
+  var rate = function (i, label) { return '<label for="r' + i + '">' + label + '</label><input id="r' + i + '" type="number" inputmode="decimal" min="0" max="300" step="any" value="' + ((d.rates || [])[i] || "") + '">'; };
+  page("film tariff", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="card"><p class="sm dim">' + esc((d.supplier_name === "your supplier" ? "Your supplier" : d.supplier_name) + " · " + d.region) + ' <button type="button" class="link" data-do="retariff">Change</button></p>' +
+    '<div class="seg" role="group" aria-label="Compare"><button type="button" data-do="side" data-side="a" aria-pressed="true">' + (d.bill ? "My rates" : "Standard") + '</button><button type="button" data-do="side" data-side="b" aria-pressed="false">Green tariff</button></div>' +
+    (cost ? meter("cost", d.has_gas ? "Gas and electricity, a year" : "Electricity, a year", cost.standard, cost.green) : "") + meter("co2", d.people > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year", co.standard, co.green) +
+    '<h2 tabindex="-1">' + esc(d.headline) + "</h2><p>" + esc(d.detail) + "</p>" +
+    (d.notes.length ? '<ul class="know">' + d.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
+    (cost ? '<button type="button" class="link" data-do="bill" aria-expanded="' + billOpen + '">On a fixed deal? Use the rates on your bill</button><div class="form rates"' + (billOpen ? "" : " hidden") + ">" + rate(0, "Electricity, pence per kWh") + rate(1, "Electricity, pence a day") + (d.has_gas ? rate(2, "Gas, pence per kWh") + rate(3, "Gas, pence a day") : "") + '<div class="acts"><button type="button" class="btn alt" data-do="rates">Use these rates</button></div></div>' : "") +
+    '<p class="err" role="alert"></p><div class="acts"><button type="button" class="btn grow" data-do="switchenergy">Show me how to switch</button><button type="button" class="btn alt" data-do="priceno">Not for me</button></div></div>');
+  film.set("energy", 1, 0);
+  if (still.matches) turn("b", true); else sideT = setTimeout(function () { turn("b"); }, 1700);
+  tell("the person is comparing a standard and a green energy tariff for " + d.region + ". " + d.headline + ".");
+}
+function money(id, x) { return id === "cost" ? "£" + gb(x) : gb(x) + " kg"; }
+function turn(s, cut) {
+  side = s; $(".wrap").classList.toggle("green", s === "b");
+  [].forEach.call(app.querySelectorAll(".seg button"), function (b) { b.setAttribute("aria-pressed", b.dataset.side === s); });
+  film.go(s === "b" ? 2 : 0, cut);
+  [].forEach.call(app.querySelectorAll("[data-m]"), function (el) {
+    var to = +el.dataset[s], from = +(el.dataset.at || el.dataset.a), t0 = performance.now(), id = el._r = (el._r || 0) + 1;
+    var put = function (x) { el.dataset.at = x; el.textContent = money(el.dataset.m, x); };
+    if (cut || still.matches) return put(to);
+    (function tick(t) { if (el._r !== id || !el.isConnected) return; var k = Math.min(1, Math.max(0, (t - t0) / 1500)); put(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })(t0);
+  });
+}
+function askPrice(b, extra) {
+  var v = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ""; };
+  var a = { supplier: v("sup") || now.supplier || "" };
+  if (now.needs) { if (v("reg")) a.region = v("reg"); else a.postcode_area = v("pc"); } else a.region = now.region;
+  for (var k in extra || {}) a[k] = extra[k];
+  load("compare_energy_tariff", a, b, "What would a green energy tariff cost me? I'm with " + (a.supplier || "another supplier") + (a.postcode_area ? ", in " + a.postcode_area : a.region ? ", in " + a.region : "") + ".");
 }
 
 /* A gentler follow-up: one habit. */
@@ -427,6 +493,22 @@ var DO = {
       b.disabled = false; b.textContent = S.label; oops(e && e.message && e.message.length > 12 && e.message.length < 200 && e.message !== "timeout" ? e.message : ""); });
   },
   link: function (b) { openLink(b.dataset.url); },
+  price: function (b) { stopPlay(); billOpen = false; load("compare_energy_tariff", {}, b, "What would a green energy tariff cost me?"); },
+  compare: function (b) {
+    var s = document.getElementById("sup"), o = document.getElementById("reg") || document.getElementById("pc");
+    if (!s.value || !o.value.trim()) { var e = $(".err"); e.textContent = !s.value ? "Choose your supplier first." : o.id === "reg" ? "Choose your region first." : "Add the first half of your postcode."; (s.value ? o : s).focus(); return size(); }
+    askPrice(b);
+  },
+  retariff: function () { clearTimeout(sideT); render({ view: "tariff", needs: true, supplier: now.supplier, area: now.area, suppliers: SUPPLIERS }); },
+  side: function (b) { clearTimeout(sideT); turn(b.dataset.side); },
+  bill: function (b) { billOpen = !billOpen; $(".rates").hidden = !billOpen; b.setAttribute("aria-expanded", billOpen); size(); },
+  rates: function (b) {
+    var x = [0, 1, 2, 3].map(function (i) { var e = document.getElementById("r" + i); return e ? +e.value || 0 : 0; });
+    if (!x[0] || now.has_gas && !x[2]) { $(".err").textContent = "Add the pence per kWh from your bill."; return size(); }
+    billOpen = false; askPrice(b, { bill_rates: { electricity_p_per_kwh: x[0], electricity_p_per_day: x[1], gas_p_per_kwh: x[2], gas_p_per_day: x[3] } });
+  },
+  switchenergy: function (b) { load("show_switch_path", { switch: "energy" }, b, "Show me how switching my energy would go."); },
+  priceno: function (b) { tell("the person looked at the price of a green tariff and said it's not for them. Don't push it."); load("choose_switch", {}, b, "Not for me. What else could I switch?"); },
   more: function (b) { load("choose_switch", {}, b, "Yes, what else could I switch?"); },
   tohabit: function (b) { load("choose_habit", {}, b, "No more switches for now. Is there a habit I could change?"); },
   underway: function (b) { b.disabled = true; say("Let's carry on with the switches I've already started. What's next?").catch(function () { b.disabled = false; oops(); }); },
@@ -441,6 +523,7 @@ var DO = {
 function focusShot() { var h = $(".shot.on h1, .shot.on h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
 app.addEventListener("click", function (e) { var b = e.target.closest("[data-do]"); if (b && !b.disabled && DO[b.dataset.do]) DO[b.dataset.do](b); });
 document.addEventListener("keydown", function (e) {
+  if (e.key === "Enter" && e.target.id === "pc") return DO.compare($('[data-do="compare"]'));
   if (!now || now.view !== "path" || !$(".bar")) return;
   if (e.key === "ArrowRight" && step < last()) DO.next(); else if (e.key === "ArrowLeft" && step > 0) DO.back();
 });
@@ -584,7 +667,7 @@ var film = (function () {
     c.setLineDash([2, wide * .8]); c.lineWidth = wide * .16; c.strokeStyle = blend(P.dryD, P.dryD, 0, .8); line(kind === "choose" ? -1e6 : Math.max(0, cam * s), end * s, 0); c.setLineDash([]);
     function line(a0, b0, dy) { c.beginPath(); var st = Math.max(a0, ox - 40), en = Math.min(b0, ox + W + 40), X = st; if (en <= st) return; c.moveTo(X - ox, py(X) + dy); while (X < en) { X = Math.min(en, X + 10); c.lineTo(X - ox, py(X) + dy); } c.stroke(); }
     // Lanterns: one for each step, lit once you've been.
-    if (kind !== "choose" && kind !== "habit" && kind !== "end") for (i = 1; i <= n; i++) {
+    if (kind !== "choose" && kind !== "habit" && kind !== "end" && n > 1) for (i = 1; i <= n; i++) {
       var X = i * s - ox, y = py(i * s), on = spring((cam - i + .12) * 6), h = u * .42;
       if (X < -60 || X > W + 60) continue;
       c.strokeStyle = P === N ? "#6f6a58" : "#7d6f52"; c.lineWidth = Math.max(2, u * .018); c.beginPath(); c.moveTo(X + wide * 1.1, y - wide * .3); c.lineTo(X + wide * 1.1, y - h); c.stroke();
