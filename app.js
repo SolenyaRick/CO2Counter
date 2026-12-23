@@ -2345,7 +2345,7 @@
   // button: the hero's next act is the one main button on Results).
   function nextUpLink() {
     let a = null;
-    try { a = habitActs().acts.find((x) => !x.done && !x.pending); } catch (e) {}
+    try { a = nextAct(habitActs().acts); } catch (e) {}
     if (!a) return "";
     const kg = a.save >= 0.5 && a.n <= 4 ? " · −" + kgFmt(a.save) + " kg a year" : "";
     return '<a class="celebrate-next" href="#/habits" data-action="hero-next" data-n="' + a.n + '"><span>Next up: <b>' + esc(a.name) + "</b>" + kg + "</span>" + icon("arrowRight") + "</a>";
@@ -4606,7 +4606,7 @@
   // The one main thing to do from Results: your next act, as the primary button.
   function heroNextAct() {
     let a = null;
-    try { a = habitActs().acts.find((x) => !x.done && !x.pending); } catch (e) {}
+    try { a = nextAct(habitActs().acts); } catch (e) {}
     if (!a) return "";
     const save = a.save >= 0.5 && a.n <= 4 ? '<span class="res-cta-kg tnum">−' + kgFmt(a.save) + " kg</span>" : "";
     return '<a class="btn btn-green res-cta" href="#/habits" data-action="hero-next" data-n="' + a.n + '"><span class="min0"><small>Your next act</small><b>' + esc(a.name) + "</b></span>" + save + icon("arrowRight") + "</a>";
@@ -4615,6 +4615,18 @@
   // comparison, where it comes from, then one next step. On a computer the
   // page widens into two columns and adds the detail: what's in the number,
   // a typical-UK bar per category, the 1.5°C target, your plan and trees.
+  // Survey parts left blank. They come out as 0 kg, which isn't a low
+  // footprint, just a missing answer. No flights and no pets are real
+  // answers, so those are never counted as blank.
+  function blankParts(s) {
+    if (!s) return [];
+    const out = [], m = s.meals || {}, c = s.commute || {}, b = s.banking || {};
+    if (!m.weekMix && !Object.values(mealDayCounts(s)).some((n) => n > 0) && !Object.values(monthlyOf(m)).some((n) => n > 0)) out.push("meals");
+    if (!DAYS.some((d) => c[d]) && !(s.car && s.car.owns) && !(s.extraTravel || []).length && !(s.longTrips || []).length) out.push("commute");
+    if (!b.bank && !b.pensionProvider && !moneyExtras(b).length) out.push("banking");
+    return out;
+  }
+
   function renderResults() {
     const fp = footprint(survey);
     const now = fp.totalYearly;
@@ -4629,13 +4641,20 @@
     try { acts = habitActs().acts; } catch (e) {}
     const plan = acts.filter((a) => a.n <= 4 && !a.done && a.save >= 0.5);
     const planKg = plan.reduce((t, a) => t + a.save, 0);
-    const next = plan.slice().sort((x, y) => y.save - x.save)[0] || acts.find((a) => !a.done && !a.pending) || null;
+    const next = nextAct(acts);
     const biggest = next && next.save >= 0.5 ? next.cat || { 1: "banking", 2: "energy", 3: "meals", 4: "commute" }[next.n] : null;
 
     // The comparison: like for like, so money (which has no UK figure) is left out.
     const same = cmp.pct < 5;
     const diffT = Math.abs(cmp.mine - cmp.uk);
-    const cmpLine = same
+    const fpBy = {};
+    fp.breakdown.forEach((b) => (fpBy[b.key] = b.yearly));
+    const blank = ui.exampleMode ? [] : blankParts(survey).filter((k) => !(fpBy[k] > 0.5));
+    const isBlank = (k) => blank.includes(k);
+    const missing = blank.filter((k) => k !== "banking").map((k) => (k === "meals" ? "meals" : "travel")).join(" and ");
+    const cmpLine = missing
+      ? "You haven't filled in " + missing + " yet, so your real footprint is probably higher than this."
+      : same
       ? "Not counting money, that's about the same as a typical UK resident."
       : "Not counting money, that's " + t1(diffT) + " t " + (cmp.above ? "more" : "less") + " than a typical UK resident.";
     const scale = Math.max(cmp.mine, cmp.uk, budget, 1) * 1.05;
@@ -4685,7 +4704,8 @@
       const u = uk[b.key];
       const share = now ? Math.round((b.yearly / now) * 100) : 0;
       let diff = "", dcls = "";
-      if (u == null) diff = "No UK figure";
+      if (isBlank(b.key)) diff = "Not filled in yet";
+      else if (u == null) diff = "No UK figure";
       else if (Math.abs(b.yearly - u) < Math.max(50, u * 0.05)) diff = "About the same as typical";
       else { diff = t1(Math.abs(b.yearly - u)) + " t " + (b.yearly > u ? "above" : "below") + " typical"; dcls = b.yearly > u ? " up" : " down"; }
       return { b, i, u, share, diff, dcls, name: CAT_SHORT[b.key] || b.label };
@@ -4695,7 +4715,10 @@
     const lead = info.length ? info.reduce((a, x) => (x.b.yearly > a.b.yearly ? x : a), info[0]).b.key : "";
     const VC = (k) => "var(--e-" + (EARTH[k] ? k : "banking") + ")";
     const ic = (k) => '<span class="r3-ic' + (k === lead ? " lead" : "") + '" style="--c:' + VC(k) + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
-    const rows = info.map(({ b, i, u, share, diff, dcls, name }) =>
+    const rows = info.map(({ b, i, u, share, diff, dcls, name }) => isBlank(b.key)
+      ? '<li style="--i:' + i + '"><button type="button" class="r3-cat blank" data-action="quick-edit" data-step="' + STEPS.findIndex((s) => s.key === b.key) + '" aria-label="' + esc(b.label) + ': not filled in yet. Add your answers">' + ic(b.key) +
+        '<span class="r3-name"><b>' + esc(name) + '</b><small>Not filled in yet</small></span><span class="r3-val"><span class="r3-add">Add</span></span><span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></button></li>"
+      :
       '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
       '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
       '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + VC(b.key) + '"></i></span>' +
@@ -4716,7 +4739,7 @@
       '<div class="r3-pie"><figure class="r3-donut"><svg viewBox="0 0 100 100" role="img" aria-label="How your footprint splits"><circle class="r3-ring" cx="50" cy="50" r="38"></circle><g transform="rotate(-90 50 50)">' + segs + "</g></svg>" +
       '<figcaption><b class="display tnum">' + t1(now) + ' t</b><span>a year</span></figcaption></figure>' +
       '<ul class="r3-key">' + info.map(({ b, i, share, diff, dcls, name }) =>
-        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + VC(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + share + '%</b><span class="tnum r3-key-t">' + t1(b.yearly) + " t</span></a></li>").join("") +
+        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + VC(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + (isBlank(b.key) ? "–" : share + "%") + '</b><span class="tnum r3-key-t">' + (isBlank(b.key) ? "" : t1(b.yearly) + " t") + "</span></a></li>").join("") +
       "</ul></div>";
     const view = ui.whereView || lsGet(KEY_WHERE_VIEW, "bars");
     const where =
@@ -6358,7 +6381,7 @@
     const saving = tips.reduce((t, x) => t + x.t.saving, 0);
     const cmp = ukComparison(fp);
     const { acts } = habitActs();
-    const next = acts.find((a) => !a.done && !a.pending);
+    const next = nextAct(acts);
     const times = (kg) => Math.round((kg / D.BUDGET_YEARLY) * 10) / 10;
     return {
       v: 1,
@@ -6735,7 +6758,7 @@
     const fresh = (ui.hbWin.list || []).map((n) => acts.find((a) => a.n === n)).filter((a) => a && a.done);
     if (fresh.length) {
       const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
-      ui.actWin = { act: top, others: fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]), lv, levelUp: !!ui.levelUp, next: acts.find((a) => !a.done && !a.pending) || null };
+      ui.actWin = { act: top, others: fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]), lv, levelUp: !!ui.levelUp, next: nextAct(acts) };
       ui.levelUp = null;
       ui.hbWin.list = [];
     }
@@ -6920,7 +6943,7 @@
       '<div class="hb-ring-mid"><div><b class="display tnum">' + made + "<small>/7</small></b><span>done</span></div></div></div>";
 
     // Your next best act: the biggest saving still to bank.
-    const best = acts.slice(0, 4).filter((a) => shows(a) && !a.pending).sort((x, y) => y.save - x.save)[0] || acts.find((a) => !a.done && !a.pending);
+    const best = nextAct(acts);
     const spot = !ready
       ? '<section class="hb3-spot" aria-label="Start here"><span class="hb3-k">Start here</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_CHART, 26) + '</span><div class="min0"><b class="display">Take the survey</b><span>Acts 1 to 5 tick themselves from it</span></div></div>' +
         '<button type="button" class="hb3-go" data-action="start-survey">Let\'s go ' + icon("arrowRight") + "</button></section>"
@@ -8287,6 +8310,12 @@
   }
   // The next Act, in sight as soon as My Habits opens (the list's own Next
   // row is two screens down on a phone). The same lime as on Results.
+  // The next step, the same on every page: the biggest saving among Acts 1
+  // to 4 that's still to do, then the first Act left.
+  const nextAct = (acts) => {
+    const open = acts.filter((a) => !a.done && !a.pending);
+    return open.filter((a) => a.n <= 4 && a.save >= 0.5).sort((x, y) => y.save - x.save)[0] || open[0] || null;
+  };
   function hbNextBar(a) {
     if (!a) return "";
     const kg = a.save >= 0.5 && a.n <= 4 ? "−" + kgFmt(a.save) + " kg" : a.n === 6 ? "1 letter" : a.n === 7 ? "Invite 7" : "";
@@ -8335,7 +8364,8 @@
       right(a) + '<span class="hbf-chev" aria-hidden="true">' + icon("chevronRight") + "</span></button></li>";
     const todo = acts.filter((a) => !a.done);
     const done = acts.filter((a) => a.done);
-    const nextOne = todo.find((a) => !a.pending);
+    const nextOne = nextAct(todo);
+    if (nextOne) todo.splice(0, 0, todo.splice(todo.indexOf(nextOne), 1)[0]);
     // Everyday habits, the weekly race and the rest wait until you've done
     // something yourself (or already use them).
     const acted = acts.some((a) => a.done && a.n !== 5) || !!dhSetup();
@@ -8343,7 +8373,7 @@
       '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
       '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
       a3Band({ made, lv, toSave, ready }) +
-      (ready ? "" : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
+      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
@@ -11263,14 +11293,15 @@
     const board = friends.board, i = board.findIndex((b) => b.is_self);
     if (i < 1 || !survey || !survey.completedAt) return null;
     const ahead = board[i - 1], gap = Number(board[i].total_yearly) - Number(ahead.total_yearly);
-    const best = CATEGORIES.map((c) => ({ c, tip: tipFor(c, survey) })).sort((a, b) => b.tip.saving - a.tip.saving)[0];
-    if (!best || best.tip.saving < 0.5) return null;
+    let next = null;
+    try { next = nextAct(habitActs().acts); } catch (e) {}
+    if (!next || next.n > 4 || !(next.save >= 0.5)) return null;
     return {
       at: new Date(), pin: true, tag: ["For you", "honey"], name: "Your next move", verb: "", when: "Based on your latest results", av: frAv(currentUser.id, friends.myName || "You", 44, true),
       body: '<p class="fr-ptext">You\'re ' + kgFmt(gap) + " kg a year behind " + esc(ahead.display_name) + ".</p>" +
-        '<div class="fr-pcard tip"><span>' + esc(capFirst(best.tip.realisticLabel || best.tip.title)) + ' saves about <b class="honey">' + kgFmt(best.tip.saving) + " kg</b>" +
-        (best.tip.saving >= gap ? " and would put you ahead of " + esc(ahead.display_name) + "." : ", " + Math.round((best.tip.saving / gap) * 100) + "% of the gap.") +
-        '</span><a class="fr-btn honey" href="' + catHref(best.c) + '">See how ' + icon("arrowRight") + "</a></div>",
+        '<div class="fr-pcard tip"><span>' + esc(next.name) + ': saves about <b class="honey">' + kgFmt(next.save) + " kg</b> a year" +
+        (next.save >= gap ? " and would put you ahead of " + esc(ahead.display_name) + "." : ", " + Math.round((next.save / gap) * 100) + "% of the gap.") +
+        '</span><a class="fr-btn honey" href="#/habits" data-action="hero-next" data-n="' + next.n + '">See how ' + icon("arrowRight") + "</a></div>",
     };
   }
   function feedPosts() {
@@ -13053,7 +13084,7 @@
     }
     let a = null;
     if (onPhoneScreen() && (path === "/habits" || path === "/check-in" || path === "/results") && survey && survey.completedAt) {
-      try { a = habitActs().acts.find((x) => !x.done && !x.pending); } catch (e) {}
+      try { a = nextAct(habitActs().acts); } catch (e) {}
     }
     if (!a) {
       nextDock.hidden = true;
