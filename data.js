@@ -2062,6 +2062,38 @@
     sources: "Met Office HadCRUT5; Climate Action Tracker (current policies); UNEP Emissions Gap Report 2024; UN World Population Prospects 2024; IPCC AR6 WG1",
   };
 
+  // What a standard tariff and a renewable one cost, by region (monthly Direct
+  // Debit, single-rate meter). Each list is [electricity p/kWh, electricity
+  // p/day, gas p/kWh, gas p/day], including VAT (0% electricity, 5% gas).
+  // Region numbers are NESO's (the carbon intensity API's regionid).
+  //  - cap: Ofgem's price cap, the most a standard variable tariff can charge.
+  //    Checked against Ofgem's annual levels for charge restriction period 17b.
+  //  - green: Good Energy Standard, tariff information label dated 1 Jan 2027.
+  // They change every quarter: after "to", the app stops showing prices until
+  // this table is updated.
+  const ENERGY_PRICES = {
+    from: "2027-01-01", to: "2027-03-31", checked: "2026-12-23",
+    green: { name: "Good Energy", tariff: "Good Energy Standard", url: "https://www.goodenergy.co.uk/tariff-information-labels/" },
+    capUrl: "https://www.ofgem.gov.uk/information-consumers/energy-advice-households/get-energy-price-cap-standing-charges-and-unit-rates-region",
+    typicalKwh: { electricity: 2700, gas: 11500 },
+    regions: {
+      1: { name: "North Scotland", cap: [32.4, 55.07, 10.86, 29.84], green: [31.62, 67.19, 10.94, 33.03] },
+      2: { name: "South Scotland", cap: [32.57, 61.33, 10.86, 29.86], green: [32.58, 73.24, 10.94, 33.03] },
+      3: { name: "North West England", cap: [32.85, 45.62, 10.85, 29.78], green: [32.47, 57.97, 11.01, 33.03] },
+      4: { name: "North East England", cap: [31.69, 61.51, 10.92, 29.77], green: [32.41, 73.61, 11.06, 33.03] },
+      5: { name: "Yorkshire", cap: [32.11, 61.59, 10.89, 29.73], green: [31.75, 73.67, 10.98, 33.03] },
+      6: { name: "North Wales and Merseyside", cap: [34.44, 67.59, 10.9, 30.06], green: [33.84, 79.34, 11.09, 33.03] },
+      7: { name: "South Wales", cap: [32.92, 55.35, 11.08, 29.94], green: [32.01, 67.44, 11.3, 33.03] },
+      8: { name: "West Midlands", cap: [32.0, 57.16, 10.89, 29.68], green: [31.51, 69.33, 11.11, 33.03] },
+      9: { name: "East Midlands", cap: [31.65, 51.38, 10.81, 29.37], green: [31.31, 63.81, 10.83, 33.03] },
+      10: { name: "East England", cap: [33.05, 51.76, 10.9, 29.28], green: [32.25, 64.37, 10.95, 33.03] },
+      11: { name: "South West England", cap: [32.86, 55.51, 11.11, 29.26], green: [33.02, 68.02, 11.36, 33.03] },
+      12: { name: "South England", cap: [32.78, 47.74, 11.16, 29.1], green: [32.42, 60.46, 11.32, 33.03] },
+      13: { name: "London", cap: [33.08, 42.88, 11.14, 30.19], green: [31.53, 54.99, 11.25, 33.03] },
+      14: { name: "South East England", cap: [33.29, 52.25, 11.04, 29.21], green: [33.06, 64.9, 11.19, 33.03] }
+    },
+  };
+
   window.ECO_DATA = {
     CAR_TYPES, CAR_SIZES, KM_PER_MILE,
     DEFAULT_SURVEY, DAYS, WEEKS_PER_YEAR, UK_TYPICAL_SURVEY, UK_COMPARISON_KEYS, SHARED_FOOTPRINT, ASSUMED_SHOPPING,
@@ -2070,6 +2102,6 @@
     MEAT_PER_KG, DIETS, MEAL_OPTIONS, EAT_OUT_OPTIONS, FOOD_WASTE,
     COMMUTE_MODES, TRAVEL_MODES, CABINS, BANK_RATING_BANDS, WHICH_BANK_RATINGS, PENSION_CLIMATE_RANKING, CASS_URL, USEFUL_LINKS, FLIGHT_DOMESTIC_FACTOR, FLIGHT_LONG_HAUL_KM, FLIGHT_DISTANCE_UPLIFT, AIRPORTS, BANKS, PENSION_PROVIDERS,
     GREEN_PENSION_T_PER_MILLION, EXPLAINERS, FLIGHT_TIERS,
-    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING,
+    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING, ENERGY_PRICES,
   };
 })();

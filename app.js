@@ -9131,6 +9131,7 @@
     const list = keys ? offerList(keys) : [];
     const pick = st.stage === "how" ? list[st.i] : null;
     const close = '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button>";
+    const tariffLink = ready && !(survey.energy || {}).greenTariff ? '<button type="button" class="btn btn-outline tc-open" data-action="tariff-open">' + icon("chart") + "See what it would cost</button>" : "";
     let head, body, foot = "";
     if (a.energy) {
       const asking = st.stage === "ask" && !energyVerified();
@@ -9164,7 +9165,7 @@
             : '<p class="sm">Someone else chooses your supplier, so your part is asking them. Who is it?</p><ul class="hbf-opts">' +
               [["landlord", "My landlord", "We'll write it for a landlord, about the property"], ["home", "Someone at home", "A friendly message to whoever pays the bills"]].map(([k, l, d]) =>
                 '<li><button type="button" class="hbf-opt" data-action="hb-ask" data-who="' + k + '"><span class="hbf-ic" style="--c:' + HB_COL[2] + '" aria-hidden="true">' + svgPath(k === "home" ? SW_ICONS.motivate : SW_ICONS.energy, 20) + '</span><span class="min0"><b class="display">' + l + "</b><span>" + d + "</span></span>" + icon("chevronRight") + "</button></li>").join("") + "</ul>") +
-          "</section>" +
+          "</section>" + tariffLink +
           '<div class="hbf-more">' + explain([["energy", "Explain more"]]) + "</div>";
       }
     } else if (pick) {
@@ -9203,7 +9204,7 @@
           (list.length ? '<h3 class="display hbf-lead">' + lead + "</h3>" : "") + '<ul class="hbf-opts">' +
           list.map(({ l }, i) =>
             '<li><button type="button" class="hbf-opt" data-action="hb-pick" data-i="' + i + '"><span class="display sw-mono">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + "</b><span>" + noSplit(l.note) + "</span></span>" + icon("chevronRight") + "</button></li>").join("") +
-          "</ul>" + (a.n === 1 ? '<p class="xs muted">Chosen using the bank league table.</p>' : "") +
+          "</ul>" + (a.n === 1 ? '<p class="xs muted">Chosen using the bank league table.</p>' : "") + (a.n === 2 ? tariffLink : "") +
           '<div class="hbf-more">' + explain(cats) + "</div>";
       } else body = '<div class="hb2 hb3 hbf-inside" style="--c:' + HB_COL[a.n] + '">' + (a.sub ? '<p class="hbf-status' + (a.done ? " done" : a.pending ? " wait" : "") + '">' + icon(a.done ? "check" : a.pending ? "clock" : "info") + "<span>" + esc(a.sub) + "</span></p>" : "") + inside(a) + "</div>";
     }
@@ -9281,6 +9282,7 @@
     // Keep the open step's tab in view in the sideways-scrolling strip.
     const tab = modalRoot.querySelector(".sheet-tabs .on");
     if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - 16;
+    tariffPlay();
   }
 
   // ---------- pop-up sheets (Glass v2) ----------
@@ -9584,6 +9586,169 @@
     );
   }
 
+  // ---------- What would a green tariff cost? ----------
+  // Ofgem's cap for a standard tariff against a renewable one, in their region
+  // and for their own usage. Supplier, area and rates stay on this device.
+  const KEY_TARIFF = "co2_tariff";
+  const TARIFF_SUPPLIERS = ["British Gas", "EDF", "E.ON Next", "Octopus Energy", "OVO Energy", "ScottishPower", "Good Energy", "Ecotricity", "Another supplier"];
+  const tariffSaved = () => lsGet(KEY_TARIFF, null) || {};
+  const tariffSave = (o) => lsSet(KEY_TARIFF, { ...tariffSaved(), ...o });
+  const tcMoney = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+  function tariffSums(st) {
+    const P = D.ENERGY_PRICES, reg = P.regions[st.region], e = survey.energy || {};
+    const own = Math.round(12 * (e.electricityKwh || 0)), kwh = own || P.typicalKwh.electricity, gas = own ? Math.round(12 * (e.gasKwh || 0)) : 0;
+    const hh = own ? Math.max(1, e.household || 1) : 1;
+    const co2 = { std: (kwh * D.ELECTRICITY_FACTOR) / hh, green: (kwh * D.GREEN_ELECTRICITY_FACTOR) / hh };
+    const live = ukDay(new Date()) <= P.to;
+    if (!reg || !live) return { reg, live, kwh, gas, hh, own, co2 };
+    const year = ([u, s, gu, gs]) => (u * kwh + s * 365 + (gas ? gu * gas + gs * 365 : 0)) / 100;
+    const b = st.rates && st.rates.length === 4 && st.rates[0] > 0 && (!gas || st.rates[2] > 0) ? st.rates : null;
+    const cost = { std: year(b || reg.cap), green: year(reg.green) };
+    return { reg, live, kwh, gas, hh, own, co2, cost, diff: cost.green - cost.std, bill: !!b };
+  }
+  const TC_SCENE =
+    '<svg class="tc-scene" viewBox="0 0 640 230" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<defs><linearGradient id="tcA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b2a3"/><stop offset="1" stop-color="#e4d6bd"/></linearGradient><linearGradient id="tcB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe0e6"/><stop offset="1" stop-color="#fdf3d6"/></linearGradient></defs>' +
+    '<rect width="640" height="230" fill="url(#tcA)"/><g class="tc-g"><rect width="640" height="230" fill="url(#tcB)"/></g>' +
+    '<circle class="tc-sun" cx="350" cy="62" r="26" fill="#ffdf94"/>' +
+    '<path d="M0 168q90-34 190-14t200-10 250 8v78H0z" fill="#a39d88"/><path class="tc-g" d="M0 168q90-34 190-14t200-10 250 8v78H0z" fill="#a3c79c"/>' +
+    '<g class="tc-dirty"><path d="M66 190c8-30 6-52 2-82h46c-4 30-6 52 2 82z" fill="#7a7568"/><path d="M132 190c7-24 5-42 2-66h38c-3 24-5 42 2 66z" fill="#68645a"/>' +
+    [[91, 104, 0], [91, 104, 1.3], [91, 104, 2.6], [153, 120, 0.7], [153, 120, 2], [153, 120, 3.3]].map(([x, y, d]) => '<circle class="tc-puff" cx="' + x + '" cy="' + y + '" r="13" style="animation-delay:-' + d + 's"/>').join("") + "</g>" +
+    '<g class="tc-clean">' + [[78, 192, 1], [142, 196, 0.8], [200, 190, 0.62]].map(([x, y, k], i) =>
+      '<g transform="translate(' + x + " " + y + ") scale(" + k + ')"><path d="M-2.6 0-1.4-104h2.8L2.6 0z" fill="#fbf6e8"/><g transform="translate(0 -104)"><g class="tc-blades" style="animation-duration:' + (5 + i) + 's">' + [0, 120, 240].map((a) => '<path d="M0-3q5-20 0-50-5 30 0 50z" fill="#fbf6e8" transform="rotate(' + a + ')"/>').join("") + '</g><circle r="4" fill="#fbf6e8"/></g></g>').join("") + "</g>" +
+    '<path d="M0 194q160-16 330-4t310-6v46H0z" fill="#93876a"/><path class="tc-g" d="M0 194q160-16 330-4t310-6v46H0z" fill="#5f9a52"/>' +
+    '<g fill="none" stroke="#4a463c" stroke-width="2.5"><path d="M268 196l12-76 12 76M264 134h32M268 148h24M400 194l12-76 12 76M396 132h32M400 146h24"/></g>' +
+    '<path d="M196 142q40 16 84-8 66 26 132-2 40 24 92 22" fill="none" stroke="#4a463c" stroke-width="1.6"/><path class="tc-flow" d="M196 142q40 16 84-8 66 26 132-2 40 24 92 22" fill="none"/>' +
+    '<g><path d="M496 196v-44h84v44z" fill="#f4ead2"/><path d="M484 154l54-36 54 36z" fill="#2f5d3a"/><path d="M530 196v-28h17v28z" fill="#2f5d3a"/><path d="M505 164h15v14h-15zM557 164h15v14h-15z" fill="#ffd98a"/></g></svg>';
+  function tariffCard() {
+    const P = D.ENERGY_PRICES, st = tariffSaved(), area = lsGet(KEY_GRID_AREA, ""), e = survey.energy || {};
+    const wrap = (inner, cls) => '<section class="sheet-panel tc' + (cls ? " " + cls : "") + '" id="tariff-card" aria-labelledby="tc-h"><h3 id="tc-h" class="display">What would a green tariff cost you?</h3>' + inner + "</section>";
+    const ready = st.supplier && P.regions[st.region];
+    if (!ready || ui.tariffEdit) {
+      const failed = ui.tariffMsg === "pick";
+      return wrap(
+        '<p class="sm">Tell us who you\'re with and roughly where, and we\'ll compare prices for your home.</p>' +
+        '<form id="tariff-form" class="tc-form"><label class="xs fw-700" for="tc-sup">Your supplier</label><select class="input" id="tc-sup" required><option value="">Choose…</option>' +
+        TARIFF_SUPPLIERS.map((s) => "<option" + (s === (ui.tariffSup || st.supplier) ? " selected" : "") + ">" + s + "</option>").join("") + "</select>" +
+        (failed
+          ? '<label class="xs fw-700" for="tc-reg">Your region</label><select class="input" id="tc-reg" required><option value="">Choose…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select>"
+          : '<label class="xs fw-700" for="tc-pc">First half of your postcode</label><input class="input" id="tc-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(ui.tariffPc != null ? ui.tariffPc : area) + '" required />') +
+        '<button type="submit" class="btn btn-green"' + (ui.tariffBusy ? " disabled" : "") + ">" + (ui.tariffBusy ? "Finding your prices…" : "Compare prices") + "</button></form>" +
+        (ui.tariffMsg ? '<p class="sm red mt-2" role="alert">' + (failed ? "We couldn't look that area up. Pick your region instead." : esc(ui.tariffMsg)) + "</p>" : "") +
+        '<p class="xs muted mt-2">Kept on this device. Only the first half of your postcode is sent, to find your region.</p>'
+      );
+    }
+    const s = tariffSums(st), green = st.supplier === "Good Energy" || st.supplier === "Ecotricity";
+    const change = '<button type="button" class="link-btn xs" data-action="tariff-edit">Change</button>';
+    const who = '<p class="xs muted tc-who">' + esc(st.supplier === "Another supplier" ? "Your supplier" : st.supplier) + " · " + esc(s.reg.name) + " " + change + "</p>";
+    if (green && !s.bill) return wrap(who + '<p class="sm">You may be there already: ' + esc(st.supplier) + "'s electricity is 100% renewable.</p>" + (e.greenTariff ? "" : '<button type="button" class="btn btn-green btn-sm mt-3" data-action="tariff-already">Mark my tariff as green</button>'));
+    const pct = Math.round((1 - s.co2.green / s.co2.std) * 100), cut = s.co2.std - s.co2.green;
+    const month = s.cost ? Math.abs(s.diff) / 12 : 0;
+    const verdict = !s.cost ? pct + "% less CO₂e from your electricity"
+      : month < 1 ? "About the same price, " + pct + "% less CO₂e"
+      : (s.diff > 0 ? "About " : "Save about ") + tcMoney(month) + " a month" + (s.diff > 0 ? " more" : "") + ", " + pct + "% less CO₂e";
+    const meter = (id, label, a, b, f, colour) => {
+      const max = Math.max(a, b, 1e-9);
+      return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + f(a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>';
+    };
+    const rates = st.rates || [], n = (i, l, u) => '<label class="xs fw-700">' + l + '<span class="tc-u"><input class="input" type="number" inputmode="decimal" min="0" max="300" step="any" name="r' + i + '" value="' + (rates[i] || "") + '"' + (i % 2 ? "" : " required") + " /><span>" + u + "</span></span></label>";
+    return wrap(
+      who +
+      '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" +
+      '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">' + (s.bill ? "My rates" : "Standard") + '</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
+      '<div class="tc-ms">' +
+      (s.cost ? meter("cost", (s.gas ? "Gas and electricity" : "Electricity") + ", a year", s.cost.std, s.cost.green, tcMoney, "var(--clay)") : "") +
+      meter("co2", s.hh > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year", s.co2.std, s.co2.green, (v) => kgFmt(v) + " kg", "var(--em-600)") + "</div>" +
+      '<p class="tc-v display">' + verdict + "</p>" +
+      '<p class="sm">' + (s.cost
+        ? "That's " + tcMoney(Math.abs(s.diff)) + " a year " + (s.diff >= 0 ? "more" : "less") + " for the home, and " + kgFmt(cut) + " kg less CO₂e a year" + (s.hh > 1 ? " for each of you" : "") + "."
+        : "Energy prices change every three months and we're updating ours, so check the price with a quote.") + "</p>" +
+      (s.cost
+        ? '<ul class="tc-notes xs"><li>' + (s.bill ? "My rates: from your bill." : "Standard: Ofgem's price cap, the most " + (st.supplier === "Another supplier" ? "a supplier" : esc(st.supplier)) + " can charge on a standard tariff. You may pay a little less, or have a fixed deal.") + "</li><li>Green: " + esc(P.green.tariff) + ", which backs all its electricity with UK renewables. Your own supplier may have a renewable tariff too, sometimes at no extra cost, so ask.</li>" +
+          "<li>Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit, for " + (s.own ? "your " : "a typical home's ") + s.kwh.toLocaleString("en-GB") + " kWh of electricity" + (s.gas ? " and " + s.gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year. They can change every three months. Gas CO₂e stays the same.</li></ul>" +
+          '<details class="tc-bill"' + (ui.tariffBill ? " open" : "") + "><summary>" + (s.bill ? "Change the rates from my bill" : "On a fixed deal? Use the rates on your bill") + '</summary><form id="tariff-rates" class="tc-rates">' + n(0, "Electricity unit rate", "p per kWh") + n(1, "Electricity standing charge", "p a day") + (s.gas ? n(2, "Gas unit rate", "p per kWh") + n(3, "Gas standing charge", "p a day") : "") +
+          '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Use these</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">Use the price cap</button>' : "") + '</div><p class="xs muted">Leaving a fixed deal early can mean an exit fee: it\'s on your bill.</p></form></details>' +
+          '<p class="xs muted mt-2">Sources: <a href="' + P.capUrl + '" target="_blank" rel="noopener">Ofgem</a> and <a href="' + P.green.url + '" target="_blank" rel="noopener">Good Energy</a>, checked 23 December 2026. Not the whole market: compare quotes before you switch.</p>'
+        : "")
+    );
+  }
+  let tcObs = null, tcTimer = 0;
+  function tariffSide(side, now) {
+    const el = document.getElementById("tariff-card"), stage = el && el.querySelector(".tc-stage");
+    if (!stage) return;
+    stage.dataset.side = side;
+    el.classList.toggle("is-green", side === "green");
+    el.querySelectorAll(".tc-seg button").forEach((b) => { const on = b.dataset.side === side; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    el.querySelectorAll("[data-tc]").forEach((b) => {
+      const to = Number(b.dataset[side === "green" ? "b" : "a"]), from = Number(b.dataset.at || b.dataset.a), t0 = performance.now(), id = (b._run = (b._run || 0) + 1);
+      const put = (v) => { b.dataset.at = v; b.textContent = b.dataset.tc === "cost" ? tcMoney(v) : kgFmt(v) + " kg"; };
+      if (now || reducedMotion()) return put(to);
+      const tick = (t) => {
+        if (b._run !== id || !b.isConnected) return;
+        const k = Math.min(1, Math.max(0, (t - t0) / 1100));
+        put(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  // Shows today's tariff first, then the green one once it's in view.
+  function tariffPlay() {
+    if (tcObs) tcObs.disconnect();
+    clearTimeout(tcTimer);
+    const stage = document.querySelector("#tariff-card .tc-stage");
+    if (!stage) return;
+    if (reducedMotion() || !("IntersectionObserver" in window)) return tariffSide("green", true);
+    tcObs = new IntersectionObserver((es) => {
+      if (!es.some((x) => x.isIntersecting)) return;
+      tcObs.disconnect();
+      tcTimer = setTimeout(() => tariffSide("green"), 1500);
+    }, { threshold: 0.6 });
+    tcObs.observe(stage);
+  }
+  function paintTariff(focus) {
+    const el = document.getElementById("tariff-card");
+    if (!el) return;
+    el.outerHTML = tariffCard();
+    const c = document.getElementById("tariff-card");
+    c.classList.add("still");
+    tariffPlay();
+    const f = focus && c.querySelector(focus);
+    if (f) { if (!f.matches("input,select,button,a")) f.tabIndex = -1; f.focus({ preventScroll: true }); }
+  }
+  async function tariffFind(supplier, area, region) {
+    Object.assign(ui, { tariffSup: supplier, tariffPc: area, tariffMsg: "" });
+    let id = Number(region) || 0;
+    if (!id) {
+      const pc = outward(area);
+      ui.tariffMsg = !pc ? "Please check it: the first half looks like M13 or SW1A." : /^BT/.test(pc) ? "Northern Ireland has its own energy market, so we can't compare prices there." : "";
+      if (ui.tariffMsg) return paintTariff("#tc-pc");
+      ui.tariffBusy = true;
+      paintTariff();
+      try {
+        const res = await fetch("https://api.carbonintensity.org.uk/regional/postcode/" + pc, { signal: AbortSignal.timeout ? AbortSignal.timeout(9000) : undefined });
+        const o = res.ok ? await res.json() : null, d = o && (Array.isArray(o.data) ? o.data[0] : o.data);
+        id = d && D.ENERGY_PRICES.regions[d.regionid] ? Number(d.regionid) : 0;
+      } catch (e) {}
+      ui.tariffBusy = false;
+      if (!id) { ui.tariffMsg = "pick"; return paintTariff("#tc-reg"); }
+      lsSet(KEY_GRID_AREA, pc);
+    }
+    if (!survey) return;
+    tariffSave({ supplier, region: id });
+    Object.assign(ui, { tariffEdit: false, tariffSup: null, tariffPc: null, tariffMsg: "" });
+    paintTariff("#tc-h");
+  }
+  // The same comparison as a sheet of its own, from Act 2 on Actions.
+  function openTariffSheet() {
+    ui.hbSheet = null;
+    modalRoot.innerHTML =
+      '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet" style="--c:' + CAT_VAR("energy") + ";--ct:" + CAT_TILE("energy") + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-body"><div class="sheet-head"><div class="min0"><h2 id="sheet-title" class="display">Standard or green?</h2></div>' +
+      '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" + tariffCard() + "</div></div></div>";
+    document.body.classList.add("modal-open");
+    tariffPlay();
+  }
+
   // Standard against green for their own electricity, then the suppliers.
   // Charging an electric car: the same miles on the grid's usual mix, and on
   // a 100% renewable tariff. (The car's own figure in your footprint uses the
@@ -9627,6 +9792,7 @@
         '<p class="xs muted mt-2">' + kgFmt(e.electricityKwh || 0) + " kWh a month" + (hh > 1 ? ", your share of " + hh : "") + ". Grid " + D.ELECTRICITY_FACTOR + " kg per kWh, renewable " + D.GREEN_ELECTRICITY_FACTOR + ".</p>",
       e.greenTariff ? chipBig("Already saving " + kgFmt(std - green) + " kg") : chipBig("Switching saves " + kgFmt(std - green) + " kg")
     );
+    if (!e.greenTariff) html += tariffCard();
     if (asksBillPayer(survey)) return html + panel("Ask whoever chooses your supplier", energyAskBox());
     const links = linksFor("energy");
     if (links)
@@ -12468,7 +12634,7 @@
               "<strong>GitHub Pages</strong>: hosting the website.",
               "<strong>Apple Push Notification service</strong>: delivers app notifications about friends' activity, if you turn them on.",
               "<strong>Energy certificate register (MHCLG)</strong>: if you choose to estimate your home's energy from its certificate, your postcode, then the certificate you pick, is looked up there through our server. We don't save either, only the energy figure if you use it.",
-              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, the first half of your postcode is sent too. It's kept on your device, not by us.",
+              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, there or to compare energy prices, the first half of your postcode is sent too. It's kept on your device, not by us, and so are the supplier and rates you compare.",
               "<strong>Google Travel Impact Model</strong>: if you compare a flight with Google's figure, our server sends Google the two airport codes and nothing about you.",
               "<strong>postcodes.io</strong>: if you use <em>Work it out from two postcodes</em> for your commute, the two postcodes are looked up there to find the distance. We don't save them.",
               "<strong>DVSA MOT history service</strong>: if you look up your car's miles from its number plate, the plate is sent to the DVSA to read its MOT mileage. We don't save the plate, only the miles you keep.",
@@ -14277,6 +14443,17 @@
         set({ error: "Couldn't get Google's figure just now." });
       }
     },
+    "tariff-open": () => openTariffSheet(),
+    "tariff-edit": () => { ui.tariffEdit = true; paintTariff("#tc-sup"); },
+    "tariff-side": (el) => { clearTimeout(tcTimer); if (tcObs) tcObs.disconnect(); tariffSide(el.dataset.side); },
+    "tariff-cap": () => { tariffSave({ rates: null }); ui.tariffBill = false; paintTariff("#tc-h"); },
+    "tariff-already": () => {
+      survey.energy = { ...survey.energy, greenTariff: true };
+      surveyChanged();
+      closeModal();
+      ui.flash = "Survey updated: you're on a green tariff.";
+      render();
+    },
     "grid-edit": () => {
       ui.gridEdit = true;
       ui.gridMsg = "";
@@ -15817,6 +15994,18 @@
       if (!out.error && ui.actsInfo) ui.actsInfo = { ...ui.actsInfo, verified: { ...(ui.actsInfo.verified || {}), mobilise: new Date().toISOString() } };
       render();
       return;
+    }
+    if (e.target.id === "tariff-form") {
+      e.preventDefault();
+      const v = (id) => { const x = document.getElementById(id); return x ? x.value.trim() : ""; };
+      return tariffFind(v("tc-sup"), v("tc-pc") || ui.tariffPc || "", v("tc-reg"));
+    }
+    if (e.target.id === "tariff-rates") {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      tariffSave({ rates: [0, 1, 2, 3].map((i) => Math.max(0, Math.min(300, Number(f.get("r" + i)) || 0))) });
+      ui.tariffBill = false;
+      return paintTariff("#tc-h");
     }
     if (e.target.id === "grid-form") {
       e.preventDefault();

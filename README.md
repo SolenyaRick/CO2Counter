@@ -721,3 +721,12 @@ Store listings, screenshots, privacy answers and review notes: see
 Both functions are deployed with `--no-verify-jwt`, because people do the
 survey before signing up. Until a secret is set, that feature stays hidden.
 
+
+## Energy prices (update every three months)
+
+"What would a green tariff cost you?" (Home energy, and Act 2 on Actions)
+compares Ofgem's price cap with Good Energy's standard tariff by region, from
+`ENERGY_PRICES` in `data.js`. The prices there run to its `to` date. After that
+the card stops showing pounds, and shows only the CO₂e, until the table is
+updated from Ofgem's regional rates and Good Energy's tariff information label.
+Ofgem announces new caps about five weeks before each quarter starts.
