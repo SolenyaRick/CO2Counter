@@ -9631,11 +9631,35 @@
   const asksBillPayer = (s) => !!s && s.energy && s.energy.billPayer === "other" && !s.energy.greenTariff;
   // The sign-off: the name typed in the form, else their display name.
   const signName = () => (ui.esName || ui.userName || "").trim();
+  // Standard against green for the whole home, in a few plain lines. With no
+  // area yet, the price is the range across Britain for the same usage.
+  function askFigures() {
+    const P = D.ENERGY_PRICES, e = survey.energy || {}, kwh = Math.round(12 * (e.electricityKwh || 0)), gas = Math.round(12 * (e.gasKwh || 0));
+    const std = kwh * D.ELECTRICITY_FACTOR, green = kwh * D.GREEN_ELECTRICITY_FACTOR;
+    if (!kwh) return "";
+    const carbon = "• Electricity's carbon footprint: " + kgFmt(std) + " kg CO₂e now, " + kgFmt(green) + " kg on a green tariff (" + Math.round((1 - green / std) * 100) + "% less)\n";
+    if (ukDay(new Date()) > P.to) return "For our home, over a year:\n" + carbon;
+    const cost = ([u, s, gu, gs]) => (u * kwh + s * 365 + (gas ? gu * gas + gs * 365 : 0)) / 100;
+    const month = (x) => Math.round(Math.abs(x) / 12), more = (x) => (month(x) < 1 ? "about the same" : "about " + tcMoney(month(x)) + " a month " + (x > 0 ? "more" : "less"));
+    const reg = P.regions[askRegion()], what = gas ? "Gas and electricity" : "Electricity";
+    let price;
+    if (reg) price = "• " + what + ": " + tcMoney(cost(reg.cap)) + " on a standard tariff, " + tcMoney(cost(reg.green)) + " on a green one (" + more(cost(reg.green) - cost(reg.cap)) + ")\n";
+    else {
+      const d = Object.values(P.regions).map((x) => cost(x.green) - cost(x.cap)).sort((a, b) => a - b), lo = d[0], hi = d[d.length - 1];
+      price = "• " + what + ": " + (lo >= 0 && month(hi) >= 1 && month(lo) !== month(hi) ? "about " + tcMoney(month(lo)) + " to " + tcMoney(month(hi)) + " a month more on a green tariff, depending on the area" : more(hi) + " on a green tariff") + "\n";
+    }
+    return "For our home, over a year" + (reg ? " (" + reg.name + ")" : "") + ":\n" + price + carbon +
+      "That compares Ofgem's price cap with Good Energy's tariff, " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ". Your deal may be different, so check a quote and any exit fee first.\n";
+  }
+  const askRegion = () => tariffSaved().region || (lsGet(KEY_GRID_AREA, "") && grid.key === lsGet(KEY_GRID_AREA, "") && grid.data && grid.data.region) || 0;
+  // Offers to swap the range for their own area's prices.
+  const askAreaRow = () => {
+    const live = ukDay(new Date()) <= D.ENERGY_PRICES.to, reg = D.ENERGY_PRICES.regions[askRegion()];
+    if (!live || !(survey.energy || {}).electricityKwh) return "";
+    return '<p class="xs muted mt-2">' + (reg ? "Includes what a green tariff would cost in " + esc(reg.name) + "." : "Includes a price range for Britain.") + ' <button type="button" class="link-btn xs" data-action="tariff-open">' + (reg ? "See the comparison" : "Add your area for your own figures") + "</button></p>";
+  };
   function energyAskText(forApp) {
-    const e = survey.energy || {};
-    const year = 12 * (e.electricityKwh || 0);
-    const cut = year * (D.ELECTRICITY_FACTOR - D.GREEN_ELECTRICITY_FACTOR);
-    const pct = Math.round((1 - D.GREEN_ELECTRICITY_FACTOR / D.ELECTRICITY_FACTOR) * 100);
+    const figures = askFigures();
     const list = D.USEFUL_LINKS.energy.items.map((l) => "• " + l.label + ": " + l.url).join("\n");
     const tapLink = !forApp && ui.energyToken ? "Once it's switched, could you tap this link to let me know? It ticks it off for me on CO2 Counter, and you don't need an account:\n" + confirmLink() + "\n\n" : "";
     // A landlord gets a more formal letter about the property.
@@ -9643,14 +9667,14 @@
       return {
         subject: "Switching the property's electricity to a renewable tariff",
         body:
-          "Dear [Landlord's name],\n\nI'm writing about [your address]. Could the electricity supply for the property be switched to a 100% renewable tariff? For our home it would cut the electricity's carbon footprint by about " + kgFmt(cut) + " kg CO₂e a year (" + pct + "% less), and green tariffs are often a similar price.\n\n" +
+          "Dear [Landlord's name],\n\nI'm writing about [your address]. Could the electricity supply for the property be switched to a 100% renewable tariff?\n\n" + (figures ? figures + "\n" : "") +
           "These suppliers offer them:\n" + list + "\n\nSwitching takes a few minutes online, the new supplier handles everything, and the power never goes off. I'm happy to help with anything you need, such as meter readings.\n\n" +
           tapLink + "Kind regards,\n" + (signName() || "[Your name]"),
       };
     return {
       subject: "Could we switch to a renewable electricity tariff?",
       body:
-        "Hi,\n\nCould we switch our electricity to a 100% renewable tariff? For our home it would cut the electricity's carbon footprint by about " + kgFmt(cut) + " kg CO₂e a year (" + pct + "% less), and green tariffs are often a similar price.\n\n" +
+        "Hi,\n\nCould we switch our electricity to a 100% renewable tariff?\n\n" + (figures ? figures + "\n" : "") +
         "These suppliers offer them:\n" + list + "\n\nSwitching takes a few minutes online, the new supplier handles everything, and the power never goes off.\n\n" +
         (forApp ? "Thanks,\n" + signName() : tapLink + "Thanks,\n" + (signName() || "[Your name]")),
     };
@@ -9679,7 +9703,7 @@
         : "Someone else chooses your supplier, so your switch is asking them. Here's a message ready to send, with your home's numbers in it" + (ui.energyToken ? ", and a link for them to tap once you've switched." : ".")) +
       "</p>" +
       '<div class="ask-who mt-2" role="radiogroup" aria-label="Who is it to?"><span class="xs fw-700">Who\'s it to?</span>' +
-      [["landlord", "My landlord"], ["home", "Someone at home"]].map(([k, l]) => '<button type="button" class="chip' + (askWho() === k ? " on" : "") + '" role="radio" aria-checked="' + (askWho() === k) + '" data-action="ask-who" data-who="' + k + '">' + l + "</button>").join("") + "</div>" +
+      [["landlord", "My landlord"], ["home", "Someone at home"]].map(([k, l]) => '<button type="button" class="chip' + (askWho() === k ? " on" : "") + '" role="radio" aria-checked="' + (askWho() === k) + '" data-action="ask-who" data-who="' + k + '">' + l + "</button>").join("") + "</div>" + askAreaRow() +
       energyAskButtons() + "</div>"
     );
   }
@@ -9693,7 +9717,7 @@
     const tile = (attrs, ic, label) => '<a class="send-tile" ' + attrs + ">" + ic + "<span>" + label + "</span></a>";
     const MAIL = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     const CHAT = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z"/></svg>';
-    return (
+    return askAreaRow() + (
       '<a class="send-main" href="' + esc(href) + '" data-action="energy-asked">' + MAIL + (asked ? "Email them again" : "Email them") + "</a>" +
       '<div class="send-grid">' +
       tile('href="' + esc(gmailLink(m)) + '" target="_blank" rel="noopener" data-action="energy-asked" data-mail="gmail"', mark("#EA4335", "G"), "Gmail") +
@@ -9770,7 +9794,7 @@
       return wrap(
         '<p class="sm">Tell us who you\'re with and roughly where, and we\'ll compare prices for your home.</p>' +
         '<form id="tariff-form" class="tc-form"><label class="xs fw-700" for="tc-sup">Your supplier</label><select class="input" id="tc-sup" required><option value="">Choose…</option>' +
-        TARIFF_SUPPLIERS.map((s) => "<option" + (s === (ui.tariffSup || st.supplier) ? " selected" : "") + ">" + s + "</option>").join("") + "</select>" +
+        TARIFF_SUPPLIERS.map((s) => '<option value="' + s + '"' + (s === (ui.tariffSup || st.supplier) ? " selected" : "") + ">" + (s === "Another supplier" ? "Another, or not sure" : s) + "</option>").join("") + "</select>" +
         (failed
           ? '<label class="xs fw-700" for="tc-reg">Your region</label><select class="input" id="tc-reg" required><option value="">Choose…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select>"
           : '<label class="xs fw-700" for="tc-pc">First half of your postcode</label><input class="input" id="tc-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(ui.tariffPc != null ? ui.tariffPc : area) + '" required />') +
