@@ -10649,7 +10649,9 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 .tc-who .link-btn { min-height: 40px; padding: 0 6px; }
 .tc-stage { position: relative; margin-top: 8px; aspect-ratio: 640 / 250; border-radius: 16px; overflow: hidden; isolation: isolate; }
 .tc-scene { display: block; width: 100%; height: 100%; }
-.tc-g { opacity: 0; transition: opacity 1.2s ease; }
+/* The green scene sweeps across with the power, rather than fading: a fade
+   from brown to blue passes through a dull grey. */
+.tc-g { clip-path: inset(0 100% 0 0); transition: clip-path 1.3s cubic-bezier(0.45, 0, 0.25, 1); }
 .tc-sun { opacity: 0.35; transform: translateY(26px); transition: opacity 1.2s ease, transform 1.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .tc-dirty { transition: opacity 0.9s ease, transform 1.2s cubic-bezier(0.5, 0, 0.7, 0.4); }
 .tc-clean { opacity: 0; transform: translateY(70px); transition: opacity 0.7s ease, transform 1.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -10659,7 +10661,7 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 @keyframes tcSpin { to { transform: rotate(360deg); } }
 .tc-flow { stroke: #ffd98a; stroke-width: 3.4; stroke-linecap: round; stroke-dasharray: 2 20; animation: tcFlow 1.5s linear infinite; }
 @keyframes tcFlow { to { stroke-dashoffset: -22; } }
-[data-side="green"] .tc-g { opacity: 1; }
+[data-side="green"] .tc-g { clip-path: inset(0 0 0 0); }
 [data-side="green"] .tc-sun { opacity: 1; transform: none; }
 [data-side="green"] .tc-dirty { opacity: 0; transform: translateY(60px); }
 [data-side="green"] .tc-clean { opacity: 1; transform: none; transition-delay: 0.25s; }
@@ -10838,3 +10840,20 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
   .hs-heat, .hp-puff, .hp-fan, .hp-air { animation: none; }
   .mv *, .mv, .hs-stage *, .hp-stage * { transition: none !important; }
 }
+
+/* Pop-ups that animate: no live blur behind them, solid cards, and pictures
+   that keep a layer of their own. Otherwise the browser rebuilds the layers
+   around them while they move, and the background shifts, then snaps back. */
+.sheet-backdrop:has(#tariff-card, #hp-card, #hs-card, .ul-list) { background: rgba(46, 42, 34, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sheet:has(#tariff-card, #hp-card, #hs-card, .ul-list) { isolation: isolate; }
+.sheet:has(#tariff-card, #hp-card, #hs-card, .ul-list) .sheet-panel, .act-page .tc { background: #fdf9f0; animation: none; }
+.ul-i { background: #fdf9f0; }
+.tc-stage, .hs-stage, .mv { contain: layout paint; transform: translateZ(0); }
+.tc-m i { contain: paint; transform: translateZ(0); }
+.tc-m i::after { will-change: transform; }
+@media (prefers-color-scheme: dark) {
+  .sheet-backdrop:has(#tariff-card, #hp-card, #hs-card, .ul-list) { background: rgba(0, 0, 0, 0.6); }
+  .sheet:has(#tariff-card, #hp-card, #hs-card, .ul-list) .sheet-panel, .act-page .tc, .ul-i { background: #302b21; }
+}
+.hp-warm, .hp-boiler, .hp-pump, .hp-air, .hp-caps span, .tc-dirty, .tc-clean, .tc-sun { will-change: opacity, transform; }
+.hp-b { will-change: transform, opacity; }
