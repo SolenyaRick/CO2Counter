@@ -6250,8 +6250,8 @@
   const HB_LEVELS = [[0, "Seed"], [1, "Sprout"], [3, "Sapling"], [5, "Tree"], [7, "Forest"]];
   // Each Act wears the colour of its part of life (money, home, food,
   // travel), the same as on Results; tracking, voting and motivating take
-  // the palette's other slots. Energy uses a deeper step to carry white icons.
-  const HB_COL = { 1: "var(--cat-banking)", 2: "var(--cat-energy-deep)", 3: "var(--cat-meals)", 4: "var(--cat-commute)", 5: "var(--cat-track)", 6: "var(--cat-pets)", 7: "var(--cat-flights)" };
+  // the palette's other slots. White text goes on --cs, the deeper step.
+  const HB_COL = { 1: "var(--e-banking)", 2: "var(--e-energy)", 3: "var(--e-meals)", 4: "var(--e-commute)", 5: "var(--e-water)", 6: "var(--e-pets)", 7: "var(--e-flights)" };
   const HB_BADGE = { 1: "Clean money", 2: "Renewable home", 3: "Plant power", 4: "Green miles", 5: "First measure", 6: "Your voice", 7: "Team builder" };
   const HB_WHY = {
     1: "Your savings get lent out. Move them and they fund homes and wind farms, not oil.",
@@ -7111,7 +7111,7 @@
       ? '<section class="hb3-spot" aria-label="Start here"><span class="hb3-k">Start here</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_CHART, 26) + '</span><div class="min0"><b class="display">Take the survey</b><span>Acts 1 to 5 tick themselves from it</span></div></div>' +
         '<button type="button" class="hb3-go" data-action="start-survey">Let\'s go ' + icon("arrowRight") + "</button></section>"
       : best
-        ? '<section class="hb3-spot" aria-label="Your next best act"><span class="hb3-k">Your next best act</span><div class="hb3-spot-main"><span class="hb3-spot-ic" style="background:' + HB_COL[best.n] + '">' + svgPath(best.icon, 26) + '</span><div class="min0"><b class="display">' + esc(best.name) + "</b><span>" +
+        ? '<section class="hb3-spot" aria-label="Your next best act"><span class="hb3-k">Your next best act</span><div class="hb3-spot-main"><span class="hb3-spot-ic" style="background:color-mix(in srgb, ' + HB_COL[best.n] + ' 62%, #000)">' + svgPath(best.icon, 26) + '</span><div class="min0"><b class="display">' + esc(best.name) + "</b><span>" +
           (shows(best) ? "−" + kgFmt(best.save) + " kg a year to bank" : "Act " + best.n + " · ready when you are") + "</span></div></div>" +
           '<button type="button" class="hb3-go" data-action="hb-go" data-n="' + best.n + '">Let\'s do it ' + icon("arrowRight") + "</button></section>"
         : '<section class="hb3-spot" aria-label="All done"><span class="hb3-k">Forest level</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_STAR, 26) + '</span><div class="min0"><b class="display">All seven done</b><span>Keep measuring to keep your line falling</span></div></div></section>';

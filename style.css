@@ -10376,9 +10376,23 @@ body::before, body::after { display: none; }
 .hb-start + .a3-cols { margin-top: 24px; }
 
 /* ---------- Inside each of the 7 Acts ---------- */
-/* --cs: the Act's colour, deep enough for small white text */
-.hb3 .hb-item, .hbf-body { --cs: color-mix(in srgb, var(--c) 72%, #17241a); }
-.hb3 .hb-acc[open] > summary.hb3-tile { background: linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 48%, #10190D)); }
+/* The Acts wear the Results colours (--e-*). --cs is the same colour, deep
+   enough for small white text; --ct is for small coloured text on a card. */
+.hb3 .hb-item, .hbf-body, .dh-li, .pl-row, .hq-q, .hq-peek li { --cs: color-mix(in srgb, var(--c) 58%, #000); --ct: var(--cs); }
+@media (prefers-color-scheme: dark) { .hb3 .hb-item, .hbf-body, .dh-li, .pl-row, .hq-q, .hq-peek li { --cs: color-mix(in srgb, var(--c) 50%, #000); --ct: color-mix(in srgb, var(--c) 72%, #fff); } }
+.dh-act, .dh-plan, .pk-kg, .hq-area, .hq-kg { color: var(--ct); }
+.dh-ic, .hq-peek li { color: var(--ct); }
+.dh-h.on .dh-ic, .pl-row.on .dh-ic, .pl-row.done .dh-ic, .hq-ic { background: var(--cs); color: #fff; }
+.dh-h.on .dh-tick, .pl-row.on .dh-tick, .pl-row.done .dh-tick { background: var(--cs); border-color: var(--cs); }
+.hb3 .hb3-tile .hb-node, .hbf-ic, .hbf-nextbar .hbf-ic { background: color-mix(in srgb, var(--c) 18%, #FFFCF5); color: color-mix(in srgb, var(--c) 62%, #17241a); }
+@media (prefers-color-scheme: dark) {
+  .hb3 .hb3-tile .hb-node, .hbf-ic, .hbf-nextbar .hbf-ic { background: color-mix(in srgb, var(--c) 22%, #1c241d); color: var(--c); }
+  .hb3 .hb-mini figcaption, .hb3 .hb3-reallab span { color: #c6c2b8; }
+  .hb3-badges li.got small { color: #e8c88a; }
+}
+.hb3 .hb-acc[open] > summary.hb3-tile { background: radial-gradient(46% 150% at 100% 0%, color-mix(in srgb, var(--c) 90%, transparent), transparent 78%), linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 48%, #000)); }
+.hb3-bub.real { background: var(--cs); box-shadow: none; }
+.hb3-bub.now { background: #AA5A34; box-shadow: none; }
 .hb3 .hb-acc[open] > summary .hb-node { color: #FFFCF5; background: rgba(255, 252, 245, 0.16); }
 .hb3 .hb-acc[open] .hb3-actn, .hb3 .hb-acc[open] > summary .hb-sub { color: rgba(255, 252, 245, 0.9); }
 .hb3 .hb-acc[open] > summary .hb-name { text-wrap: balance; }
@@ -10489,3 +10503,4 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px #2F4A2B; }
   .hb3 .hb-acc[open] > summary .hb-node { color: #FFFCF5; }
 }
 @media (prefers-reduced-motion: reduce) { .hb3 .hb-offer, .hb3 .hb-offer:hover, .hb3 .hb-offer:active, .act-more a:active { transform: none; } }
+@media (prefers-color-scheme: dark) { .hb3 .hb-acc[open] > summary.hb3-tile { background: radial-gradient(42% 140% at 100% 0%, color-mix(in srgb, var(--c) 62%, transparent), transparent 78%), linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 40%, #000)); } }
