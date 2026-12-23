@@ -5108,7 +5108,7 @@
             '<span class="num-badge' + (k === 0 && !done && !na ? " lead" : "") + '">' + (done ? icon("check") : k + 1) + "</span>" +
             '<div class="min0"><h3 class="todo-title display">' + esc(s.heading) + (tag ? " " + tag : "") + "</h3>" +
             '<p class="todo-body">' + esc(s.body) + "</p>" + sectionTeaser(s) +
-            (i === guideIndex(cat) && !na && !done ? '<span class="todo-guide">Step-by-step guide inside ' + icon("arrowRight") + "</span>" : "") + "</div>" +
+            (cat === "energy" ? '<span class="todo-guide">See it in action ' + icon("arrowRight") + "</span>" : i === guideIndex(cat) && !na && !done ? '<span class="todo-guide">Step-by-step guide inside ' + icon("arrowRight") + "</span>" : "") + "</div>" +
             '<span class="todo-more">' + icon("chevronRight") + "</span></li>"
           );
         })
@@ -9391,12 +9391,16 @@
     else if (s.dynamicKey === "switchAccount") body = switchSheet();
     else if (s.dynamicKey === "savingsPensions") body = pensionSheet();
     else if (s.dynamicKey === "greenTariff") body = greenTariffSheet();
+    else if (s.dynamicKey === "useLess") body = useLessSheet();
+    else if (s.dynamicKey === "insulate") body = insulateSheet();
+    else if (s.dynamicKey === "heatPump") body = heatPumpSheet();
     else if (s.dynamicKey === "evCharging") body = evChargingSheet();
     else if (s.dynamicKey === "cheeseDairy") body = cheeseSheet();
     else body = "";
     // The biggest step carries the guide: comparison (unless the step has
     // its own), what the saving looks like, and how to do it.
-    if (index === guideIndex(cat) && !sectionNA(cat, s)) body += guideSheet(cat, !s.dynamicKey || cat === "banking");
+    // Home energy's steps each say it all themselves.
+    if (cat !== "energy" && index === guideIndex(cat) && !sectionNA(cat, s)) body += guideSheet(cat, !s.dynamicKey || cat === "banking");
 
     modalRoot.innerHTML = glyphify(fillTokens(
       '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet" style="--c:' + CAT_VAR(cat) + ";--ct:" + CAT_TILE(cat) + '" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
@@ -9406,7 +9410,7 @@
             "</div>"
           : "") +
         '<div class="sheet-body"><div class="sheet-head"><span class="cat-badge sheet-icon">' + ex.icon + '</span><div class="min0"><h2 id="sheet-title" class="display">' + esc(s.heading) + "</h2>" +
-        (habits[index] && s.dynamicKey !== "evCharging" ? '<p class="sheet-habit">Pairs with habit: ' + esc(habits[index].label) + "</p>" : "") + "</div>" +
+        (habits[index] && cat !== "energy" && s.dynamicKey !== "evCharging" ? '<p class="sheet-habit">Pairs with habit: ' + esc(habits[index].label) + "</p>" : "") + "</div>" +
         '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" +
         '<p class="sheet-lede">' + esc(s.body) + "</p>" + body +
         (shown.length > 1
@@ -9421,7 +9425,7 @@
     // Keep the open step's tab in view in the sideways-scrolling strip.
     const tab = modalRoot.querySelector(".sheet-tabs .on");
     if (tab) tab.parentNode.scrollLeft = tab.offsetLeft - 16;
-    tariffPlay();
+    sheetPlay();
   }
 
   // ---------- pop-up sheets (Glass v2) ----------
@@ -9786,56 +9790,180 @@
     '<g fill="none" stroke="#4a463c" stroke-width="2.5"><path d="M268 196l12-76 12 76M264 134h32M268 148h24M400 194l12-76 12 76M396 132h32M400 146h24"/></g>' +
     '<path d="M196 142q40 16 84-8 66 26 132-2 40 24 92 22" fill="none" stroke="#4a463c" stroke-width="1.6"/><path class="tc-flow" d="M196 142q40 16 84-8 66 26 132-2 40 24 92 22" fill="none"/>' +
     '<g><path d="M496 196v-44h84v44z" fill="#f4ead2"/><path d="M484 154l54-36 54 36z" fill="#2f5d3a"/><path d="M530 196v-28h17v28z" fill="#2f5d3a"/><path d="M505 164h15v14h-15zM557 164h15v14h-15z" fill="#ffd98a"/></g></svg>';
+  // One comparison: a picture, a switch, one or two meters and a verdict.
+  const tcMeter = (id, label, a, b, colour) => {
+    const max = Math.max(a, b, 1e-9);
+    return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + tcVal(id, a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>';
+  };
+  const tcVal = (id, v) => (id === "cost" ? tcMoney(v) : kgFmt(v) + " kg");
+  const tcSeg = (a, b) =>
+    '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">' + a + '</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">' + b + "</button></div>";
+  const fold = (title, inner, cls) => '<details class="sf' + (cls ? " " + cls : "") + '"><summary>' + title + icon("chevronDown") + "</summary><div>" + inner + "</div></details>";
   function tariffCard() {
     const P = D.ENERGY_PRICES, st = tariffSaved(), area = lsGet(KEY_GRID_AREA, ""), e = survey.energy || {};
-    const wrap = (inner, cls) => '<section class="sheet-panel tc' + (cls ? " " + cls : "") + '" id="tariff-card" aria-labelledby="tc-h"><h3 id="tc-h" class="display">What would a green tariff cost you?</h3>' + inner + "</section>";
-    const ready = st.supplier && P.regions[st.region];
-    if (!ready || ui.tariffEdit) {
+    const wrap = (inner) => '<section class="sheet-panel tc" id="tariff-card" aria-label="A standard tariff against a green one">' + inner + "</section>";
+    if (ui.tariffEdit) {
       const failed = ui.tariffMsg === "pick";
       return wrap(
-        '<p class="sm">Tell us who you\'re with and roughly where, and we\'ll compare prices for your home.</p>' +
+        '<h3 id="tc-h" class="display">Where are you?</h3>' +
         '<form id="tariff-form" class="tc-form"><label class="xs fw-700" for="tc-sup">Your supplier</label><select class="input" id="tc-sup" required><option value="">Choose…</option>' +
         TARIFF_SUPPLIERS.map((s) => '<option value="' + s + '"' + (s === (ui.tariffSup || st.supplier) ? " selected" : "") + ">" + (s === "Another supplier" ? "Another, or not sure" : s) + "</option>").join("") + "</select>" +
         (failed
           ? '<label class="xs fw-700" for="tc-reg">Your region</label><select class="input" id="tc-reg" required><option value="">Choose…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select>"
           : '<label class="xs fw-700" for="tc-pc">First half of your postcode</label><input class="input" id="tc-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(ui.tariffPc != null ? ui.tariffPc : area) + '" required />') +
-        '<button type="submit" class="btn btn-green"' + (ui.tariffBusy ? " disabled" : "") + ">" + (ui.tariffBusy ? "Finding your prices…" : "Compare prices") + "</button></form>" +
-        (ui.tariffMsg ? '<p class="sm red mt-2" role="alert">' + (failed ? "We couldn't look that area up. Pick your region instead." : esc(ui.tariffMsg)) + "</p>" : "") +
+        (ui.tariffMsg ? '<p class="sm red" role="alert">' + (failed ? "We couldn't look that area up. Pick your region instead." : esc(ui.tariffMsg)) + "</p>" : "") +
+        '<span class="chip-row"><button type="submit" class="btn btn-green"' + (ui.tariffBusy ? " disabled" : "") + ">" + (ui.tariffBusy ? "Finding your prices…" : "Compare prices") + '</button><button type="button" class="btn btn-outline" data-action="tariff-back">Back</button></span></form>' +
         '<p class="xs muted mt-2">Kept on this device. Only the first half of your postcode is sent, to find your region.</p>'
       );
     }
-    const s = tariffSums(st), green = st.supplier === "Good Energy" || st.supplier === "Ecotricity";
-    const change = '<button type="button" class="link-btn xs" data-action="tariff-edit">Change</button>';
-    const who = '<p class="xs muted tc-who">' + esc(st.supplier === "Another supplier" ? "Your supplier" : st.supplier) + " · " + esc(s.reg.name) + " " + change + "</p>";
-    if (green && !s.bill) return wrap(who + '<p class="sm">You may be there already: ' + esc(st.supplier) + "'s electricity is 100% renewable.</p>" + (e.greenTariff ? "" : '<button type="button" class="btn btn-green btn-sm mt-3" data-action="tariff-already">Mark my tariff as green</button>'));
-    const pct = Math.round((1 - s.co2.green / s.co2.std) * 100), cut = s.co2.std - s.co2.green;
+    const ready = st.supplier && P.regions[st.region], s = tariffSums(ready ? st : { region: 0 });
+    const pct = Math.round((1 - s.co2.green / s.co2.std) * 100), cut = s.co2.std - s.co2.green, each = s.hh > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year";
+    const co2 = tcMeter("co2", each, s.co2.std, s.co2.green, "var(--em-600)");
+    // Already there: just what it's doing for them.
+    if (e.greenTariff)
+      return wrap('<div class="tc-stage" data-side="green">' + TC_SCENE + '</div><p id="tc-h" class="tc-v display">You\'re there: ' + kgFmt(cut) + ' kg less a year</p><p class="sm">That\'s ' + pct + "% off your electricity's CO₂e, every year you stay on it.</p>");
+    const greenAlready = ready && (st.supplier === "Good Energy" || st.supplier === "Ecotricity") && !s.bill;
     const month = s.cost ? Math.abs(s.diff) / 12 : 0;
     const verdict = !s.cost ? pct + "% less CO₂e from your electricity"
       : month < 1 ? "About the same price, " + pct + "% less CO₂e"
       : (s.diff > 0 ? "About " : "Save about ") + tcMoney(month) + " a month" + (s.diff > 0 ? " more" : "") + ", " + pct + "% less CO₂e";
-    const meter = (id, label, a, b, f, colour) => {
-      const max = Math.max(a, b, 1e-9);
-      return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + f(a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>';
-    };
+    const uses = "For " + (s.own ? "your " : "a typical home's ") + s.kwh.toLocaleString("en-GB") + " kWh of electricity" + (s.gas && s.cost ? " and " + s.gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year.";
+    const how = s.cost
+      ? '<ul class="tc-notes"><li>' + (s.bill ? "My deal: the " + tcMoney(e.payMonthly) + " a month you pay now." : "Standard: Ofgem's price cap, the most " + (st.supplier === "Another supplier" ? "a supplier" : esc(st.supplier)) + " can charge on a standard tariff. You may pay a little less.") + "</li><li>Green: " + esc(P.green.tariff) + ", backed by UK renewables. Your own supplier may have a renewable tariff at a similar price, so ask.</li>" +
+        "<li>" + uses + " Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit. They can change every three months.</li>" +
+        '<li>Not the whole market: compare quotes first. Sources: <a href="' + P.capUrl + '" target="_blank" rel="noopener">Ofgem</a> and <a href="' + P.green.url + '" target="_blank" rel="noopener">Good Energy</a>, checked 23 December 2026.</li></ul>'
+      : '<ul class="tc-notes"><li>' + uses + "</li><li>The UK grid averages " + D.ELECTRICITY_FACTOR.toFixed(3) + " kg CO₂e per kWh, and wind, solar and hydro " + D.GREEN_ELECTRICITY_FACTOR.toFixed(3) + ".</li></ul>";
     return wrap(
-      who +
-      '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" +
-      '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">' + (s.bill ? "My deal" : "Standard") + '</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
-      '<div class="tc-ms">' +
-      (s.cost ? meter("cost", (s.gas ? "Gas and electricity" : "Electricity") + ", a year", s.cost.std, s.cost.green, tcMoney, "var(--clay)") : "") +
-      meter("co2", s.hh > 1 ? "Your share of electricity CO₂e" : "Electricity CO₂e, a year", s.co2.std, s.co2.green, (v) => kgFmt(v) + " kg", "var(--em-600)") + "</div>" +
-      '<p class="tc-v display">' + verdict + "</p>" +
-      '<p class="sm">' + (s.cost
-        ? "That's " + tcMoney(Math.abs(s.diff)) + " a year " + (s.diff >= 0 ? "more" : "less") + " for the home, and " + kgFmt(cut) + " kg less CO₂e a year" + (s.hh > 1 ? " for each of you" : "") + "."
-        : "Energy prices change every three months and we're updating ours, so check the price with a quote.") + "</p>" +
-      (s.cost
-        ? '<ul class="tc-notes xs"><li>' + (s.bill ? "My deal: the " + tcMoney(e.payMonthly) + " a month you pay now. Leaving a fixed deal early can mean an exit fee, so check your bill." + (s.diff > 120 ? " It may be worth switching when your deal ends instead." : "") + (s.odd ? " <b>That's quite different from what your energy use would usually cost, so check both in your survey.</b>" : "") : "Standard: Ofgem's price cap, the most " + (st.supplier === "Another supplier" ? "a supplier" : esc(st.supplier)) + " can charge on a standard tariff. You may pay a little less, or have a fixed deal.") + "</li><li>Green: " + esc(P.green.tariff) + ", which backs all its electricity with UK renewables. Your own supplier may have a renewable tariff too, sometimes at no extra cost, so ask.</li>" +
-          "<li>Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit, for " + (s.own ? "your " : "a typical home's ") + s.kwh.toLocaleString("en-GB") + " kWh of electricity" + (s.gas ? " and " + s.gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year. They can change every three months. Gas CO₂e stays the same.</li></ul>" +
-          (e.billPayer === "other" ? "" : '<details class="tc-bill"><summary>' + (s.bill ? "Change what I pay" : "On a fixed deal? Add what you pay") + '</summary><form id="tariff-pay" class="tc-rates"><label class="xs fw-700">' + (s.gas ? "Gas and electricity, a month" : "Electricity, a month") + '<span class="tc-u"><span>£</span><input class="input" type="number" inputmode="decimal" min="1" max="3000" step="any" name="pay" value="' + (e.payMonthly || "") + '" required /></span></label>' +
-          '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Compare with this</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">I\'m not on a fixed deal</button>' : "") + "</div></form></details>") +
-          '<p class="xs muted mt-2">Sources: <a href="' + P.capUrl + '" target="_blank" rel="noopener">Ofgem</a> and <a href="' + P.green.url + '" target="_blank" rel="noopener">Good Energy</a>, checked 23 December 2026. Not the whole market: compare quotes before you switch.</p>'
-        : "")
+      '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" + tcSeg(s.bill ? "My deal" : "Standard", "Green tariff") +
+      '<div class="tc-ms">' + (s.cost ? tcMeter("cost", (s.gas ? "Gas and electricity" : "Electricity") + ", a year", s.cost.std, s.cost.green, "var(--clay)") : "") + co2 + "</div>" +
+      '<p id="tc-h" class="tc-v display">' + verdict + "</p>" +
+      (greenAlready ? '<p class="sm">' + esc(st.supplier) + '\'s electricity is already 100% renewable, so you may be there.</p><button type="button" class="btn btn-green btn-sm mt-3" data-action="tariff-already">Mark my tariff as green</button>'
+        : s.bill && s.diff > 120 ? '<p class="sm">Yours is a good deal. It may be worth switching when it ends, and check for an exit fee.</p>'
+        : s.odd ? '<p class="sm">What you pay is quite different from what your energy use would usually cost, so check both in your survey.</p>' : "") +
+      (ready ? "" : s.live ? '<button type="button" class="btn btn-outline tc-open" data-action="tariff-edit">See what it would cost</button>' : "") +
+      '<div class="sf-list">' + fold("How we worked this out", how + (ready ? '<button type="button" class="link-btn xs" data-action="tariff-edit">Change my supplier or area</button>' : "")) +
+      (s.cost && e.billPayer !== "other"
+        ? fold(s.bill ? "Change what I pay" : "On a fixed deal?", '<form id="tariff-pay" class="tc-rates"><label class="xs fw-700">What you pay a month' + (s.gas ? ", gas and electricity" : "") + '<span class="tc-u"><span>£</span><input class="input" type="number" inputmode="decimal" min="1" max="3000" step="any" name="pay" value="' + (e.payMonthly || "") + '" required /></span></label>' +
+          '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Compare with this</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">I\'m not on a fixed deal</button>' : "") + "</div></form>")
+        : "") + "</div>"
     );
+  }
+
+  // ---------- Use less, smartly: a small picture for each ----------
+  // Each plays once as it comes into view, from "before" to "after", and
+  // again when tapped. Then it stays still.
+  const MV = {
+    heating: '<path class="mv-wave" d="M34 40q-5-7 0-14t0-14M50 40q-5-7 0-14t0-14M66 40q-5-7 0-14t0-14"/><g fill="#f4ead2"><rect x="22" y="46" width="56" height="34" rx="4"/></g><path d="M31 46v34M41 46v34M50 46v34M59 46v34M69 46v34" stroke="#cdbf9c" stroke-width="2.500"/><circle cx="97" cy="33" r="17" fill="#fffcf5" stroke="#22382a" stroke-width="2.500"/><g class="mv-dial"><path d="M97 33V21" stroke="#B8653D" stroke-width="3" stroke-linecap="round"/></g><g class="mv-num"><text class="a" x="97" y="68">20°</text><text class="b" x="97" y="68">19°</text></g>',
+    wash30: '<rect x="28" y="14" width="56" height="68" rx="7" fill="#fffcf5" stroke="#22382a" stroke-width="2.500"/><path d="M36 24h16" stroke="#22382a" stroke-width="2.500" stroke-linecap="round"/><circle cx="56" cy="54" r="20" fill="#cfe3e6" stroke="#22382a" stroke-width="2.500"/><g class="mv-drum"><path d="M44 50q6-8 12-2t10-4q4 12-4 18t-16-2z" fill="#B8653D"/><path d="M50 62q8 6 14-2l4 4q-8 8-18 4z" fill="#D9A441"/></g><circle cx="99" cy="26" r="14" class="mv-badge"/><g class="mv-num s"><text class="a" x="99" y="31">40°</text><text class="b" x="99" y="31">30°</text></g>',
+    shower: '<path d="M30 84V24q0-10 10-10t10 10" fill="none" stroke="#22382a" stroke-width="3.500" stroke-linecap="round"/><path d="M38 26h24l4 8H34z" fill="#22382a"/><g class="mv-rain"><path d="M40 42v10M50 42v10M60 42v10M44 60v10M54 60v10"/></g><circle cx="94" cy="44" r="18" fill="#fffcf5" stroke="#d9d2c0" stroke-width="5"/><circle class="mv-ring" cx="94" cy="44" r="18" pathLength="100" transform="rotate(-90 94 44)"/><g class="mv-num s"><text class="a" x="94" y="49">8m</text><text class="b" x="94" y="49">5m</text></g>',
+    standby: '<rect x="20" y="20" width="58" height="38" rx="4" fill="#22382a"/><path d="M40 66h18M49 58v8" stroke="#22382a" stroke-width="3" stroke-linecap="round"/><circle class="mv-led" cx="70" cy="52" r="2.800"/><circle class="mv-glow" cx="70" cy="52" r="8"/><rect x="88" y="34" width="22" height="34" rx="4" fill="#fffcf5" stroke="#22382a" stroke-width="2.500"/><g class="mv-switch"><rect x="94" y="40" width="10" height="11" rx="2"/></g><path d="M78 74q10 8 21-6" fill="none" stroke="#22382a" stroke-width="2.500"/>',
+    led: '<circle class="mv-halo" cx="46" cy="38" r="27"/><path d="M46 16a21 21 0 0 0-11 39v7h22v-7a21 21 0 0 0-11-39z" fill="#fff3c9" stroke="#22382a" stroke-width="2.500"/><path d="M37 68h18M39 74h14" stroke="#22382a" stroke-width="3" stroke-linecap="round"/><path class="mv-fil" d="M40 52V40l6 5 6-5v12"/><rect x="92" y="18" width="12" height="62" rx="6" fill="#d9d2c0"/><rect class="mv-bar" x="92" y="18" width="12" height="62" rx="6"/>',
+  };
+  const mvPic = (k) => '<button type="button" class="mv" data-action="mv-play" data-k="' + k + '" aria-label="Play again"><svg viewBox="0 0 124 96" aria-hidden="true">' + MV[k] + "</svg></button>";
+  // A year of each, from the same daily figures as Daily habits: heating less
+  // in the warmer months, four washes a week, a shower and standby every day.
+  function ulYear(k) {
+    const kg = habitSaving(k).kg, cold = [9, 10, 11, 0, 1, 2, 3].includes(new Date().getMonth());
+    return k === "heating" ? (cold ? kg : kg / 0.3) * 365 * ((7 + 5 * 0.3) / 12) : k === "wash30" ? kg * 4 * 52 : kg * 365;
+  }
+  function useLessSheet() {
+    const picks = (dhSetup() || { picks: [] }).picks, gas = (survey.energy || {}).gasKwh > 30;
+    const row = (k, name, what, habit) => {
+      const kg = habit ? ulYear(habit) : 0, key = "a2:" + habit, on = picks.includes(key);
+      return '<li class="ul-i" data-k="' + k + '">' + mvPic(k) + '<div class="min0"><h3 class="display">' + name + "</h3><p>" + what + "</p>" +
+        (kg >= 1 ? '<span class="ul-kg tnum">About −' + kgFmt(kg) + " kg a year</span>" : "") +
+        (habit
+          ? '<button type="button" class="ul-add' + (on ? " on" : "") + '" data-action="habit-add" data-k="' + key + '" aria-pressed="' + on + '">' + icon(on ? "check" : "plus") + (on ? "On your daily habits" : "Add to daily habits") + "</button>"
+          : '<span class="ul-once">A one-off: swap each bulb as it goes</span>') + "</div></li>";
+    };
+    return '<ul class="ul-list">' +
+      row("heating", "Turn it down a degree", gas ? "Cuts the gas you use for heating by up to a tenth." : "Cuts the energy you use for heating by up to a tenth.", "heating") +
+      row("wash30", "Wash at 30°, then line-dry", "Most of a wash's energy goes on heating the water.", "wash30") +
+      row("shower", "Five-minute showers", "Three minutes less means about 24 litres less hot water.", "shower") +
+      row("standby", "Off at the wall", "TVs, consoles and chargers use power while they wait.", "standby") +
+      row("led", "Switch to LED bulbs", "The same light for about a quarter of the power, or less.", "") +
+      '</ul><p class="sm red" id="ul-msg" role="status"></p><a class="btn btn-green ul-go" href="#/habits" data-action="close-and-go">See my daily habits ' + icon("arrowRight") + "</a>" +
+      '<div class="sf-list">' + fold("How we worked this out", '<ul class="tc-notes"><li>' + ["heating", "wash30", "shower", "standby"].map((k) => habitSaving(k)).filter((x) => x.kg > 0).map((x) => esc(x.how)).join("</li><li>") + "</li><li>Over a year: heating mostly in the colder months, four washes a week, and a shower and standby every day.</li></ul>") + "</div>";
+  }
+
+  // ---------- Insulate: see the heat stay in ----------
+  function insulateSheet() {
+    const e = survey.energy || {}, hh = Math.max(1, e.household || 1), tenth = (12 * (e.gasKwh || 0) * D.GAS_FACTOR * 0.1) / hh;
+    const heat = (cls, d) => '<path class="hs-heat ' + cls + '" d="' + d + '"/>';
+    const scene =
+      '<svg class="hs" viewBox="0 0 640 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="hsSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c3d1"/><stop offset="1" stop-color="#e6ebe3"/></linearGradient></defs><rect width="640" height="300" fill="url(#hsSky)"/><path d="M0 252q160-14 330-4t310-6v58H0z" fill="#7fa06f"/>' +
+      '<g transform="translate(126 6)"><rect class="hs-room" x="200" y="140" width="240" height="116"/><path class="hs-loft" d="M178 140 320 52l142 88z"/>' +
+      '<path class="hs-fit loft" d="M212 134h216l-24-15H236z"/><g class="hs-fit walls"><rect x="194" y="140" width="13" height="116"/><rect x="433" y="140" width="13" height="116"/></g>' +
+      '<path d="M178 140 320 52l142 88" fill="none" stroke="#2f5d3a" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/><path d="M200 140v116M440 140v116" stroke="#8a5a3c" stroke-width="6"/><path d="M192 256h256" stroke="#5b4a35" stroke-width="6" stroke-linecap="round"/>' +
+      '<rect x="236" y="168" width="62" height="46" rx="3" fill="#cfe3e6" stroke="#fffcf5" stroke-width="6"/><path d="M267 168v46" stroke="#fffcf5" stroke-width="4"/><rect x="346" y="176" width="46" height="80" fill="#2f5d3a"/><circle cx="384" cy="218" r="3.500" fill="#ffd98a"/>' +
+      '<g class="hs-fit draughts"><rect x="233" y="165" width="68" height="52" rx="4"/><path d="M346 256v-80h46v80"/></g>' +
+      heat("loft", "M270 74q-10-13 0-26t0-26M320 48q-10-13 0-26t0-20M370 74q-10-13 0-26t0-26") + heat("walls", "M184 160q-13-10-26 0t-26 0M184 226q-13-10-26 0t-26 0M456 160q13-10 26 0t26 0M456 206q13-10 26 0t26 0") + heat("draughts", "M224 180q-10-7-20 0t-20 0M405 236q10-7 20 0t20 0") + "</g></svg>";
+    return '<section class="sheet-panel hs-card" id="hs-card"><div class="hs-stage" data-fit="">' + scene + '<span class="hs-chip"><b class="display tnum" data-n="0">£0</b> a year kept in</span></div>' +
+      '<ul class="hs-list">' + D.HOME_FIXES.map((f, i) =>
+        '<li><button type="button" class="hs-fix" data-action="hs-fit" data-k="' + f.key + '" aria-pressed="false"><span class="hs-n display">' + (i + 1) + '</span><span class="min0"><b class="display">' + f.name + "</b><span>" + f.what + '</span><span class="hs-tags"><em>Saves about £' + f.save + " a year</em> · about £" + f.cost.toLocaleString("en-GB") + " " + f.costNote + ". " + f.who + ".</span></span><span class=\"hs-tick\" aria-hidden=\"true\">" + icon("check") + "</span></button></li>").join("") + "</ul>" +
+      (tenth >= 5 ? '<p class="sm hs-you">For you, every tenth off your gas is about <b>' + kgFmt(tenth) + " kg CO₂e a year</b>.</p>" : "") +
+      '<div class="sf-list">' + fold("Before you start", '<ul class="tc-notes"><li>Don\'t block air bricks, extractor fans, trickle vents or a boiler\'s flue: your home needs fresh air.</li><li>Fix any damp first, and get cavity walls checked. They don\'t suit every home, such as ones that get heavy driving rain.</li><li>If money\'s tight, ask your energy supplier or council about insulation grants.</li></ul>') +
+      fold("How we worked this out", '<ul class="tc-notes"><li>Energy Saving Trust figures for a typical gas-heated three-bed semi with none of it done yet, at July 2026 fuel prices. Yours will differ, and doing them together can save a little less than the sum.</li></ul>') + "</div></section>";
+  }
+
+  // ---------- Heat pumps: one unit in, nearly three out ----------
+  function heatPumpSheet() {
+    const e = survey.energy || {}, P = D.ENERGY_PRICES, own = Number(e.gasKwh) > 30, gas = own ? 12 * e.gasKwh : P.typicalKwh.gas, hh = own ? Math.max(1, e.household || 1) : 1;
+    const elec = (gas * D.HEAT_PUMP.boiler) / D.HEAT_PUMP.spf, ef = e.greenTariff ? D.GREEN_ELECTRICITY_FACTOR : D.ELECTRICITY_FACTOR;
+    const a = (gas * D.GAS_FACTOR) / hh, b = (elec * ef) / hh, live = ukDay(new Date()) <= P.to, reg = P.regions[tariffSaved().region] || null;
+    const cap = reg ? reg.cap : [32.69, 54.77, 10.96, 29.65], ca = (cap[2] * gas) / 100, cb = (cap[0] * elec) / 100, d = (cb - ca - cap[3] * 3.65) / 12;
+    const block = (x, y, cls, i) => '<g transform="translate(' + x + " " + y + ')"><rect class="hp-b ' + cls + '" style="--i:' + i + '" width="44" height="30" rx="6"/></g>';
+    const scene =
+      '<svg class="hp" viewBox="0 16 620 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="640" height="260" fill="#dfe7e2"/><g class="hp-warm"><rect width="640" height="260" fill="#f6ecd4"/></g><path d="M0 216h640v44H0z" fill="#7fa06f"/>' +
+      '<path d="M330 104 460 34l130 70z" fill="#2f5d3a"/><rect x="350" y="104" width="220" height="112" fill="#f4ead2"/><rect class="hp-glow" x="350" y="104" width="220" height="112"/>' +
+      '<g class="hp-boiler"><rect x="232" y="124" width="58" height="82" rx="6" fill="#fffcf5" stroke="#4a463c" stroke-width="3"/><path class="hp-flame" d="M261 192c-13-2-15-17-5-27 1 7 5 7 5 0 11 9 13 25 0 27z"/><path d="M261 124v-26" stroke="#4a463c" stroke-width="8"/>' + [0, 1.1, 2.2].map((s) => '<circle class="hp-puff" cx="261" cy="92" r="9" style="animation-delay:-' + s + 's"/>').join("") + "</g>" +
+      '<g class="hp-pump"><rect x="214" y="138" width="94" height="68" rx="8" fill="#fffcf5" stroke="#4a463c" stroke-width="3"/><circle cx="261" cy="172" r="25" fill="#e4eee9" stroke="#4a463c" stroke-width="2.500"/><g transform="translate(261 172)"><g class="hp-fan">' + [0, 120, 240].map((x) => '<path d="M0 0q9-9 3-21-12 3-3 21z" fill="#2f5d3a" transform="rotate(' + x + ')"/>').join("") + "</g></g></g>" +
+      '<path class="hp-air" d="M20 132q40-14 80 0t84 6M10 168q46-14 90 0t92 2M20 204q40-12 80 0t84-4"/>' +
+      '<path d="M308 176h42" stroke="#B8653D" stroke-width="7"/>' +
+      block(378, 172, "h1", 0) + block(438, 172, "h2", 1) + block(498, 172, "h3", 2) +
+      '</svg>';
+    return '<section class="sheet-panel tc" id="hp-card" aria-label="A gas boiler against a heat pump"><div class="tc-stage hp-stage" data-side="std">' + scene + "</div>" + tcSeg("Gas boiler", "Heat pump") + '<p class="hp-caps"><span class="a">1 unit of gas in, <b>0.9 of heat</b> out</span><span class="b">1 unit of electricity in, <b>2.8 of heat</b> out</span></p>' +
+      '<div class="tc-ms">' + tcMeter("co2", hh > 1 ? "Your share of heating CO₂e" : "Heating CO₂e, a year", a, b, "var(--em-600)") + "</div>" +
+      '<p class="tc-v display">' + Math.round((1 - b / a) * 100) + "% less CO₂e, about " + kgFmt(a - b) + " kg a year</p>" +
+      '<p class="sm">' + (own ? "" : "For a typical gas-heated home, as there's no gas in your answers. ") + (live ? "Running it costs about " + (Math.abs(d) < 5 ? "the same as your boiler" : tcMoney(Math.abs(d)) + " a month " + (d < 0 ? "less" : "more")) + " at January's prices, once you've no gas supply to pay for." : "Running costs are similar to a boiler's on many tariffs.") + "</p>" +
+      '<a class="btn btn-green tc-open" href="https://www.gov.uk/apply-boiler-upgrade-scheme" target="_blank" rel="noopener">Check the £7,500 grant ' + icon("link") + "</a>" +
+      '<div class="sf-list">' + fold("When to do it", '<ul class="tc-notes"><li>Plan it before your boiler breaks, so you\'re not choosing in a hurry.</li><li>Draughts and loft insulation first: a home that holds its heat needs a smaller pump.</li><li>The £7,500 is for England and Wales. Scotland has its own grant and loan, through Home Energy Scotland.</li><li>If you rent, this one\'s for your landlord.</li></ul>') +
+      fold("How we worked this out", '<ul class="tc-notes"><li>' + (own ? "Your home's " : "A typical home's ") + Math.round(gas).toLocaleString("en-GB") + " kWh of gas a year, treated as all for heat and hot water. A boiler turns about 90% of it into heat.</li><li>2.8 units of heat for each unit of electricity is the middle result from 742 heat pumps in British homes (Energy Systems Catapult).</li><li>" + (e.greenTariff ? "On your green tariff." : "On today's UK grid. On a green tariff it would be about " + Math.round((1 - (elec * D.GREEN_ELECTRICITY_FACTOR) / hh / a) * 100) + "% less.") + "</li>" + (live ? "<li>Costs use Ofgem's January 2027 price cap" + (reg ? " for " + esc(reg.name) : ", averaged across Britain") + ".</li>" : "") + "</ul>") + "</div></section>";
+  }
+  // Starts whatever this sheet has to show, once it's on screen.
+  let mvObs = null, hsTimers = [];
+  function sheetPlay() {
+    if (mvObs) mvObs.disconnect();
+    hsTimers.forEach(clearTimeout);
+    hsTimers = [];
+    tariffPlay();
+    const pics = [...modalRoot.querySelectorAll(".mv")], hs = document.getElementById("hs-card"), still = reducedMotion() || !("IntersectionObserver" in window);
+    if (hs) {
+      const all = D.HOME_FIXES.map((f) => f.key);
+      if (still) all.forEach((k) => hsFit(k, true, true));
+      else all.forEach((k, i) => hsTimers.push(setTimeout(() => hsFit(k, true), 1300 + i * 1300)));
+    }
+    if (still) return pics.forEach((p) => p.classList.add("go"));
+    if (!pics.length) return;
+    let n = 0;
+    mvObs = new IntersectionObserver((es) => es.filter((x) => x.isIntersecting).forEach((x) => {
+      mvObs.unobserve(x.target);
+      setTimeout(() => x.target.classList.add("go"), 500 + 450 * (n++ % 3));
+    }), { threshold: 0.7 });
+    pics.forEach((p) => mvObs.observe(p));
+  }
+  function hsFit(k, on, now) {
+    const card = document.getElementById("hs-card"), stage = card && card.querySelector(".hs-stage"), b = card && card.querySelector('.hs-fix[data-k="' + k + '"]');
+    if (!stage) return;
+    const set = new Set(stage.dataset.fit.split(" ").filter(Boolean));
+    if (on) set.add(k); else set.delete(k);
+    stage.dataset.fit = [...set].join(" ");
+    b.setAttribute("aria-pressed", on);
+    const el = stage.querySelector(".hs-chip b"), to = D.HOME_FIXES.filter((f) => set.has(f.key)).reduce((s, f) => s + f.save, 0), from = Number(el.dataset.n) || 0, id = (el._run = (el._run || 0) + 1), t0 = performance.now();
+    const put = (v) => { el.dataset.n = v; el.textContent = "£" + Math.round(v); };
+    if (now || reducedMotion()) return put(to);
+    const tick = (t) => { if (el._run !== id || !el.isConnected) return; const q = Math.min(1, Math.max(0, (t - t0) / 700)); put(from + (to - from) * (1 - Math.pow(1 - q, 3))); if (q < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
   }
   // The animation on its own page, for whoever gets the switch request: the
   // home's yearly use and region are in the link, after the #, so they're
@@ -9865,14 +9993,14 @@
   }
   let tcObs = null, tcTimer = 0;
   function tariffSide(side, now) {
-    const el = document.getElementById("tariff-card"), stage = el && el.querySelector(".tc-stage");
+    const el = document.getElementById("tariff-card") || document.getElementById("hp-card"), stage = el && el.querySelector(".tc-stage");
     if (!stage) return;
     stage.dataset.side = side;
     el.classList.toggle("is-green", side === "green");
     el.querySelectorAll(".tc-seg button").forEach((b) => { const on = b.dataset.side === side; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
     el.querySelectorAll("[data-tc]").forEach((b) => {
       const to = Number(b.dataset[side === "green" ? "b" : "a"]), from = Number(b.dataset.at || b.dataset.a), t0 = performance.now(), id = (b._run = (b._run || 0) + 1);
-      const put = (v) => { b.dataset.at = v; b.textContent = b.dataset.tc === "cost" ? tcMoney(v) : kgFmt(v) + " kg"; };
+      const put = (v) => { b.dataset.at = v; b.textContent = tcVal(b.dataset.tc, v); };
       if (now || reducedMotion()) return put(to);
       const tick = (t) => {
         if (b._run !== id || !b.isConnected) return;
@@ -9887,7 +10015,7 @@
   function tariffPlay() {
     if (tcObs) tcObs.disconnect();
     clearTimeout(tcTimer);
-    const stage = document.querySelector("#tariff-card .tc-stage");
+    const stage = document.querySelector("#tariff-card .tc-seg, #hp-card .tc-seg") && document.querySelector("#tariff-card .tc-stage, #hp-card .tc-stage");
     if (!stage) return;
     if (reducedMotion() || !("IntersectionObserver" in window)) return tariffSide("green", true);
     tcObs = new IntersectionObserver((es) => {
@@ -9969,29 +10097,11 @@
   }
   function greenTariffSheet() {
     const e = survey.energy || {};
-    const hh = Math.max(1, e.household || 1);
-    const year = (f) => (12 * (e.electricityKwh || 0) * f) / hh;
-    const std = year(D.ELECTRICITY_FACTOR);
-    const green = year(D.GREEN_ELECTRICITY_FACTOR);
-    const max = Math.max(1, std);
-    let html = panel(
-      "Your electricity for a year, kg CO₂e",
-      '<ul class="sbars">' +
-        sheetBar("Standard tariff" + (e.greenTariff ? "" : " (yours)"), std, max, "var(--clay)", { text: kgFmt(std) + " kg", mine: !e.greenTariff }) +
-        sheetBar("Green tariff" + (e.greenTariff ? " (yours)" : ""), green, max, "var(--em-600)", { text: kgFmt(green) + " kg", mine: !!e.greenTariff }) +
-        "</ul>" +
-        '<p class="xs muted mt-2">' + kgFmt(e.electricityKwh || 0) + " kWh a month" + (hh > 1 ? ", your share of " + hh : "") + ". Grid " + D.ELECTRICITY_FACTOR + " kg per kWh, renewable " + D.GREEN_ELECTRICITY_FACTOR + ".</p>",
-      e.greenTariff ? chipBig("Already saving " + kgFmt(std - green) + " kg") : chipBig("Switching saves " + kgFmt(std - green) + " kg")
-    );
-    if (!e.greenTariff) html += tariffCard();
-    if (asksBillPayer(survey)) return html + panel("Ask whoever chooses your supplier", energyAskBox());
-    const links = linksFor("energy");
-    if (links)
-      html += panel(
-        e.greenTariff ? "Renewable suppliers, if you move again" : "Renewable suppliers to look at",
-        linkChips("energy", 0, "popup") + '<p class="xs muted mt-2">Switching takes a few minutes, your new supplier handles it, and your power never cuts out.</p>'
-      );
-    return html;
+    let html = tariffCard();
+    if (e.greenTariff) return html;
+    if (asksBillPayer(survey)) return html + panel("Next: ask whoever chooses your supplier", energyAskBox());
+    return html + '<section class="sheet-panel gt-next"><h3 class="display">Ready to switch?</h3><p class="sm">Get a quote, sign up, and your new supplier does the rest in about 5 working days. The power never goes off.</p>' + linkChips("energy", 0, "popup") +
+      '<button type="button" class="btn btn-outline btn-sm mt-3" data-action="tariff-already">' + icon("check") + "I've switched</button></section>";
   }
 
   // Cheese and dairy: kilo for kilo against meat, what dropping cheese, milk
@@ -14646,6 +14756,22 @@
       }
     },
     "tariff-open": () => openTariffSheet(),
+    "tariff-back": () => { Object.assign(ui, { tariffEdit: false, tariffMsg: "" }); paintTariff("#tc-h"); },
+    "mv-play": (el) => { el.classList.add("rw"); el.classList.remove("go"); setTimeout(() => { el.classList.remove("rw"); el.classList.add("go"); }, 450); },
+    "hs-fit": (el) => { hsTimers.forEach(clearTimeout); hsTimers = []; hsFit(el.dataset.k, el.getAttribute("aria-pressed") !== "true"); },
+    // Adds or takes off one daily habit, where they are.
+    "habit-add": (el) => {
+      const k = el.dataset.k, was = lsGet(KEY_DH_SETUP, null) || {}, picks = (was.picks || []).slice(), on = picks.includes(k), msg = document.getElementById("ul-msg");
+      if (!on && picks.length >= DH_MAX) { if (msg) msg.textContent = "You've got " + DH_MAX + " daily habits already, which is plenty. Swap one from Actions."; return; }
+      const next = on ? picks.filter((x) => x !== k) : picks.concat(k);
+      lsSet(KEY_DH_SETUP, { v: 1, at: new Date().toISOString(), picks: next, answers: was.answers || {} });
+      if (msg) msg.textContent = "";
+      el.classList.toggle("on", !on);
+      el.setAttribute("aria-pressed", !on);
+      el.innerHTML = icon(on ? "plus" : "check") + (on ? "Add to daily habits" : "On your daily habits");
+      haptic("success");
+      syncDailyReminder(); syncPlanReminders(); syncWidget();
+    },
     "tariff-edit": () => { ui.tariffEdit = true; paintTariff("#tc-sup"); },
     "tariff-side": (el) => { clearTimeout(tcTimer); if (tcObs) tcObs.disconnect(); tariffSide(el.dataset.side); },
     "tariff-cap": () => { survey.energy = { ...survey.energy, tariff: "standard" }; surveyChanged(); paintTariff("#tc-h"); },

@@ -1311,24 +1311,27 @@
     "title": "Home energy",
     "fact": "A renewable tariff can cut electricity emissions by {{green_cut}}, with no new equipment.",
     "icon": "⚡",
-    "why": "Heating and powering your home is a major, recurring emission source. Because it runs every day, efficiency gains compound — and many changes are one-time decisions that keep paying off for years.",
+    "why": "Heating and powering your home runs every day of the year, so one good decision keeps paying off.",
     "sections": [
       {
         "heading": "Switch to a green tariff",
         "dynamicKey": "greenTariff",
-        "body": "This is the single easiest high-impact change. Moving to a renewable electricity tariff can cut your electricity emissions by {{green_cut}} with a few clicks — no behaviour change required. Many green tariffs are price-competitive."
+        "body": "The biggest easy win: renewable power through the same sockets. It takes about ten minutes, once."
       },
       {
         "heading": "Use less, smartly",
-        "body": "Drop heating by 1°C to save ~8% on heating energy. Wash clothes at 30°C, air-dry instead of tumble-drying, switch to LED bulbs, and turn things off fully (not standby). Each is small but they stack."
+        "dynamicKey": "useLess",
+        "body": "Five small changes that add up. Put the ones you like on your daily habits."
       },
       {
         "heading": "Insulate and draught-proof",
-        "body": "A well-insulated home needs less energy to stay warm. Loft insulation, draught strips on doors and windows, and radiator reflectors are low-cost with fast payback. If you own the home, cavity wall and double-glazing are bigger investments worth planning."
+        "dynamicKey": "insulate",
+        "body": "Keep the heat you've paid for. Start with draughts, then the loft, then the walls."
       },
       {
         "heading": "Electrify heating when you can",
-        "body": "Gas boilers burn fossil fuels on-site. A heat pump runs on electricity (ideally green) and is far more efficient. When your boiler needs replacing, a heat pump is the long-term answer."
+        "dynamicKey": "heatPump",
+        "body": "A heat pump moves heat into your home instead of burning gas to make it. One to plan for when your boiler's due."
       }
     ],
     "habits": [
@@ -2112,6 +2115,19 @@
     { id: "e7", name: "Economy 7", gmt: true, check: true, hours: [["00:00", "07:00"]] },
   ];
 
+  // Keeping heat in. Costs and yearly savings: Energy Saving Trust, for a
+  // typical gas-heated three-bed semi in Great Britain with none of it done
+  // yet, at July 2026 fuel prices (checked December 2026).
+  const HOME_FIXES = [
+    { key: "draughts", name: "Stop the draughts", what: "Strips round doors and windows, and a brush on the letterbox.", cost: 250, costNote: "fitted, much less if you do it", save: 55, who: "Fine for renters" },
+    { key: "loft", name: "Insulate the loft", what: "Up to a quarter of the heat leaves through a bare loft.", cost: 750, costNote: "fitted", save: 190, who: "Ask your landlord if you rent" },
+    { key: "walls", name: "Fill the cavity walls", what: "About a third leaves through the walls. Most homes built after the 1920s have a gap to fill.", cost: 2200, costNote: "fitted", save: 200, who: "Ask your landlord if you rent" },
+  ];
+  // Heat out for each unit of electricity in: the middle result from 742 heat
+  // pumps in British homes (Energy Systems Catapult, Electrification of Heat).
+  // A gas boiler turns about 90% of its gas into heat.
+  const HEAT_PUMP = { spf: 2.8, boiler: 0.9 };
+
   window.ECO_DATA = {
     CAR_TYPES, CAR_SIZES, KM_PER_MILE,
     DEFAULT_SURVEY, DAYS, WEEKS_PER_YEAR, UK_TYPICAL_SURVEY, UK_COMPARISON_KEYS, SHARED_FOOTPRINT, ASSUMED_SHOPPING,
@@ -2120,6 +2136,6 @@
     MEAT_PER_KG, DIETS, MEAL_OPTIONS, EAT_OUT_OPTIONS, FOOD_WASTE,
     COMMUTE_MODES, TRAVEL_MODES, CABINS, BANK_RATING_BANDS, WHICH_BANK_RATINGS, PENSION_CLIMATE_RANKING, CASS_URL, USEFUL_LINKS, FLIGHT_DOMESTIC_FACTOR, FLIGHT_LONG_HAUL_KM, FLIGHT_DISTANCE_UPLIFT, AIRPORTS, BANKS, PENSION_PROVIDERS,
     GREEN_PENSION_T_PER_MILLION, EXPLAINERS, FLIGHT_TIERS,
-    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING, ENERGY_PRICES, CHEAP_TARIFFS,
+    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING, ENERGY_PRICES, CHEAP_TARIFFS, HOME_FIXES, HEAT_PUMP,
   };
 })();

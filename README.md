@@ -742,3 +742,11 @@ carbon forecast. The tariffs and their hours are `CHEAP_TARIFFS` in `data.js`
 Octopus's public half-hourly prices: if Octopus replaces that version of Agile,
 change its product code there. Washing is only ever suggested between 7am and
 10pm, on fire service advice.
+
+## Home energy's four steps
+
+Each step in Results > Home energy has one animation, one main number and one
+thing to do next (`tariffCard`, `useLessSheet`, `insulateSheet`,
+`heatPumpSheet` in `app.js`). Insulation costs and savings are `HOME_FIXES`, and
+the heat pump's efficiency is `HEAT_PUMP`, in `data.js`, with their sources.
+Recheck the insulation figures and the heat pump grant once a year.
