@@ -381,7 +381,7 @@ function at(x) {
 /* The end card. */
 function finish() {
   var kg = made.reduce(function (t, m) { return t + m.kg; }, 0), hkg = habit && habit.at ? habit.kg_per_year_if_weekly : 0, any = made.length || (habit && habit.at);
-  page("choose end", '<div class="scene"><canvas></canvas></div><div class="ask"><h1>' + (any ? "That's a good day's work." : "No problem at all.") + '</h1><p class="dim">' + (any ? (kg >= 5 ? "Finish " + (made.length > 1 ? "these" : "this") + " and it's " + (made.some(function (m) { return m.up; }) ? "up to " : "about ") + gb(kg) + " kg of CO₂e a year." : hkg >= 5 ? "Once a week, that's about " + gb(hkg) + " kg of CO₂e a year." : "Small steps count.") : "Your switches will be here whenever you want them.") + "</p></div>" +
+  page("choose end", '<div class="scene"><canvas></canvas></div><div class="ask"><h1>' + (made.length || (habit && habit.done) ? "That's a good day's work." : any ? "That's a plan." : "No problem at all.") + '</h1><p class="dim">' + (any ? (kg >= 5 ? "Finish " + (made.length > 1 ? "these" : "this") + " and it's " + (made.some(function (m) { return m.up; }) ? "up to " : "about ") + gb(kg) + " kg of CO₂e a year." : hkg >= 5 ? "Once a week, that's about " + gb(hkg) + " kg of CO₂e a year." : "Small steps count.") : "Your switches will be here whenever you want them.") + "</p></div>" +
     (any ? '<div class="ask"><ul class="done">' + made.map(function (m) { return "<li><b>" + esc(m.name) + "</b><span class=\"num\">" + (m.kg >= 5 ? "−" + gb(m.kg) + " kg" : "Started") + "</span></li>"; }).join("") +
       (habit && habit.at ? "<li><b>" + esc(habit.name) + "</b><span>" + (habit.done ? "Done today" : esc(habit.at)) + "</span></li>" : "") + "</ul></div>" : "") +
     (function () {
