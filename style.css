@@ -10283,3 +10283,68 @@ body::before, body::after { display: none; }
   .grid-bars i { background: rgba(236, 235, 233, 0.2); }
   .grid-bars i.on { background: #c4e57d; }
 }
+
+/* ==================== Daily habits: finer details ==================== */
+/* Corners that nest: card 28 = rows 16 + 12 to 14 of padding; rows 16 =
+   icon 8 + the row's own padding. */
+.dh { border-radius: 28px; }
+.dh-list .dh-ic { border-radius: 8px; }
+/* Room for the rings and shadows, which the folding body would clip. */
+.dh-body-in { margin: 0 -6px; padding: 2px 6px 4px; }
+/* Habit rows lift off the card with a soft ring, not a hard line. */
+.dh-list .dh-h {
+  border-color: transparent; padding: 10px 12px 10px 10px;
+  background: var(--surface, #fffcf5);
+  box-shadow: 0 0 0 1px rgba(46, 42, 34, 0.09), 0 1px 2px -1px rgba(46, 42, 34, 0.1), 0 2px 5px rgba(46, 42, 34, 0.04);
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 120ms ease-out;
+}
+.dh-list .dh-h.on { background: color-mix(in srgb, var(--c) 9%, var(--surface, #fffcf5)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 42%, transparent); }
+.dh-list .dh-h.planned:not(.on) { border-color: color-mix(in srgb, var(--c) 60%, transparent); box-shadow: none; }
+/* The tick grows in and out, and can change its mind halfway. */
+.dh-list .dh-tick { box-shadow: inset 0 0 0 1.5px rgba(46, 42, 34, 0.26); border: 0; transition: background-color 200ms ease, box-shadow 200ms ease; }
+.dh-list .dh-h.on .dh-tick { box-shadow: none; }
+.dh-list .dh-tick svg { color: #fff; opacity: 0; transform: scale(0.25); filter: blur(4px); transition: opacity 180ms ease-out, transform 240ms var(--ease-out), filter 180ms ease-out; }
+.dh-list .dh-h.on .dh-tick svg { opacity: 1; transform: none; filter: none; }
+.dh-list .dh-h.pop .dh-tick { animation: none; }
+/* Numbers that change keep their width; lines break without a stray word. */
+.dh-streak b, .dhc-stat, .dh-pts b, .dh-kg { font-variant-numeric: tabular-nums; }
+.dh-t small, .dh-saved-t small { text-wrap: pretty; }
+/* Quieter fold button: no ring until you reach for it. */
+.dh-fold { border-color: transparent; background: rgba(46, 42, 34, 0.05); transition: background-color 150ms ease, transform 120ms ease-out; }
+.dh-fold:active, .dh-remind-on:active, .dh-remind-no:active, .dhc-nav:active:not(:disabled) { transform: scale(0.96); }
+.dh-fold:focus-visible, .dh-saved:focus-visible, .dhc-nav:focus-visible, .dhc-tabs button:focus-visible, .dh-tool:focus-visible { outline: 2px solid var(--primary, #3f5b3a); outline-offset: 2px; }
+/* Four equal tools, two by two; the icon side sits a touch tighter. */
+.dh-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dh-tool { justify-content: center; min-height: 44px; border-color: transparent; padding: 0 12px 0 10px; box-shadow: 0 0 0 1px rgba(46, 42, 34, 0.12); }
+.dh-tool svg { flex: none; }
+/* The league link keeps its 44px target without the gap it left. */
+.dh-foot { gap: 0 12px; padding-top: 14px; }
+.dh-league { margin: -4px 0 -12px; }
+/* Small buttons get a full-size target. */
+.dhc-nav { position: relative; transition: background-color 150ms ease, transform 120ms ease-out; }
+.dhc-nav::after { content: ""; position: absolute; inset: -9px -7px; }
+.dh-remind-on { min-height: 44px; transition: transform 120ms ease-out; }
+.dh-remind-no { width: 44px; height: 44px; transition: transform 120ms ease-out; }
+.dh-li:not(.solo) { grid-template-columns: minmax(0, 1fr) 40px; }
+@media (hover: hover) and (pointer: fine) {
+  .dh-list .dh-h:not(.on):not(.planned):hover { box-shadow: 0 0 0 1px rgba(46, 42, 34, 0.16), 0 2px 4px -1px rgba(46, 42, 34, 0.12), 0 6px 12px rgba(46, 42, 34, 0.06); }
+  .dh-fold:hover, .dhc-nav:hover:not(:disabled) { background: rgba(46, 42, 34, 0.09); }
+}
+/* On a laptop the header and calendar now reach the card's edge. */
+@media (min-width: 900px) {
+  .a3-side .dh { align-items: stretch; padding: 16px; }
+  .a3-side .dh .dh-top { flex-wrap: nowrap; }
+  .a3-side .dh .dhc-head { justify-content: space-between; }
+}
+@media (prefers-color-scheme: dark) {
+  .dh-list .dh-h { background: rgba(236, 235, 233, 0.03); box-shadow: 0 0 0 1px rgba(236, 235, 233, 0.1); }
+  .dh-list .dh-h.on { background: color-mix(in srgb, var(--c) 22%, #2b271f); }
+  .dh-list .dh-tick { box-shadow: inset 0 0 0 1.5px rgba(236, 235, 233, 0.32); }
+  .dh-fold { border-color: transparent; background: rgba(236, 235, 233, 0.07); }
+  .dh-tool { border-color: transparent; box-shadow: 0 0 0 1px rgba(236, 235, 233, 0.14); }
+}
+@media (prefers-color-scheme: dark) and (hover: hover) and (pointer: fine) {
+  .dh-list .dh-h:not(.on):not(.planned):hover { box-shadow: 0 0 0 1px rgba(236, 235, 233, 0.2); }
+  .dh-fold:hover, .dhc-nav:hover:not(:disabled) { background: rgba(236, 235, 233, 0.12); }
+}
+@media (prefers-reduced-motion: reduce) { .dh-list .dh-h, .dh-list .dh-tick, .dh-list .dh-tick svg, .dh-fold, .dhc-nav, .dh-tool, .dh-remind-on, .dh-remind-no { transition: none; } }

@@ -7940,8 +7940,8 @@
     const cap = niceCap(Math.max(sv.week * 1.25, 5));
     return '<button type="button" class="dh-saved" data-action="dh-saved-open">' +
       '<span class="dh-mini" aria-hidden="true"><i style="height:' + Math.min(100, (sv.week / cap) * 100).toFixed(1) + '%"></i></span>' +
-      '<span class="dh-saved-t"><span><b class="display tnum">' + (sv.week >= 0.005 ? "−" + kgShort(sv.week) : "0") + " kg</b> CO₂e saved this week</span>" +
-      "<small>" + (sv.all > 0 ? "−" + kgShort(sv.all) + " kg so far: a tree's work for " + treeWork(sv.all) : "Tick a habit and watch your tank fill") + "</small></span>" +
+      '<span class="dh-saved-t"><span><b class="display tnum">' + (sv.week >= 0.005 ? kgShort(sv.week) : "0") + " kg</b> CO₂e saved this week</span>" +
+      "<small>" + (sv.all > 0 ? (sv.all - sv.week >= 0.005 ? kgShort(sv.all) + " kg in all: a tree's work for " : "That's a tree's work for ") + treeWork(sv.all) : "Tick a habit and watch your tank fill") + "</small></span>" +
       '<span class="dh-saved-go" aria-hidden="true">' + icon("chevronRight") + "</span></button>";
   }
   function tankSvg(cap) {
@@ -14233,7 +14233,7 @@
         const n = Number(el.dataset.k.slice(1, 2)), sv = keySaving(el.dataset.k);
         const name = (el.querySelector(".dh-t b") || {}).textContent || "";
         if (lsGet(KEY_DH_QUIET, "") === "1") floatKg(el, sv.kg);
-        else setTimeout(() => openSaved({ mode: "tick", n, k: el.dataset.k.split(":")[1], name, kg: sv.kg, how: sv.how, before: weekBefore }), 260);
+        else setTimeout(() => el.getAttribute("aria-pressed") === "true" && openSaved({ mode: "tick", n, k: el.dataset.k.split(":")[1], name, kg: sv.kg, how: sv.how, before: weekBefore }), 260);
       }
     },
     "dh-saved-open": () => openSaved({ mode: "total", how: "" }),
