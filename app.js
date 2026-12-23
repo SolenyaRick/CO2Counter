@@ -1491,7 +1491,7 @@
       const svg =
         ruler + slots(xNow, uNow, uNow) + slots(xAft, uNow, uAft) +
         label(xNow + colW / 2, topNow - 6, sNow.toFixed(1) + " m", "#9A5130", fs(30, 13)) +
-        label(xAft + colW / 2, topAft - 6, sAft.toFixed(1) + " m", "#3F5B3A", fs(30, 13)) +
+        label(xAft + colW / 2, topAft - 6, sAft.toFixed(1) + " m", "#22382A", fs(30, 13)) +
         label(xAft + colW / 2 + cutGap, topNow + fs(20, 10), "cut", "#9A5130", fs(22, 10), 700, "start") +
         label(xNow + colW / 2, ground + fs(28, 16), "NOW", "#2E2A22", fs(22, 10)) +
         label(xAft + colW / 2, ground + fs(28, 16), "AFTER", "#2E2A22", fs(22, 10));
@@ -1514,7 +1514,7 @@
           '<text x="' + f1(x) + '" y="' + f1(gs + fs(70, 31)) + '" font-size="' + fs(18, 9) + '" font-weight="800" fill="#2E2A22">' + label + "</text>";
       };
       return { ...base, mode: "stripes", vh: gs + fs(80, 36),
-        svg: giant(x1, yNow, "#B8653D", "NOW", "#9A5130", "a") + giant(x1 + gs + gap, yAft, "#3F5B3A", "AFTER THE 7 ACTS", "#3F5B3A", "b"),
+        svg: giant(x1, yNow, "#B8653D", "NOW", "#9A5130", "a") + giant(x1 + gs + gap, yAft, "#22382A", "AFTER THE 7 ACTS", "#22382A", "b"),
         headline: yNow + " → " + yAft, unitWord: "years of you to weigh one", title: "Years of you to weigh one " + it.one,
         caption: "An " + it.one + " weighed about " + funNum(it.size / 1000) + " tonnes: " + yNow + " years of your footprint now, " + yAft + " after the 7 Acts. Each stripe is a year; this year is coloured in." };
     }
@@ -2399,7 +2399,7 @@
     ["chart", "Analyse your footprint", "We turn your answers into a yearly total, compared with the UK average and the 1.5°C budget."],
     ["search", "Find where to improve", "See which parts of your life make up most of your footprint, and where the biggest savings are."],
     ["book", "Learn the best ways", "Clear, ranked next steps for each area, starting with the change that saves the most."],
-    ["leaf", "Build habits", "Turn the changes you choose into habits, and watch your footprint fall over time.", true],
+    ["leaf", "Build habits", "Turn the changes you choose into habits, and watch your footprint fall over time."],
   ];
 
   // The welcome page opens with a scroll story: the typical UK footprint as
@@ -2590,9 +2590,9 @@
       "<p>Most people don't know where their emissions really come from. We make it clear, then make it doable.</p></div>" +
       '<ol class="mission">' +
       INTRO_STEPS.map(
-        ([ic, t, b, soon], i) =>
+        ([ic, t, b], i) =>
           '<li class="glass mission-step" style="--i:' + i + '"><span class="mission-dot display">' + (i + 1) + '</span><span class="mission-icon">' + icon(ic) + "</span>" +
-          '<h3 class="display">' + t + "</h3><p>" + b + "</p>" + (soon ? '<span class="nav-soon">Daily habits soon</span>' : "") + "</li>"
+          '<h3 class="display">' + t + "</h3><p>" + b + "</p>" + "</li>"
       ).join("") +
       "</ol></section>" +
       '<section class="intro-split"><div><h2 class="display">What we look at</h2><p>Six parts of everyday life, including one most calculators miss: where your money sits.</p><ul class="intro-chips">' +
@@ -2876,7 +2876,7 @@
 
   const DAY_NAMES = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
   // Colour dot for a day: clay for the heaviest, honey, sage, then moss.
-  const dayDot = (kg, hi, mid, lo) => (kg >= hi ? "#B8653D" : kg >= mid ? "#D9A441" : kg >= lo ? "#8FA58A" : "#3F5B3A");
+  const dayDot = (kg, hi, mid, lo) => (kg >= hi ? "#B8653D" : kg >= mid ? "#D9A441" : kg >= lo ? "#8FA58A" : "var(--green)");
 
   function renderMealsStep() {
     const m = survey.meals;
@@ -5216,7 +5216,7 @@
     const eq = equivalents(eqKg);
     const max = Math.max(1e-9, ...g.rows.map((r) => r[1]));
     const val = (v) => (v < 10 && v > 0 ? v.toFixed(2) : kgFmt(v));
-    const colours = ["#B8653D", "#D9A441", "#A3B58F", "#6E8B5E", "#3F5B3A"];
+    const colours = ["#B8653D", "#D9A441", "#A3B58F", "#6E8B5E", "var(--green)"];
     const rowColour = (i, n) => (n <= 2 ? (i === 0 ? colours[0] : colours[4]) : colours[Math.min(4, Math.round((i / (n - 1)) * 4))]);
     const budgetPct = (eqKg / D.BUDGET_YEARLY) * 100;
     const repeat = (n, ic, cap) => Array.from({ length: Math.min(n, cap) }, () => icon(ic)).join("") + (n > cap ? '<span class="xs muted">+' + (n - cap) + "</span>" : "");
@@ -5652,7 +5652,7 @@
   }
   // Square post (1080 x 1350) or story (1080 x 1920), light or dark.
   const SHARE_THEMES = {
-    light: { bg: "#EFE9DC", card: "rgba(255,252,245,.82)", ink: "#2E2A22", muted: "#5E574B", green: "#3F5B3A", clay: "#9A5130", foot: "#3F5B3A", footInk: "#F6F1E6", glowA: "rgba(183,196,164,.85)", glowB: "rgba(232,200,138,.6)" },
+    light: { bg: "#EFE9DC", card: "rgba(255,252,245,.82)", ink: "#2E2A22", muted: "#5E574B", green: "#22382A", clay: "#9A5130", foot: "#22382A", footInk: "#F6F1E6", glowA: "rgba(183,196,164,.85)", glowB: "rgba(232,200,138,.6)" },
     dark: { bg: "#16211A", card: "rgba(246,241,230,.94)", ink: "#F6F1E6", muted: "#C9D3BC", green: "#A9C795", clay: "#F2B48E", foot: "#E8C88A", footInk: "#16211A", glowA: "rgba(63,91,58,.75)", glowB: "rgba(184,101,61,.35)" },
   };
   const svgImage = (svg) =>
@@ -5689,7 +5689,7 @@
     const w = Math.round(cols * cell), h = Math.round(rows * cell), sc = (cell * 0.84) / 24;
     let g = "";
     for (let i = 0; i < total; i++)
-      g += '<g transform="translate(' + ((i % cols) * cell + cell * 0.08).toFixed(1) + " " + (Math.floor(i / cols) * cell + cell * 0.08).toFixed(1) + ") scale(" + sc.toFixed(3) + ')" fill="' + (i < kept ? "#3F5B3A" : "#CBD3C1") + '">' + PI_GLYPH[glyph] + "</g>";
+      g += '<g transform="translate(' + ((i % cols) * cell + cell * 0.08).toFixed(1) + " " + (Math.floor(i / cols) * cell + cell * 0.08).toFixed(1) + ") scale(" + sc.toFixed(3) + ')" fill="' + (i < kept ? "#22382A" : "#CBD3C1") + '">' + PI_GLYPH[glyph] + "</g>";
     return { svg: '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '">' + g + "</svg>", w, h, u };
   }
   async function drawRealPicture(x, ba, o) {
@@ -5715,7 +5715,7 @@
       x.fillStyle = "#E2E8D8";
       roundRect(x, o.X, o.Y, iconS, iconS, 24);
       x.fill();
-      const ic = await svgImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' + iconS + '" height="' + iconS + '"><g fill="#3F5B3A">' + PI_GLYPH[it.key] + "</g></svg>");
+      const ic = await svgImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="' + iconS + '" height="' + iconS + '"><g fill="#22382A">' + PI_GLYPH[it.key] + "</g></svg>");
       x.drawImage(ic, o.X + iconS * 0.2, o.Y + iconS * 0.2, iconS * 0.6, iconS * 0.6);
       tx = o.X + iconS + 20;
     }
@@ -5732,7 +5732,7 @@
       const B = D.BUDGET_YEARLY, max = Math.max(ba.now, B) * 1.08;
       const labW = 150, numW = 170, bx = o.X + labW, bw = o.W - labW - numW, bh = o.story ? 84 : 60, gap = o.story ? 72 : 46;
       const top = vy + Math.max(0, (vh - (60 + bh * 2 + gap + 110)) / 2) + 60;
-      [["Now", ba.now, "#B8653D"], ["After", ba.after, "#3F5B3A"]].forEach(([lab, v, col], i) => {
+      [["Now", ba.now, "#B8653D"], ["After", ba.after, "#22382A"]].forEach(([lab, v, col], i) => {
         const y = top + i * (bh + gap);
         x.fillStyle = "rgba(46,42,34,.08)";
         roundRect(x, bx, y, bw, bh, bh / 2);
@@ -5767,7 +5767,7 @@
       const pic = await svgImage(gr.svg);
       x.drawImage(pic, o.X + (o.W - gr.w) / 2, vy + Math.max(0, (vh - gr.h) / 2), gr.w, gr.h);
       const one = it.key === "tree" ? "tree" : "charge", many = it.key === "tree" ? "trees" : "charges";
-      legend = [["#3F5B3A", it.key === "tree" ? "Still needed" : "After the 7 Acts"], ["#CBD3C1", it.key === "tree" ? "Saved by the 7 Acts" : "Cut by them"], ["", gr.u === 1 ? "Each is one " + one : "Each is " + piNum(gr.u) + " " + many]];
+      legend = [["#22382A", it.key === "tree" ? "Still needed" : "After the 7 Acts"], ["#CBD3C1", it.key === "tree" ? "Saved by the 7 Acts" : "Cut by them"], ["", gr.u === 1 ? "Each is one " + one : "Each is " + piNum(gr.u) + " " + many]];
     } else {
       x.fillStyle = MUTED;
       x.font = "600 30px " + o.BODY;
@@ -5802,7 +5802,7 @@
     glow(W * 0.08, H * 0.06, 620, T.glowA);
     glow(W * 0.96, H, 680, T.glowB);
     // brand
-    x.fillStyle = "#3F5B3A";
+    x.fillStyle = "#22382A";
     roundRect(x, PAD, top, 64, 64, 16);
     x.fill();
     x.save();
@@ -7120,7 +7120,7 @@
     const party = false
       ? (() => {
           const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
-          const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#3F5B3A", "#B8653D", "#6FA5A1", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
+          const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#22382A", "#B8653D", "#6FA5A1", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
           const others = fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]);
           const after = acts.find((a) => !a.done && !a.pending);
           return (
@@ -9743,7 +9743,7 @@
   const svgPath = (d, size, extra) =>
     '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || "") + '><path d="' + d + '"></path></svg>';
   const leafMark = (size) =>
-    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 80C22 44 46 20 82 18c0 38-24 62-60 62Z" fill="#EFE9DC"></path><rect x="36" y="40" width="7" height="22" rx="3.5" fill="#3F5B3A"></rect><rect x="46" y="47" width="7" height="15" rx="3.5" fill="#3F5B3A"></rect><rect x="56" y="54" width="7" height="8" rx="3.5" fill="#D9A441"></rect></svg>';
+    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 80C22 44 46 20 82 18c0 38-24 62-60 62Z" fill="#EFE9DC"></path><rect x="36" y="40" width="7" height="22" rx="3.5" fill="#22382A"></rect><rect x="46" y="47" width="7" height="15" rx="3.5" fill="#22382A"></rect><rect x="56" y="54" width="7" height="8" rx="3.5" fill="#D9A441"></rect></svg>';
   const domainOf = (u) => u.replace(/^https?:\/\//, "").split("/")[0].replace(/^www\./, "");
   const fmtKg = (n) => (n < 10 && n > 0 ? (Math.round(n * 100) / 100).toString() : kgFmt(n));
 

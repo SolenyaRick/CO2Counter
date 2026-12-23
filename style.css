@@ -10589,3 +10589,5 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 .nav-avatar { background: var(--green); color: #F6F1E6; }
 .nav-avatar.active { background: var(--green); color: #F6F1E6; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--green); }
 @media (hover: hover) and (pointer: fine) { .nav-avatar:hover { background: var(--green-hover); color: #F6F1E6; } }
+/* the logo tile follows the tabs, so it doesn't sink into a dark page */
+@media (prefers-color-scheme: dark) { svg [fill="#22382A"] { fill: var(--green); } svg [stroke="#22382A"] { stroke: var(--green); } }
