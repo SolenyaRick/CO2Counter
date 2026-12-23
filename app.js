@@ -882,6 +882,15 @@
     [p.dogs ? plural(Math.round(p.dogs), "dog") : "", p.cats ? plural(Math.round(p.cats), "cat") : "", p.horses ? plural(Math.round(p.horses), "horse") : "", p.smallPets ? plural(Math.round(p.smallPets), "small pet") : ""]
       .filter(Boolean).join(", ") || "No pets";
 
+  // Water is always kept in litres. Bills often count in units instead: one is
+  // a cubic metre, 1,000 litres. water.unit remembers which one you type in.
+  const waterInUnits = (w) => !!w && w.unit === "m3";
+  const waterWords = (w, liters) => {
+    if (!waterInUnits(w)) return kgFmt(Math.round(liters)) + " L";
+    const u = Math.round(liters / 100) / 10;
+    return u + (u === 1 ? " unit" : " units");
+  };
+
   function footprint(s) {
     const items = [];
     const household = Math.max(1, (s.energy && s.energy.household) || 1);
@@ -953,7 +962,7 @@
       label: "Water",
       icon: "💧",
       yearly: (12 * (liters / 1000) * D.WATER_FACTOR) / household,
-      detail: (liters / household).toFixed(0) + " L per person / month",
+      detail: waterWords(s.water, liters / household) + " per person / month",
     });
 
     const pets = s.pets || {};
@@ -962,7 +971,7 @@
       label: "Pets",
       icon: "🐾",
       yearly: petsKg(pets) / household,
-      detail: petCount(pets) + " pet(s)",
+      detail: petWords(pets) + (petCount(pets) && household > 1 ? " · split across household" : ""),
     });
 
     const banking = s.banking || {};
@@ -2683,7 +2692,7 @@
       const e = s.energy || {};
       return [
         Math.round(e.electricityKwh || 0).toLocaleString() + " kWh electricity, " + Math.round(e.gasKwh || 0).toLocaleString() + " kWh gas a month" + (e.greenTariff ? " · green tariff" : e.billPayer === "other" ? " · someone else chooses the supplier" : ""),
-        ((e.household || 1) === 1 ? "1 person" : (e.household || 1) + " people") + " at home · " + Math.round((s.water && s.water.liters) || 0).toLocaleString() + " L water a month",
+        ((e.household || 1) === 1 ? "1 person" : (e.household || 1) + " people") + " at home · " + waterWords(s.water, (s.water && s.water.liters) || 0) + " of water a month",
       ];
     }
     if (key === "pets") {
@@ -3467,6 +3476,7 @@
     const e = survey.energy;
     const w = survey.water;
     const hh = e.household == null ? 2 : e.household;
+    const units = waterInUnits(w), litres = w.liters == null ? 0 : w.liters;
     return qList([
       qCard(1, "How much electricity does your home use a month?", "It's on your bill or in your supplier's app. A typical home uses 200–400 kWh a month.", fieldInput("energy.electricityKwh", e.electricityKwh == null ? 0 : e.electricityKwh, "kWh a month", "Electricity per month in kWh") + epcFinder()),
       qCard(2, "And gas?", "A typical home uses 500–1,200 kWh of gas a month. Put 0 if you don't have gas.", fieldInput("energy.gasKwh", e.gasKwh == null ? 0 : e.gasKwh, "kWh a month", "Gas per month in kWh") + epcFinder()),
@@ -3484,18 +3494,29 @@
               "</div>" + (e.billPayer === "other" ? '<p class="q-tip">No problem. We\'ll give you a ready-made message to send whoever does, asking them to switch.</p>' : "") + "</div>")
       ),
       qCard(4, "How many people live in your home?", "We share the home's energy, water and pets between everyone who lives there.", stepper("energy.household", hh, 1, 1, hh === 1 ? "person" : "people", "People in your home")),
-      qCard(5, "How much water do you use?", "For the whole home, per month. A typical person uses about 3,000–5,000 litres.", fieldInput("water.liters", w.liters == null ? 0 : w.liters, "litres a month", "Water per month in litres")),
+      qCard(5, "How much water does your home use a month?",
+        units ? "Units are on your water bill, often as m³. One unit is 1,000 litres, and a typical person uses 3 to 5 a month. If your bill covers 6 months, divide its units by 6." : "For the whole home. A typical person uses about 3,000–5,000 litres a month.",
+        '<div class="field-row"><input class="input field-big tnum" type="number" min="0" step="any" inputmode="decimal" value="' + esc(units ? Math.round(litres / 10) / 100 : litres) + '" data-field="water.liters" data-scale="' + (units ? 1000 : 1) + '" aria-label="Water per month in ' + (units ? "units" : "litres") + '" />' +
+          '<div class="seg" role="group" aria-label="Count water in">' + [["l", "Litres"], ["m3", "Units (m³)"]].map(([v, l]) => '<button type="button" data-action="water-unit" data-v="' + v + '" aria-pressed="' + ((v === "m3") === units) + '"' + ((v === "m3") === units ? ' class="on"' : "") + ">" + l + "</button>").join("") + '</div><span class="muted">a month</span></div>'),
     ]);
   }
 
   function renderPetsStep() {
-    const p = survey.pets;
+    const p = survey.pets, hh = householdOf(survey);
+    // What these pets come to, and your share of it.
+    const share = (kind, kg) => {
+      const n = p[kind] || 0;
+      if (!n) return "";
+      return '<p class="q-tip">' + (hh > 1
+        ? "Split between the " + hh + " people in your home: <strong>" + kgFmt(n * kg / hh) + " kg a year each</strong>, out of " + kgFmt(n * kg) + " kg."
+        : "That's " + kgFmt(n * kg) + " kg a year, all counted as yours because you said you live on your own.") + " You can change who's at home in Home &amp; water.</p>";
+    };
     return qList([
-      qCard(1, "How many dogs do you have?", "About " + D.DOG_YEARLY + " kg CO₂e a year each, mostly from their food.", stepper("pets.dogs", p.dogs == null ? 0 : p.dogs, 1, 0, "", "Dogs")),
-      qCard(2, "And cats?", "About " + D.CAT_YEARLY + " kg CO₂e a year each. Put 0 if you don't have any.", stepper("pets.cats", p.cats == null ? 0 : p.cats, 1, 0, "", "Cats")),
+      qCard(1, "How many dogs do you have?", "About " + D.DOG_YEARLY + " kg CO₂e a year each, mostly from their food.", stepper("pets.dogs", p.dogs == null ? 0 : p.dogs, 1, 0, "", "Dogs") + share("dogs", D.DOG_YEARLY)),
+      qCard(2, "And cats?", "About " + D.CAT_YEARLY + " kg CO₂e a year each. Put 0 if you don't have any.", stepper("pets.cats", p.cats == null ? 0 : p.cats, 1, 0, "", "Cats") + share("cats", D.CAT_YEARLY)),
       qCard(3, "Any other pets?", "Optional. Leave at 0 if not.",
-        '<div class="pet-more"><div><p class="fw-700">Horses and ponies</p><p class="xs muted">About ' + kgFmt(D.HORSE_YEARLY) + " kg a year each, mostly feed and bedding</p>" + stepper("pets.horses", p.horses || 0, 1, 0, "", "Horses and ponies") + "</div>" +
-          '<div><p class="fw-700">Small pets</p><p class="xs muted">Rabbits, guinea pigs, birds, fish: about ' + D.SMALL_PET_YEARLY + " kg a year each (a rough figure)</p>" + stepper("pets.smallPets", p.smallPets || 0, 1, 0, "", "Small pets") + "</div></div>",
+        '<div class="pet-more"><div><p class="fw-700">Horses and ponies</p><p class="xs muted">About ' + kgFmt(D.HORSE_YEARLY) + " kg a year each, mostly feed and bedding</p>" + stepper("pets.horses", p.horses || 0, 1, 0, "", "Horses and ponies") + share("horses", D.HORSE_YEARLY) + "</div>" +
+          '<div><p class="fw-700">Small pets</p><p class="xs muted">Rabbits, guinea pigs, birds, fish: about ' + D.SMALL_PET_YEARLY + " kg a year each (a rough figure)</p>" + stepper("pets.smallPets", p.smallPets || 0, 1, 0, "", "Small pets") + share("smallPets", D.SMALL_PET_YEARLY) + "</div></div>",
         { optional: true }),
       goodToKnow("A medium dog's food can emit as much as a small car over a year. You don't need to change your pet, just what goes in the bowl."),
     ]);
@@ -14042,6 +14063,13 @@
       }
       render();
     },
+    "water-unit": (el) => {
+      survey.water = { ...survey.water, unit: el.dataset.v };
+      surveyChanged();
+      render();
+      const b = app.querySelector('[data-action="water-unit"][data-v="' + el.dataset.v + '"]');
+      if (b) b.focus();
+    },
     "set-billpayer": (el) => {
       survey.energy = { ...survey.energy, billPayer: el.dataset.value };
       surveyChanged();
@@ -15496,7 +15524,7 @@
       return;
     }
     if (t.dataset.field && t.tagName === "INPUT") {
-      let v = Number(t.value);
+      let v = Number(t.value) * (Number(t.dataset.scale) || 1);
       if (t.dataset.field === "energy.household") v = Math.max(1, v);
       setPath(survey, t.dataset.field, v);
       surveyChanged();
