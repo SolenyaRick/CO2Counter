@@ -7598,21 +7598,397 @@
       made + " of 7 · " + HB_LEVELS[lv][1] + " " + (LEVEL_EMOJI[HB_LEVELS[lv][1]] || "") + (done.length ? "\n✅ " + done.join(" · ") : ""), inviteLink()].join("\n");
   }
   const shareNowText = () => (ui.dhShareWhat === "acts" ? actsShareText() : dhShareText(ui.dhShare || "week"));
+
+  // ---------- The same two, drawn as a picture ----------
+  // Fixed colours: the picture looks the same whatever theme the phone is in.
+  const DHS_THEMES = {
+    dark: { bg: "#1B2C21", glowA: "rgba(99,138,84,.42)", glowB: "rgba(232,200,138,.2)", ink: "#F6F1E6", soft: "#C9D3BC", shadow: "rgba(0,0,0,.4)" },
+    light: { bg: "#E9E1CF", glowA: "rgba(183,204,150,.75)", glowB: "rgba(232,200,138,.55)", ink: "#22382A", soft: "#5E574B", shadow: "rgba(70,58,34,.24)" },
+  };
+  // Stamp ink and habit squares, by act: deep enough to read on cream.
+  const DHS_INK = { 1: "#5F5645", 2: "#96650F", 3: "#4B7720", 4: "#2F6646", 5: "#2A6B69", 6: "#7B4A5E", 7: "#A34C24" };
+  const DHS_SHAPE = { 1: "octagon", 2: "scallop", 3: "circle", 4: "square", 5: "circle", 6: "hexagon", 7: "scallop" };
+  const DHS_TILT = { 1: -11, 2: 8, 3: -6, 4: 5, 5: 12, 6: -9, 7: 7 };
+  const DHS_DISP = "'Bricolage Grotesque', system-ui, sans-serif", DHS_BODY = "Karla, system-ui, sans-serif";
+  const DHS_FLAME = "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.25 1 3 2.5 3.5z";
+  function dhsIcon(x, d, cx, cy, size, col, w) {
+    x.save();
+    x.translate(cx - size / 2, cy - size / 2);
+    x.scale(size / 24, size / 24);
+    x.strokeStyle = col;
+    x.lineWidth = w || 1.9;
+    x.lineCap = x.lineJoin = "round";
+    x.stroke(new Path2D(d));
+    x.restore();
+  }
+  // Text that shrinks to fit its space.
+  function dhsText(x, s, X, Y, size, weight, fam, col, o) {
+    o = o || {};
+    x.fillStyle = col;
+    x.font = weight + " " + size + "px " + fam;
+    while (o.max && size > 12 && x.measureText(s).width > o.max) x.font = weight + " " + --size + "px " + fam;
+    const w = x.measureText(s).width;
+    x.fillText(s, o.right ? X - w : o.mid ? X - w / 2 : X, Y);
+    return w;
+  }
+  // A line in at most two rows, centred on Y.
+  function dhsTwoLines(x, s, X, Y, size, max, col) {
+    x.font = "600 " + size + "px " + DHS_BODY;
+    const words = s.split(" "), rows = [""];
+    words.forEach((w) => {
+      const t = rows[rows.length - 1] ? rows[rows.length - 1] + " " + w : w;
+      if (rows.length < 2 && rows[0] && x.measureText(t).width > max) rows.push(w);
+      else rows[rows.length - 1] = t;
+    });
+    const lh = size * 1.12;
+    rows.forEach((r, i) => dhsText(x, r, X, Y + size * 0.34 + (i - (rows.length - 1) / 2) * lh, size, 600, DHS_BODY, col, { max }));
+  }
+  // Letters round a circle: along the top, or (under) along the bottom.
+  function dhsArc(x, s, r, under, gap) {
+    const ws = [...s].map((ch) => x.measureText(ch).width + gap);
+    let a = -(ws.reduce((t, w) => t + w, 0) - gap) / 2 / r;
+    [...s].forEach((ch, i) => {
+      const w = ws[i] - gap;
+      x.save();
+      x.rotate(under ? -(a + w / 2 / r) : a + w / 2 / r);
+      x.fillText(ch, -w / 2, under ? r : -r);
+      x.restore();
+      a += ws[i] / r;
+    });
+  }
+  function dhsShape(x, kind, r) {
+    x.beginPath();
+    if (kind === "scallop") {
+      const n = 20;
+      for (let i = 0; i <= 240; i++) {
+        const a = (i / 240) * Math.PI * 2, q = r * (0.965 + 0.035 * Math.cos(a * n));
+        x.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+      }
+    } else if (kind === "square") {
+      const s = r * 0.9;
+      return roundRect(x, -s, -s, s * 2, s * 2, r * 0.3);
+    } else if (kind === "octagon" || kind === "hexagon") {
+      const n = kind === "octagon" ? 8 : 6, q = r * (n === 8 ? 1.02 : 1.08);
+      const pt = (i) => { const a = ((i + (n === 8 ? 0.5 : 0)) / n) * Math.PI * 2; return [Math.cos(a) * q, Math.sin(a) * q]; };
+      const a = pt(0), b = pt(1);
+      x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      for (let i = 1; i <= n; i++) x.arcTo(...pt(i), ...pt(i + 1), r * 0.16);
+    } else x.arc(0, 0, r, 0, Math.PI * 2);
+    x.closePath();
+  }
+  // One rubber stamp. Done is inked, waiting is a paler print, and the rest
+  // are the empty outlines still to fill.
+  function dhsStamp(x, a, cx, cy, r) {
+    const on = a.done || a.pending, col = DHS_INK[a.n];
+    const c = document.createElement("canvas"), S = Math.ceil(r * 2.5);
+    c.width = c.height = S;
+    const s = c.getContext("2d");
+    s.translate(S / 2, S / 2);
+    s.strokeStyle = s.fillStyle = on ? col : "#8A8069";
+    if (!on) {
+      s.globalAlpha = 0.55;
+      s.lineWidth = 3;
+      s.setLineDash([9, 10]);
+      s.lineCap = "round";
+      s.beginPath();
+      s.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+      s.stroke();
+      s.setLineDash([]);
+      dhsIcon(s, a.icon, 0, -r * 0.14, r * 0.56, "#8A8069", 1.7);
+      s.globalAlpha = 1;
+      dhsText(s, ACT_SHORT[a.n], 0, r * 0.44, r * 0.2, 600, DHS_BODY, "#6F6653", { mid: true });
+    } else {
+      dhsShape(s, DHS_SHAPE[a.n], r);
+      s.globalAlpha = 0.1;
+      s.fill();
+      s.globalAlpha = 1;
+      s.lineWidth = r * 0.055;
+      s.stroke();
+      s.lineWidth = r * 0.02;
+      s.beginPath();
+      s.arc(0, 0, r * 0.57, 0, Math.PI * 2);
+      s.stroke();
+      s.globalAlpha = 0.16;
+      s.fill();
+      s.globalAlpha = 1;
+      dhsIcon(s, a.icon, 0, 0, r * 0.68, col, 2);
+      s.font = "700 " + r * 0.17 + "px " + DHS_BODY;
+      dhsArc(s, HB_BADGE[a.n].toUpperCase(), r * 0.665, false, r * 0.022);
+      dhsArc(s, a.done ? "ACT " + a.n + " DONE" : "PENDING", r * 0.79, true, r * 0.022);
+      [-1, 1].forEach((k) => { s.beginPath(); s.arc(k * r * 0.73, 0, r * 0.028, 0, Math.PI * 2); s.fill(); });
+      // Tiny gaps in the ink, the same every time for the same stamp.
+      let seed = a.n * 7919;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      s.globalCompositeOperation = "destination-out";
+      for (let i = 0; i < 240; i++) {
+        s.globalAlpha = 0.25 + rnd() * 0.5;
+        s.beginPath();
+        s.arc((rnd() - 0.5) * r * 2.2, (rnd() - 0.5) * r * 2.2, rnd() * r * 0.014 + 0.4, 0, Math.PI * 2);
+        s.fill();
+      }
+    }
+    x.save();
+    x.translate(cx, cy);
+    if (on) x.rotate((DHS_TILT[a.n] * Math.PI) / 180);
+    if (a.pending && !a.done) x.globalAlpha = 0.6;
+    x.drawImage(c, -S / 2, -S / 2);
+    x.restore();
+  }
+  // The background, the cream page, the brand line and the link underneath.
+  async function dhsFrame(fmt, theme, right) {
+    const story = fmt === "story", T = DHS_THEMES[theme] || DHS_THEMES.dark, W = 1080, H = story ? 1920 : 1350;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const x = c.getContext("2d");
+    try { await Promise.all(["600 80px 'Bricolage Grotesque'", "600 30px Karla", "700 30px Karla"].map((f) => document.fonts.load(f))); } catch (e) {}
+    x.fillStyle = T.bg;
+    x.fillRect(0, 0, W, H);
+    [[W * 0.05, 0, 760, T.glowA], [W, H, 760, T.glowB]].forEach(([cx, cy, r, col]) => {
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, col);
+      g.addColorStop(1, col.replace(/[\d.]+\)$/, "0)"));
+      x.fillStyle = g;
+      x.fillRect(0, 0, W, H);
+    });
+    // Stories keep clear of the app's own bars at the top and bottom.
+    const X = 60, Y = story ? 230 : 60, w = W - X * 2, footY = story ? 1640 : 1278, h = footY - 74 - Y;
+    x.save();
+    x.shadowColor = T.shadow;
+    x.shadowBlur = 70;
+    x.shadowOffsetY = 28;
+    x.fillStyle = "#FBF7EC";
+    roundRect(x, X, Y, w, h, 44);
+    x.fill();
+    x.restore();
+    const code = ui.actsInfo && ui.actsInfo.code;
+    dhsText(x, "Find yours, free", X + 8, footY - 2, 34, 600, DHS_DISP, T.ink);
+    dhsText(x, "co2counter.co.uk", X + 8, footY + 34, 28, 600, DHS_BODY, T.soft);
+    if (code) {
+      dhsText(x, "Invite code", W - X - 8, footY - 4, 26, 600, DHS_BODY, T.soft, { right: true });
+      dhsText(x, code, W - X - 8, footY + 34, 32, 700, DHS_BODY, T.ink, { right: true });
+    }
+    const p = 52, box = { c, x, story, X: X + p, Y: Y + p, W: w - p * 2, B: Y + h - p, page: [X, Y, w, h] };
+    box.brand = () => {
+      x.fillStyle = "#22382A";
+      roundRect(x, box.X, box.Y, 56, 56, 16);
+      x.fill();
+      // The logo's leaf, with its little chart (as in leafMark).
+      x.save();
+      x.translate(box.X, box.Y);
+      x.scale(0.56, 0.56);
+      x.fillStyle = "#EFE9DC";
+      x.fill(new Path2D("M22 80C22 44 46 20 82 18c0 38-24 62-60 62Z"));
+      [[36, 40, 22, "#22382A"], [46, 47, 15, "#22382A"], [56, 54, 8, "#D9A441"]].forEach(([bx, by, bh, col]) => { x.fillStyle = col; roundRect(x, bx, by, 7, bh, 3.5); x.fill(); });
+      x.restore();
+      dhsText(x, "CO2 Counter", box.X + 74, box.Y + 40, 32, 600, DHS_DISP, "#22382A");
+      dhsText(x, right, box.X + box.W, box.Y + 39, 26, 600, DHS_BODY, "#6F6653", { right: true });
+    };
+    return box;
+  }
+  async function drawPassport(fmt, theme) {
+    const { acts } = habitActs(), made = acts.filter((a) => a.done).length;
+    const lv = HB_LEVELS.reduce((k, l, i) => (made >= l[0] ? i : k), 0), level = HB_LEVELS[lv][1];
+    const b = await dhsFrame(fmt, theme, "Passport"), { x, story } = b, [pX, pY, pW, pH] = b.page;
+    // The page is lined like a real passport's.
+    x.save();
+    roundRect(x, pX, pY, pW, pH, 44);
+    x.clip();
+    x.lineWidth = 1.5;
+    for (let k = 0; k < 2; k++) {
+      x.strokeStyle = k ? "rgba(150,101,15,.09)" : "rgba(47,102,70,.1)";
+      for (let y0 = pY - 40; y0 < pY + pH + 40; y0 += 22) {
+        x.beginPath();
+        for (let X = pX; X <= pX + pW; X += 12) {
+          const u = (X - pX) / pW, y = y0 + Math.sin(u * Math.PI * (k ? 5 : 4) + (k ? 2 : 0) + y0 / 210) * 26;
+          if (X === pX) x.moveTo(X, y); else x.lineTo(X, y);
+        }
+        x.stroke();
+      }
+    }
+    // The fold between the two pages.
+    const fold = b.Y + (story ? 350 : 286);
+    const g = x.createLinearGradient(0, fold - 34, 0, fold + 34);
+    g.addColorStop(0, "rgba(70,58,34,0)");
+    g.addColorStop(0.5, "rgba(70,58,34,.13)");
+    g.addColorStop(0.5, "rgba(70,58,34,.05)");
+    g.addColorStop(1, "rgba(70,58,34,0)");
+    x.fillStyle = g;
+    x.fillRect(pX, fold - 34, pW, 68);
+    x.restore();
+    b.brand();
+    // How far you've got, and the tree you've grown.
+    const y0 = b.Y + (story ? 138 : 104);
+    dhsText(x, "My 7 Acts passport", b.X, y0 + 22, 32, 600, DHS_BODY, "#5E574B");
+    const w = dhsText(x, String(made), b.X, y0 + 132, 128, 600, DHS_DISP, "#22382A");
+    dhsText(x, made === 7 ? "of 7 acts, all done" : "of 7 acts done", b.X + w + 18, y0 + 132, 46, 600, DHS_DISP, "#22382A");
+    const tw = story ? 176 : 150, tx = b.X + b.W - tw;
+    x.save();
+    x.translate(tx, y0 - 28);
+    x.scale(tw / 120, tw / 120);
+    x.lineCap = x.lineJoin = "round";
+    HB_TREES[level.toLowerCase()].forEach(([d, t]) => {
+      x.strokeStyle = { g: "#A9A085", t: "#5F4A33", l: "#4B7720", d: "#8A8069" }[t];
+      x.lineWidth = { g: 2.2, t: 2.8, l: 2.8, d: 1.8 }[t];
+      x.stroke(new Path2D(d));
+    });
+    x.restore();
+    dhsText(x, level, tx + tw / 2, y0 + (story ? 164 : 140), 30, 600, DHS_DISP, "#22382A", { mid: true });
+    // Seven stamps: two, three, two.
+    const mrz = b.B - 58, top = fold + 26, room = mrz - 44 - top, r = Math.min(b.W / 6 - 4, room / (story ? 5.9 : 5.45));
+    const step = (room - r * 2) / 2, ord = [1, 2, 3, 4, 5, 6, 7].map((n) => acts.find((a) => a.n === n));
+    ord.forEach((a, i) => {
+      const row = i < 2 ? 0 : i < 5 ? 1 : 2, col = [i, i - 2, i - 5][row], n = row === 1 ? 3 : 2;
+      dhsStamp(x, a, b.X + b.W / 2 + (col - (n - 1) / 2) * (b.W / 3), top + r + row * step, r);
+    });
+    // The two typed lines at the foot of a passport's photo page.
+    x.font = "600 25px ui-monospace, Menlo, Consolas, monospace";
+    x.fillStyle = "#6F6653";
+    const len = Math.floor(b.W / x.measureText("<").width), pad = (s) => (s + "<".repeat(len)).slice(0, len);
+    const code = ui.actsInfo && ui.actsInfo.code;
+    x.fillText(pad("P<CO2COUNTER<<" + level.toUpperCase() + "<<" + made + "<OF<7"), b.X, mrz + 18);
+    x.fillText(pad((code || "7ACTS") + "<" + new Date().getFullYear() + "<<" + ord.map((a) => (a.done ? a.n : "<")).join("")), b.X, mrz + 54);
+    return b.c;
+  }
+  async function drawHabits(kind, fmt, theme) {
+    const log = dailyLog(), now = new Date(), tk = localDay(now), st = dailyStats(), month = kind === "month";
+    const start = month ? new Date(now.getFullYear(), now.getMonth(), 1) : weekStartOf(now);
+    const count = month ? new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() : 7;
+    const days = Array.from({ length: count }, (_, i) => localDay(dayAdd(start, i))), past = days.filter((d) => d <= tk);
+    // Only habits that still fit your answers, so the total matches the rows.
+    Object.keys(log).forEach((d) => { if (days.includes(d)) log[d] = log[d].filter((k) => habitByKey(k)); });
+    const n = (d) => (log[d] || []).length, ticks = past.reduce((t, d) => t + n(d), 0), got = past.filter((d) => n(d)).length;
+    const kg = past.reduce((t, d) => t + (log[d] || []).reduce((u, k) => u + keySaving(k).kg, 0), 0);
+    const short = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const b = await dhsFrame(fmt, theme, month ? now.toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : short(start) + " to " + short(dayAdd(start, 6))), { x, story } = b;
+    b.brand();
+    const y0 = b.Y + (story ? 138 : 104);
+    dhsText(x, month ? "My daily habits this month" : "My daily habits this week", b.X, y0 + 22, 32, 600, DHS_BODY, "#5E574B");
+    const w = dhsText(x, String(ticks), b.X, y0 + 132, 128, 600, DHS_DISP, "#22382A");
+    dhsText(x, ticks === 1 ? "habit done" : "habits done", b.X + w + 18, y0 + 132, 46, 600, DHS_DISP, "#22382A");
+    // Your numbers, along the foot of the page.
+    const facts = [[got + " of " + past.length, past.length === 1 ? "day" : "days with a habit", ""]];
+    if (st.streak > 1) facts.unshift([st.streak + " days", "in a row", "flame"]);
+    if (kg >= 0.5) facts.push([kgShort(kg) + " kg", "CO₂e saved", ""]);
+    const fh = 132, fy = b.B - fh, fw = (b.W - 16 * (facts.length - 1)) / facts.length;
+    facts.forEach(([v, l, ic], i) => {
+      const X = b.X + i * (fw + 16), hot = ic === "flame";
+      x.fillStyle = hot ? "#FBE3CC" : "#EFEADB";
+      roundRect(x, X, fy, fw, fh, 26);
+      x.fill();
+      if (hot) dhsIcon(x, DHS_FLAME, X + fw - 48, fy + 46, 44, "#B34E1E", 2.1);
+      dhsText(x, v, X + 26, fy + 64, 44, 600, DHS_DISP, hot ? "#8A3A12" : "#22382A", { max: fw - (hot ? 104 : 52) });
+      dhsText(x, l, X + 26, fy + 102, 27, 600, DHS_BODY, hot ? "#8A3A12" : "#5E574B", { max: fw - 52 });
+    });
+    const top = y0 + (story ? 200 : 172), bottom = fy - (story ? 48 : 32), mid = (top + bottom) / 2, letters = ["M", "T", "W", "T", "F", "S", "S"];
+    if (month) {
+      // A calendar, deeper green for a fuller day.
+      const lead = (start.getDay() + 6) % 7, rows = Math.ceil((lead + count) / 7), gap = 12, head = 44, key = 48;
+      const cw = (b.W - gap * 6) / 7, ch = Math.min(cw, (bottom - top - head - key - gap * (rows - 1)) / rows);
+      const tall = head + rows * ch + (rows - 1) * gap + key, gy = mid - tall / 2 + head;
+      const LV = [["#EBE5D5", "#6F6653"], ["#D4E6BD", "#2F5D36"], ["#A3CC80", "#1F3D24"], ["#4F8A42", "#FFFFFF"], ["#2A5633", "#FFFFFF"]];
+      letters.forEach((l, i) => dhsText(x, l, b.X + i * (cw + gap) + cw / 2, gy - 18, 26, 700, DHS_BODY, "#6F6653", { mid: true }));
+      days.forEach((d, i) => {
+        const k = i + lead, X = b.X + (k % 7) * (cw + gap), Y = gy + Math.floor(k / 7) * (ch + gap), future = d > tk, [bg, ink] = LV[dhLevel(n(d))];
+        roundRect(x, X, Y, cw, ch, 22);
+        if (future) { x.strokeStyle = "#DDD5C1"; x.lineWidth = 2.5; x.stroke(); }
+        else { x.fillStyle = bg; x.fill(); }
+        if (d === tk) { roundRect(x, X - 5, Y - 5, cw + 10, ch + 10, 27); x.strokeStyle = "#22382A"; x.lineWidth = 4; x.stroke(); }
+        dhsText(x, String(i + 1), X + cw / 2, Y + ch / 2 + 11, 31, 600, DHS_BODY, future ? "#A79D86" : ink, { mid: true });
+      });
+      const ky = gy + rows * ch + (rows - 1) * gap + 22;
+      let kx = b.X + b.W;
+      kx -= dhsText(x, "4+ a day", kx, ky + 21, 24, 600, DHS_BODY, "#6F6653", { right: true }) + 12;
+      for (let i = 4; i >= 0; i--) { kx -= 26; x.fillStyle = LV[i][0]; roundRect(x, kx, ky, 26, 26, 8); x.fill(); kx -= 7; }
+      dhsText(x, "None", kx - 5, ky + 21, 24, 600, DHS_BODY, "#6F6653", { right: true });
+      return b.c;
+    }
+    // A row for each habit, in its own colour. The most-ticked come first,
+    // and a long list keeps to the ones that fit.
+    const keys = dailyHabits().map((h) => h[0]);
+    days.forEach((d) => (log[d] || []).forEach((k) => { if (!keys.includes(k) && habitByKey(k)) keys.push(k); }));
+    const times = (k) => days.filter((d) => (log[d] || []).includes(k)).length;
+    const sorted = keys.map((k, i) => [k, i]).sort((p, q) => times(q[0]) - times(p[0]) || p[1] - q[1]).map((p) => p[0]);
+    const fit = story ? 9 : 6, rows = sorted.slice(0, sorted.length > fit ? fit - 1 : fit), more = sorted.length - rows.length;
+    const head = 44, cell = 74, gap = 10, gx = b.X + b.W - cell * 7 - gap * 6, lines = rows.length + (more ? 0.6 : 0);
+    const rh = Math.min(story ? 124 : 108, (bottom - top - head) / lines), gy = mid - (head + lines * rh) / 2 + head;
+    days.forEach((d, i) => {
+      const X = gx + i * (cell + gap);
+      if (d === tk) { x.fillStyle = "#E4EAD6"; roundRect(x, X - 5, gy - head - 6, cell + 10, head + rows.length * rh + 6, 22); x.fill(); }
+      dhsText(x, letters[i], X + cell / 2, gy - 12, 26, 700, DHS_BODY, d === tk ? "#22382A" : "#6F6653", { mid: true });
+    });
+    rows.forEach((k, j) => {
+      const h = habitByKey(k), col = DHS_INK[areaOf(k)], cy = gy + rh * j + rh / 2;
+      x.globalAlpha = 0.14;
+      x.fillStyle = col;
+      roundRect(x, b.X, cy - 30, 60, 60, 18);
+      x.fill();
+      x.globalAlpha = 1;
+      dhsIcon(x, h.ic, b.X + 30, cy, 34, col, 2);
+      dhsTwoLines(x, h.name, b.X + 76, cy, 28, gx - b.X - 92, "#2E2A22");
+      days.forEach((d, i) => {
+        const X = gx + i * (cell + gap), on = (log[d] || []).includes(k), s = Math.min(cell, rh - 12);
+        roundRect(x, X + (cell - s) / 2, cy - s / 2, s, s, 20);
+        if (on) {
+          x.fillStyle = col;
+          x.fill();
+          dhsIcon(x, "M20 6 9 17l-5-5", X + cell / 2, cy, s * 0.52, "#FFFFFF", 3);
+        } else if (d > tk) { x.strokeStyle = "#DDD5C1"; x.lineWidth = 2.5; x.stroke(); }
+        else { x.fillStyle = d === tk ? "#D3DBC2" : "#EBE5D5"; x.fill(); }
+      });
+    });
+    if (more) dhsText(x, "and " + more + " more", b.X + 76, gy + rows.length * rh + rh * 0.4, 26, 600, DHS_BODY, "#6F6653");
+    return b.c;
+  }
+  // The sheet: what to share, the picture itself, then how to send it.
+  let dhsRun = 0;
   function dhShareSheet() {
-    const what = ui.dhShareWhat === "acts" ? "acts" : "habits";
-    const kind = ui.dhShare || "week", text = shareNowText();
-    const tab = (v, l) => '<button type="button" role="tab" aria-selected="' + (kind === v) + '" class="' + (kind === v ? "on" : "") + '" data-action="dh-share-kind" data-v="' + v + '">' + l + "</button>";
-    const pick = (v, ic, l, sub) => '<button type="button" role="tab" aria-selected="' + (what === v) + '" class="dhs-pick' + (what === v ? " on" : "") + '" data-action="dh-share-what" data-v="' + v + '"><span class="dhs-pick-ic" aria-hidden="true">' + ic + "</span><b>" + l + "</b><small>" + sub + "</small></button>";
-    modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop pl-bd" data-action="close-modal"><div class="sheet pl-sheet dhs-sheet" role="dialog" aria-modal="true" aria-labelledby="dhs-h"><div class="sheet-body">' +
-      '<div class="sheet-head"><div class="min0"><h2 id="dhs-h" class="display">Share your progress</h2><p class="sheet-habit">Coloured squares, like a Wordle grid. Pick what to share.</p></div>' +
+    const what = ui.dhShareWhat === "acts" ? "acts" : "habits", kind = ui.dhShare || "week", fmt = ui.shareFmt || "post", theme = ui.dhsTheme || "dark";
+    const seg = (action, val, label, opts) => '<div class="seg" role="group" aria-label="' + label + '">' + opts.map(([v, l]) => '<button type="button" data-action="' + action + '" data-v="' + v + '" aria-pressed="' + (v === val) + '"' + (v === val ? ' class="on"' : "") + ">" + l + "</button>").join("") + "</div>";
+    const old = modalRoot.querySelector(".dhs-sheet"), was = old && old.querySelector(".dhs-stage img");
+    const at = old && document.activeElement && old.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const body = '<div class="sheet-head"><div class="min0"><h2 id="dhs-h" class="display">Share your progress</h2></div>' +
       '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" +
-      '<div class="dhs-picks" role="tablist" aria-label="What to share">' + pick("habits", "🟩🟨⬜", "Daily habits", "Your week or month, a square a day") + pick("acts", "🟩⬜", "7 Acts passport", "A stamp for each act you've done") + "</div>" +
-      (what === "habits" ? '<div class="wk-mode pl-day" role="tablist" aria-label="Which">' + tab("week", "This week") + tab("month", "This month") + "</div>" : "") +
-      '<pre class="dhs-pre" aria-label="Your share text">' + esc(text) + "</pre>" +
-      '<div class="dhs-acts">' + (navigator.share ? '<button type="button" class="btn btn-green" data-action="dh-share-send">' + icon("share") + " Share</button>" : "") +
-      '<button type="button" class="btn ' + (navigator.share ? "btn-outline" : "btn-green") + '" data-action="dh-share-copy">' + icon("copy") + " Copy</button></div>" +
-      '<p class="xs muted pl-note">' + (what === "acts" ? "Green: done. Yellow: waiting to be confirmed. Grey: still to do." : kind === "month" ? "Green: 3 or more habits that day. Yellow: 1 or 2. Grey: none." : "A row for each habit, Monday to today. The emoji says what it's about.") + "</p></div></div></div>";
+      '<div class="dhs-what">' + seg("dh-share-what", what, "What to share", [["habits", "Daily habits"], ["acts", "7 Acts passport"]]) + "</div>" +
+      '<div class="dhs-stage is-' + fmt + '" aria-busy="true"><img alt=""' + (was && was.getAttribute("src") ? ' src="' + was.src + '" class="old"' : "") + " /></div>" +
+      '<div class="dhs-opts">' + (what === "habits" ? seg("dh-share-kind", kind, "Which days", [["week", "Week"], ["month", "Month"]]) : "") +
+      seg("dh-share-fmt", fmt, "Shape", [["post", "Post"], ["story", "Story"]]) + seg("dh-share-theme", theme, "Background", [["dark", "Dark"], ["light", "Light"]]) + "</div>" +
+      '<div class="dhs-acts"></div>';
+    if (old) old.querySelector(".sheet-body").innerHTML = body;
+    else modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop pl-bd" data-action="close-modal"><div class="sheet pl-sheet dhs-sheet" role="dialog" aria-modal="true" aria-labelledby="dhs-h"><div class="sheet-body">' + body + "</div></div></div>";
+    if (at && at.v) { const f = modalRoot.querySelector('[data-action="' + at.action + '"][data-v="' + at.v + '"]'); if (f) f.focus(); }
     document.body.classList.add("modal-open");
+    dhsDraw(what, kind, fmt, theme, ++dhsRun);
+  }
+  async function dhsDraw(what, kind, fmt, theme, run) {
+    const name = "co2counter-" + (what === "acts" ? "passport" : "habits-" + kind) + ".png";
+    let url = "", file = null;
+    ui.dhsCard = null;
+    try {
+      const c = what === "acts" ? await drawPassport(fmt, theme) : await drawHabits(kind, fmt, theme);
+      url = c.toDataURL("image/png");
+      file = await new Promise((res) => c.toBlob((b) => res(b ? new File([b], name, { type: "image/png" }) : null), "image/png"));
+    } catch (e) {}
+    const stage = modalRoot.querySelector(".dhs-stage"), acts = modalRoot.querySelector(".dhs-acts");
+    if (run !== dhsRun || !stage) return;
+    stage.removeAttribute("aria-busy");
+    const copy = '<button type="button" class="btn btn-outline" data-action="dh-share-copy">' + icon("copy") + " Copy as text</button>";
+    if (!url) {
+      // No picture on this browser: the emoji version still works.
+      stage.outerHTML = '<pre class="dhs-pre">' + esc(shareNowText()) + "</pre>";
+      acts.innerHTML = (navigator.share ? '<button type="button" class="btn btn-green" data-action="dh-share-send">' + icon("share") + " Share</button>" : "") + copy;
+      return;
+    }
+    const img = stage.querySelector("img");
+    img.src = url;
+    img.className = "in";
+    img.alt = shareNowText().split("\n").filter((l) => /[a-z]/i.test(l) && !/^https/.test(l)).join(". ");
+    // The Share button sends it straight from a tap (Safari insists).
+    let can = false;
+    try { can = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+    ui.dhsCard = can ? { file } : null;
+    acts.innerHTML = (can ? '<button type="button" class="btn btn-green" data-action="dh-share-send">' + icon("share") + " Share picture</button>" : "") +
+      '<a class="btn ' + (can ? "btn-outline" : "btn-green") + '" href="' + url + '" download="' + name + '">' + icon("download") + " Save picture</a>" + copy;
   }
 
   // ---------- Your days as a grid: this week, a month, the past year ----------
@@ -14306,13 +14682,18 @@
     "dh-share": () => { ui.dhShare = ui.dhShare || "week"; ui.dhShareWhat = ui.dhShareWhat || "habits"; dhShareSheet(); },
     "acts-share": () => { ui.dhShareWhat = "acts"; dhShareSheet(); },
     "dh-share-what": (el) => { ui.dhShareWhat = el.dataset.v; dhShareSheet(); haptic("light"); },
-    "dh-share-kind": (el) => { ui.dhShare = el.dataset.v; dhShareSheet(); },
+    "dh-share-kind": (el) => { ui.dhShare = el.dataset.v; dhShareSheet(); haptic("light"); },
+    "dh-share-fmt": (el) => { ui.shareFmt = el.dataset.v; dhShareSheet(); haptic("light"); },
+    "dh-share-theme": (el) => { ui.dhsTheme = el.dataset.v; dhShareSheet(); haptic("light"); },
     "dh-share-send": async () => {
-      try { await navigator.share({ text: shareNowText() }); } catch (e) {}
+      try { await navigator.share(ui.dhsCard ? { files: [ui.dhsCard.file] } : { text: shareNowText() }); } catch (e) {}
     },
     "dh-share-copy": async (el) => {
       try { await navigator.clipboard.writeText(shareNowText()); el.innerHTML = icon("check") + " Copied"; haptic("light"); } catch (e) {
-        const pre = modalRoot.querySelector(".dhs-pre"), r = document.createRange();
+        // Copying blocked: show the words, already selected.
+        const at = modalRoot.querySelector(".dhs-acts"), r = document.createRange();
+        if (at && !modalRoot.querySelector(".dhs-pre")) at.insertAdjacentHTML("afterend", '<pre class="dhs-pre">' + esc(shareNowText()) + "</pre>");
+        const pre = modalRoot.querySelector(".dhs-pre");
         if (pre) { r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
       }
     },

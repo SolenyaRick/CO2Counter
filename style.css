@@ -9000,21 +9000,28 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .steps-list b { font-weight: 600; }
 @media (prefers-color-scheme: dark) { .amber-dark { color: #e8c88a; } }
 
-/* Share: daily habits or your 7 Acts passport */
-.dhs-picks { margin: 14px 0 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dhs-pick { display: grid; justify-items: start; gap: 3px; padding: 12px; border-radius: 16px; border: 1.5px solid var(--line, rgba(46, 42, 34, 0.14)); background: var(--surface, #fffcf5); color: var(--ink, #2e2a22); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.12s; }
-.dhs-pick.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, var(--surface, #fffcf5)); box-shadow: inset 0 0 0 1px var(--green); }
-.dhs-pick-ic { font-size: 15px; letter-spacing: 1px; }
-.dhs-pick b { font-size: 14.5px; font-weight: 600; }
-.dhs-pick small { font-size: 12px; line-height: 1.35; color: var(--ink-faint, #8a8273); }
-.dhs-picks + .wk-mode { margin-top: 10px; }
+/* Share: daily habits or your 7 Acts passport, as a picture */
+.dhs-what { margin-top: 14px; }
+.dhs-what .seg { display: grid; grid-template-columns: 1fr 1fr; }
+.dhs-stage { margin: 14px auto 0; --h: min(54vh, 540px); display: flex; align-items: center; justify-content: center; height: var(--h); }
+@supports (height: 1dvh) { .dhs-stage { --h: min(54dvh, 540px); } }
+.dhs-stage img { display: block; flex: none; width: min(100%, calc(var(--h) * 0.8)); height: auto; aspect-ratio: 4 / 5; border-radius: 18px; box-shadow: 0 1px 2px rgba(46, 42, 34, 0.12), 0 14px 32px rgba(46, 42, 34, 0.2); outline: 1px solid rgba(0, 0, 0, 0.08); outline-offset: -1px; -webkit-touch-callout: default; transition: opacity 0.18s ease-out; }
+.dhs-stage.is-story img { width: calc(var(--h) * 0.5625); aspect-ratio: 9 / 16; }
+.dhs-stage img:not([src]) { background: rgba(46, 42, 34, 0.08); box-shadow: none; }
+.dhs-stage img.old { opacity: 0.55; object-fit: cover; }
+.dhs-opts { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.dhs-opts .seg button { font-size: 14px; }
+.dhs-acts { min-height: 46px; }
+.dhs-sheet .seg button { transition: background-color 0.18s ease-out, color 0.18s ease-out, scale 0.12s ease-out; }
+.dhs-sheet .seg button:active, .dhs-acts .btn:active { scale: 0.97; }
 .hb3-bhead > span { margin-left: auto; }
 .hb3-bshare { display: inline-flex; align-self: center; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line, rgba(46, 42, 34, 0.14)); background: transparent; color: inherit; font: 600 13px var(--font); cursor: pointer; }
 .hb3-bshare .icon { width: 15px; height: 15px; }
+@media (prefers-reduced-motion: reduce) { .dhs-stage img { transition: none; } }
 @media (prefers-color-scheme: dark) {
-  .dhs-pick { border-color: rgba(236, 235, 233, 0.14); background: #2b271f; color: #f1ede4; }
-  .dhs-pick.on { border-color: #a9c795; background: rgba(169, 199, 149, 0.12); box-shadow: inset 0 0 0 1px #a9c795; }
   .hb3-bshare { border-color: rgba(236, 235, 233, 0.16); }
+  .dhs-stage img { outline-color: rgba(255, 255, 255, 0.1); }
+  .dhs-stage img:not([src]) { background: rgba(236, 235, 233, 0.08); }
 }
 
 /* Welcome: how many have joined, under the trust row: two stats side by
@@ -9049,12 +9056,15 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
   .dhs-sheet { min-height: 0; margin-top: auto; }
   .dhs-sheet .sheet-body { padding-top: 18px; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .dhs-sheet .sheet-head h2 { font-size: 22px; }
-  .dhs-sheet .sheet-habit { font-size: 14px; }
-  .dhs-picks { margin-top: 12px; }
-  .dhs-pick { padding: 10px 12px; }
+  .dhs-what { margin-top: 10px; }
+  .dhs-stage { --h: 48vh; }
+  @supports (height: 1dvh) { .dhs-stage { --h: 48dvh; } }
+  .dhs-opts { gap: 6px; margin-top: 10px; }
+  .dhs-opts .seg { gap: 0; padding: 3px; }
+  .dhs-opts .seg button { padding: 0 9px; font-size: 13.5px; }
+  .dhs-acts .btn-green:first-child:not(:only-child) { grid-column: 1 / -1; }
   .dhs-pre { margin-top: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.4; }
   .dhs-acts { margin-top: 12px; }
-  .dhs-sheet .pl-note { margin-top: 10px; }
 }
 /* Reminder times at their own width, so "04:30 PM" isn't clipped. */
 .pl-sheet .pl-time input { width: auto; min-width: 5.4em; }
