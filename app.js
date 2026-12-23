@@ -6585,8 +6585,10 @@
       const res = await fetch("https://api.carbonintensity.org.uk" + (area ? "/regional/intensity/" + from + "/fw24h/postcode/" + area : "/intensity/" + from + "/fw24h"));
       const o = res.ok ? await res.json() : null;
       let d = o && o.data;
-      if (area) { d = Array.isArray(d) ? d[0] : d; out = d && Array.isArray(d.data) ? { name: d.shortname, b: gridBest(d.data) } : null; }
+      if (area) { d = Array.isArray(d) ? d[0] : d; out = d && Array.isArray(d.data) ? { name: d.shortname, region: d.regionid, b: gridBest(d.data) } : null; }
       else out = Array.isArray(d) ? { name: "", b: gridBest(d) } : null;
+      const c = cheapNow();
+      if (out && out.b && c && c.live) out.prices = await agilePrices(c.live, out.region);
     } catch (e) {}
     Object.assign(grid, { key: area, at: Date.now(), data: out && out.b ? out : null, busy: false });
     paintGrid();
@@ -6595,35 +6597,165 @@
     const el = document.getElementById("grid-card");
     if (el) el.outerHTML = gridCard();
   }
+  // ---------- Cheap hours ----------
+  // Their tariff's cheaper hours, matched with the clean ones. Kept on this
+  // device. { id, hours: [["23:30", "05:30"], ...] }; no id means their own.
+  const KEY_CHEAP = "co2_cheap";
+  function cheapNow() {
+    const c = lsGet(KEY_CHEAP, null);
+    if (!c) return null;
+    const known = D.CHEAP_TARIFFS.find((x) => x.id === c.id);
+    if (known && known.live) return known;
+    const hours = (c.hours || []).filter((h) => h && /^\d\d:\d\d$/.test(h[0]) && /^\d\d:\d\d$/.test(h[1]) && h[0] !== h[1]);
+    if (!hours.length) return null;
+    // Corrected hours are what their clock says, so they no longer follow GMT.
+    const same = known && JSON.stringify(known.hours) === JSON.stringify(hours);
+    return { id: c.id || "own", name: known ? known.name : "your tariff", ev: !!(known && known.ev), gmt: !!(same && known.gmt), check: !!(same && known.check), hours };
+  }
+  const minsOf = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+  function inCheap(c, d) {
+    const p = c.gmt ? null : new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(d);
+    const m = c.gmt ? d.getUTCHours() * 60 + d.getUTCMinutes() : minsOf(p);
+    return c.hours.some(([a, b]) => { const x = minsOf(a), y = minsOf(b); return x < y ? m >= x && m < y : m >= x || m < y; });
+  }
+  // Agile's price for each half hour, from Octopus's public list.
+  const GSP = { 1: "P", 2: "N", 3: "G", 4: "F", 5: "M", 6: "D", 7: "K", 8: "E", 9: "B", 10: "A", 11: "L", 12: "H", 13: "C", 14: "J" };
+  async function agilePrices(code, region) {
+    const g = GSP[region];
+    if (!g) return null;
+    try {
+      const res = await fetch("https://api.octopus.energy/v1/products/" + code + "/electricity-tariffs/E-1R-" + code + "-" + g + "/standard-unit-rates/?page_size=100&period_from=" + new Date(Date.now() - 1800000).toISOString().slice(0, 16) + "Z");
+      const o = res.ok ? await res.json() : null, out = {};
+      ((o && o.results) || []).forEach((x) => { out[Date.parse(x.valid_from)] = Number(x.value_inc_vat); });
+      return Object.keys(out).length > 8 ? out : null;
+    } catch (e) { return null; }
+  }
+  // The best run of half hours: the cleanest of those allowed, or for a live
+  // price, the best mix of clean and cheap.
+  function bestRun(list, lengths, ok, score) {
+    for (const n of lengths) {
+      let best = null;
+      for (let i = 0; i + n <= list.length; i++) {
+        const w = list.slice(i, i + n);
+        if (!w.every(ok) || w[n - 1].to - w[0].from > n * 1800000) continue;
+        const s = w.reduce((t, x) => t + score(x), 0) / n;
+        if (!best || s < best.s - 1e-6) best = { s, from: w[0].from, to: w[n - 1].to, g: w.reduce((t, x) => t + x.g, 0) / n, p: w[0].p == null ? null : w.reduce((t, x) => t + x.p, 0) / n };
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  // When to charge a car, and when to do the washing, in the next 24 hours.
+  function cheapClean(d, c) {
+    const list = d.b.list.map((s) => ({ ...s, p: d.prices ? d.prices[s.from.getTime()] : null }));
+    if (c.live) {
+      const ps = list.map((s) => s.p).filter((p) => p != null).sort((a, b) => a - b);
+      if (ps.length < 12) return null;
+      const line = ps[Math.floor(ps.length / 3)];
+      list.forEach((s) => { s.cheap = s.p != null && s.p <= line; });
+    } else list.forEach((s) => { s.cheap = inCheap(c, s.from); });
+    const span = (k) => { const v = list.map((s) => s[k]).filter((x) => x != null), lo = Math.min(...v), hi = Math.max(...v); return (s) => (hi > lo ? (s[k] - lo) / (hi - lo) : 0); };
+    const g = span("g"), p = c.live ? span("p") : null, score = c.live ? (s) => g(s) + p(s) : (s) => s.g;
+    const priced = (s) => !c.live || s.p != null;
+    const up = (s) => ukHour(s.from) >= 7 && ukHour(s.from) < 22;
+    const avg = list.reduce((t, s) => t + s.g, 0) / list.length;
+    const car = bestRun(list, [6, 4, 2], (s) => (c.live ? priced(s) : s.cheap), score);
+    const cheapUp = c.live ? null : bestRun(list, [4, 3, 2], (s) => up(s) && s.cheap, score);
+    const wash = cheapUp || bestRun(list, [4], (s) => up(s) && priced(s), score);
+    const pAvg = c.live ? list.filter(priced).reduce((t, s) => t + s.p, 0) / list.filter(priced).length : 0;
+    return { list, avg, pAvg, car, wash, washCheap: !!cheapUp };
+  }
+  const whenText = (r) => {
+    const now = new Date(), early = ukHour(r.from) < 6, night = early && ukDay(r.from) !== ukDay(now) && ukHour(now) >= 6;
+    return (night ? "Tonight, " : ukDay(r.from) === ukDay(now) ? "Today, " : "Tomorrow, ") + ukTime(r.from) + " to " + ukTime(r.to);
+  };
+  function gridForm(area) {
+    const f = ui.gridForm || {}, c = lsGet(KEY_CHEAP, null) || {}, id = f.id != null ? f.id : c.id || (c.hours ? "own" : "");
+    const known = D.CHEAP_TARIFFS.find((x) => x.id === id);
+    const hours = f.hours || (id === c.id || (id === "own" && !c.id) ? c.hours : null) || (known && known.hours) || [];
+    const row = (i) => '<span class="gh-row"><input class="input" type="time" step="1800" name="a' + i + '" value="' + esc((hours[i] || [])[0] || "") + '" aria-label="Cheap hours ' + (i + 1) + ', from" /><span>to</span><input class="input" type="time" step="1800" name="b' + i + '" value="' + esc((hours[i] || [])[1] || "") + '" aria-label="Cheap hours ' + (i + 1) + ', to" /></span>';
+    return (
+      '<form id="grid-form" class="gh-form"><label class="xs fw-700" for="grid-pc">First half of your postcode</label><input class="input" id="grid-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(f.pc != null ? f.pc : area) + '" />' +
+      '<label class="xs fw-700" for="grid-tariff">Your electricity price</label><select class="input" id="grid-tariff"><option value="">The same all day, or not sure</option>' +
+      D.CHEAP_TARIFFS.map((x) => '<option value="' + x.id + '"' + (x.id === id ? " selected" : "") + ">" + esc(x.name) + (x.live ? " (live prices)" : "") + "</option>").join("") +
+      '<option value="own"' + (id === "own" ? " selected" : "") + ">Another tariff: I'll add my cheap hours</option></select>" +
+      (id && !(known && known.live)
+        ? '<span class="xs fw-700">Your cheap hours</span>' + row(0) + row(1) + (hours.length > 2 ? row(2) : "") +
+          '<span class="xs muted">' + (known && known.check ? "These vary by area and meter: check your bill or your meter." : known ? "Filled in for you. Change them if your bill says something different." : "They're on your bill or in your supplier's app. The second row is optional.") + (known && known.gmt ? " In summer they're usually an hour later." : "") + "</span>"
+        : known ? '<span class="xs muted">We\'ll use Octopus\'s live prices for your area, so add your postcode above.</span>' : "") +
+      (ui.gridMsg ? '<span class="xs red" role="alert">' + esc(ui.gridMsg) + "</span>" : "") +
+      '<span class="chip-row"><button type="submit" class="btn btn-green btn-sm">Save</button><button type="button" class="btn btn-outline btn-sm" data-action="grid-cancel">Cancel</button></span><span class="xs muted">Kept on this device. Only the first half of your postcode is sent. Leave it empty for all of Britain.</span></form>'
+    );
+  }
   function gridCard() {
-    const area = lsGet(KEY_GRID_AREA, "");
+    const area = lsGet(KEY_GRID_AREA, ""), c = cheapNow();
+    const title = c ? "Cheap and clean times" : "Cleaner electricity times";
     const fresh = grid.at && grid.key === area && Date.now() - grid.at < 30 * 60000;
     if (!fresh) {
       setTimeout(loadGrid, 0);
-      return '<section class="grid-c" id="grid-card" aria-busy="false"><h2 class="display">Cleaner electricity times</h2><p class="xs muted">Checking the forecast…</p></section>';
+      return '<section class="grid-c" id="grid-card" aria-busy="false"><h2 class="display">' + title + '</h2><p class="xs muted">Checking the forecast…</p></section>';
     }
-    const d = grid.data, form = ui.gridEdit
-      ? '<form id="grid-form" class="mot-form"><label class="xs fw-700" for="grid-pc">First half of your postcode</label><span class="mot-row"><input class="input mot-reg" id="grid-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(area) + '" /><button type="submit" class="btn btn-outline btn-sm">Save</button></span>' +
-        (ui.gridMsg ? '<span class="xs red" role="status">' + esc(ui.gridMsg) + "</span>" : "") + '<span class="xs muted">Kept on this device, and only this part is sent. Leave it empty for all of Britain.</span></form>'
-      : "";
-    const change = ui.gridEdit ? "" : '<button type="button" class="link-btn xs" data-action="grid-edit">' + (area ? "Change area" : "Use my area") + "</button>";
+    const d = grid.data, form = ui.gridEdit ? gridForm(area) : "";
+    const change = ui.gridEdit ? "" : '<button type="button" class="link-btn xs" data-action="grid-edit">' + (c ? "Change my area or cheap hours" : area ? "Change area" : "Use my area") + "</button>";
     // No forecast: say nothing, unless you've just asked for an area.
-    if (!d) return '<section class="grid-c' + (area || ui.gridEdit ? "" : " none") + '" id="grid-card"><h2 class="display">Cleaner electricity times</h2><p class="xs muted">No forecast ' + (area ? "for " + esc(area) + " " : "") + "right now. It covers England, Scotland and Wales.</p>" + form + change + "</section>";
+    if (!d) return '<section class="grid-c' + (area || c || ui.gridEdit ? "" : " none") + '" id="grid-card"><h2 class="display">' + title + '</h2><p class="xs muted">No forecast ' + (area ? "for " + esc(area) + " " : "") + "right now. It covers England, Scotland and Wales." + (c && c.hours ? " Your cheap hours are " + hoursText(c) + "." : "") + "</p>" + form + change + "</section>";
     const { list, best, avg, cut } = d.b;
     const where = d.name ? "in " + esc(d.name) : "across Britain";
-    const when = (ukDay(best.from) === ukDay(new Date()) ? "today, " : "tomorrow, ") + ukTime(best.from) + " to " + ukTime(best.to);
-    const flat = cut < 0.12, clean = avg <= 60;
-    const lead = clean ? "Clean all day " + where : flat ? "About the same all day " + where : "Best time: " + when;
-    const text = clean ? "Lots of wind, solar or nuclear on the grid, so there's no need to wait."
+    const src = '<p class="xs muted grid-src">Forecast: <a href="https://carbonintensity.org.uk" target="_blank" rel="noopener">NESO Carbon Intensity</a>, CC BY 4.0.' + (c && c.live && d.prices ? " Prices: Octopus Energy." : "") + " Doesn't change your footprint. " + change + "</p></section>";
+    const m = c ? cheapClean(d, c) : null;
+    if (m) {
+      const chip = (run, cheap) => {
+        const k = m.avg > 0 ? 1 - run.g / m.avg : 0, green = k >= 0.05 || m.avg <= 60;
+        const price = c.live ? "About " + Math.round(run.p) + "p per kWh" : cheap ? "Cheap rate" : "Normal rate";
+        const low = c.live ? run.p <= m.pAvg : cheap;
+        return '<span class="gt-tags"><span class="gt-tag' + (low ? " cheap" : "") + '">' + price + '</span><span class="gt-tag' + (green ? " clean" : "") + '">' +
+          (m.avg <= 60 ? "Clean all day" : k >= 0.05 ? Math.round(k * 100) + "% cleaner than average" : k <= -0.05 ? Math.round(-k * 100) + "% more CO₂ than average" : "About average for CO₂") + "</span></span>";
+      };
+      const row = (ic, name, run, cheap, note) => run ? '<li><span class="gt-ic" aria-hidden="true">' + ic + '</span><div class="min0"><span class="gt-n">' + name + '</span><b class="display gt-w">' + whenText(run) + "</b>" + chip(run, cheap) + (note ? '<p class="xs muted">' + note + "</p>" : "") + "</div></li>" : "";
+      const ev = c.ev || (survey && hasEv(survey));
+      const overnight = !c.live && !m.washCheap;
+      // On now: until the end of this run of cheap half hours.
+      let onNow = "";
+      if (!c.live && m.list[0].cheap) { let k = 0; while (k + 1 < m.list.length && m.list[k + 1].cheap) k++; onNow = k < m.list.length - 1 ? ukTime(m.list[k].to) : ""; }
+      const max = Math.max(...m.list.map((s) => s.g), 1);
+      const inRun = (s, r) => r && s.from >= r.from && s.to <= r.to;
+      const bars = '<div class="grid-bars gt" aria-hidden="true">' + m.list.map((s) => '<i class="' + ((ev && inRun(s, m.car)) || inRun(s, m.wash) ? "on" : "") + (s.cheap ? " ch" : "") + '" style="--h:' + Math.max(8, (s.g / max) * 100).toFixed(0) + '%"></i>').join("") + '</div><div class="grid-x xs muted" aria-hidden="true"><span>Now</span><span class="gt-key"><i class="k-on"></i>Best times<i class="k-ch"></i>Cheap hours</span><span>+24h</span></div>';
+      return (
+        '<section class="grid-c has-times" id="grid-card" aria-labelledby="grid-h"><h2 id="grid-h" class="display">' + title + "</h2>" +
+        '<p class="sm">' + (c.live ? "The best mix of low prices and low carbon " + where + " in the next 24 hours." : "Your cheap hours are " + hoursText(c) + ". Here's how they line up with clean power " + where + ".") + "</p>" +
+        (onNow ? '<p class="sm gt-now"><b>Your cheap rate is on now</b>, until ' + onNow + ".</p>" : "") +
+        '<ul class="gt-list">' +
+        (ev ? row(svgPath(GT_CAR, 22), "Charging a car", m.car, true, c.id === "iog" ? "Intelligent Octopus Go picks the exact times for you once you've plugged in." : "Set a timer in the car or charger app.") : "") +
+        row(svgPath(GT_WASH, 22), "Washing machine and dishwasher", m.wash, m.washCheap,
+          overnight ? "Fire services say not to leave these running while you're asleep, so this is the cleanest time in the day. If you're up during your cheap hours, use those instead." : "") +
+        "</ul>" + bars + form + src
+      );
+    }
+    const clean = avg <= 60, flat = cut < 0.12;
+    const lead = clean ? "Clean all day " + where : flat ? "About the same all day " + where : "Best time: " + (ukDay(best.from) === ukDay(new Date()) ? "today, " : "tomorrow, ") + ukTime(best.from) + " to " + ukTime(best.to);
+    const text = (c && c.live ? (d.region ? "Octopus's live prices didn't load, so this is just the cleanest time. " : "Add your area to use Octopus's live prices. ") : "") + (clean ? "Lots of wind, solar or nuclear on the grid, so there's no need to wait."
       : flat ? "No need to plan around it. Run things when it suits you."
-      : "About " + Math.round(cut * 100) + "% cleaner than the daytime average " + where + ". A good time for the washing machine, dishwasher or charging a car.";
+      : "About " + Math.round(cut * 100) + "% cleaner than the daytime average " + where + ". A good time for the washing machine, dishwasher or charging a car.");
     // One bar per half hour, the best three hours picked out.
     const max = Math.max(...list.map((s) => s.g), 1);
     const bars = clean || flat ? "" : '<div class="grid-bars" aria-hidden="true">' + list.map((s) => '<i class="' + (s.from >= best.from && s.to <= best.to ? "on" : "") + '" style="height:' + Math.max(8, (s.g / max) * 100).toFixed(0) + '%"></i>').join("") + '</div><div class="grid-x xs muted" aria-hidden="true"><span>Now</span><span>Lower is cleaner</span><span>+24h</span></div>';
     return (
-      '<section class="grid-c" id="grid-card" aria-labelledby="grid-h"><h2 id="grid-h" class="grid-k">Cleaner electricity times</h2><b class="display grid-lead">' + lead + "</b><p class=\"sm\">" + text + "</p>" + bars + form +
-      '<p class="xs muted grid-src">Forecast: <a href="https://carbonintensity.org.uk" target="_blank" rel="noopener">NESO Carbon Intensity</a>, CC BY 4.0. Doesn\'t change your footprint. ' + change + "</p></section>"
+      '<section class="grid-c" id="grid-card" aria-labelledby="grid-h"><h2 id="grid-h" class="grid-k">' + title + '</h2><b class="display grid-lead">' + lead + "</b><p class=\"sm\">" + text + "</p>" +
+      (c || ui.gridEdit ? "" : '<p class="sm"><button type="button" class="btn btn-outline btn-sm" data-action="grid-edit">Add my cheap hours</button></p>') + bars + form + src
     );
+  }
+  const GT_CAR = "M5 16v2.500M19 16v2.500M3.500 16v-3.500l2-5A2 2 0 0 1 7.400 6h9.200a2 2 0 0 1 1.900 1.500l2 5V16ZM3.500 12.500h17M7 14.300v.01M17 14.300v.01";
+  const GT_WASH = "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM12 18a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9ZM8 6h.01M11 6h.01";
+  // "11:30pm to 5:30am", in today's local time.
+  function hoursText(c) {
+    const t = (h) => {
+      let m = minsOf(h);
+      if (c.gmt) { const d = new Date(), off = (ukHour(d) - d.getUTCHours() + 24) % 24; m = (m + off * 60) % 1440; }
+      const H = Math.floor(m / 60), M = m % 60;
+      return m === 0 ? "midnight" : m === 720 ? "noon" : ((H % 12) || 12) + (M ? ":" + String(M).padStart(2, "0") : "") + (H < 12 ? "am" : "pm");
+    };
+    const l = c.hours.map(([a, b]) => t(a) + " to " + t(b));
+    return l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
   }
 
   function weeklyOffer() {
@@ -12642,7 +12774,8 @@
               "<strong>GitHub Pages</strong>: hosting the website.",
               "<strong>Apple Push Notification service</strong>: delivers app notifications about friends' activity, if you turn them on.",
               "<strong>Energy certificate register (MHCLG)</strong>: if you choose to estimate your home's energy from its certificate, your postcode, then the certificate you pick, is looked up there through our server. We don't save either, only the energy figure if you use it.",
-              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, there or to compare energy prices (here or through the AI connector), the first half of your postcode is sent too. It's kept on your device, not by us, and so is the supplier you compare.",
+              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, there or to compare energy prices (here or through the AI connector), the first half of your postcode is sent too. It's kept on your device, not by us, and so are the supplier you compare and any cheap hours you add.",
+              "<strong>Octopus Energy</strong>: only if you say you're on its Agile tariff, your energy region is used to read Octopus's public price list, and Octopus sees your IP address as any website does.",
               "<strong>Google Travel Impact Model</strong>: if you compare a flight with Google's figure, our server sends Google the two airport codes and nothing about you.",
               "<strong>postcodes.io</strong>: if you use <em>Work it out from two postcodes</em> for your commute, the two postcodes are looked up there to find the distance. We don't save them.",
               "<strong>DVSA MOT history service</strong>: if you look up your car's miles from its number plate, the plate is sent to the DVSA to read its MOT mileage. We don't save the plate, only the miles you keep.",
@@ -14472,12 +14605,12 @@
       render();
     },
     "grid-edit": () => {
-      ui.gridEdit = true;
-      ui.gridMsg = "";
+      Object.assign(ui, { gridEdit: true, gridMsg: "", gridForm: null });
       paintGrid();
-      const i = document.getElementById("grid-pc");
-      if (i) i.focus();
+      const x = document.getElementById(lsGet(KEY_GRID_AREA, "") ? "grid-tariff" : "grid-pc");
+      if (x) x.focus();
     },
+    "grid-cancel": () => { Object.assign(ui, { gridEdit: false, gridMsg: "", gridForm: null }); paintGrid(); },
     "set-green": (el) => {
       survey.energy = { ...survey.energy, greenTariff: el.dataset.value === "1" };
       surveyChanged();
@@ -15888,6 +16021,16 @@
     }
   });
 
+  // Choosing a tariff fills in its cheap hours.
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "grid-tariff") return;
+    const x = D.CHEAP_TARIFFS.find((k) => k.id === e.target.value);
+    ui.gridForm = { pc: document.getElementById("grid-pc").value, id: e.target.value, hours: (x && x.hours) || [] };
+    ui.gridMsg = "";
+    paintGrid();
+    const s = document.getElementById("grid-tariff");
+    if (s) s.focus({ preventScroll: true });
+  });
   document.addEventListener("change", async (e) => {
     if (e.target.id !== "epc-home" || !e.target.value) return;
     const st = ui.epc, id = e.target.value;
@@ -16026,11 +16169,19 @@
     }
     if (e.target.id === "grid-form") {
       e.preventDefault();
-      const typed = document.getElementById("grid-pc").value.trim(), area = outward(typed);
-      ui.gridMsg = typed && !area ? "Please check it: the first half looks like M13 or SW1A." : /^BT/.test(area) ? "The forecast doesn't cover Northern Ireland." : "";
+      const typed = document.getElementById("grid-pc").value.trim(), area = outward(typed), id = document.getElementById("grid-tariff").value;
+      const known = D.CHEAP_TARIFFS.find((x) => x.id === id), fd = new FormData(e.target);
+      const all = [0, 1, 2].map((i) => [fd.get("a" + i) || "", fd.get("b" + i) || ""]), hours = all.filter((h) => h[0] && h[1] && h[0] !== h[1]);
+      ui.gridForm = { pc: typed, id, hours: all };
+      ui.gridMsg = typed && !area ? "Please check it: the first half looks like M13 or SW1A."
+        : /^BT/.test(area) ? "The forecast doesn't cover Northern Ireland."
+        : known && known.live && !area ? "Add your postcode, as Agile prices depend on your area."
+        : id && !(known && known.live) && (!hours.length || all.some((h) => !!h[0] !== !!h[1])) ? "Add a start and an end time for your cheap hours." : "";
       if (ui.gridMsg) return paintGrid();
       lsSet(KEY_GRID_AREA, area);
-      ui.gridEdit = false;
+      lsSet(KEY_CHEAP, !id ? null : known && known.live ? { id } : { id: id === "own" ? "" : id, hours });
+      Object.assign(ui, { gridEdit: false, gridForm: null });
+      grid.at = 0;
       return paintGrid();
     }
     if (e.target.id === "epc-form") {

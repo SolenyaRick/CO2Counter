@@ -733,3 +733,12 @@ Ofgem announces new caps about five weeks before each quarter starts.
 
 The connector uses the same table (`compare_energy_tariff`). After updating
 `data.js`, run `node scripts/build-mcp.cjs` and deploy `index.ts` again.
+
+## Cheap and clean times
+
+The electricity card on Actions matches a tariff's cheaper hours with NESO's
+carbon forecast. The tariffs and their hours are `CHEAP_TARIFFS` in `data.js`
+(checked December 2026; people can correct their own). Agile Octopus uses
+Octopus's public half-hourly prices: if Octopus replaces that version of Agile,
+change its product code there. Washing is only ever suggested between 7am and
+10pm, on fire service advice.

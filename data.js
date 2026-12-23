@@ -2094,6 +2094,24 @@
     },
   };
 
+  // Tariffs with cheaper hours for the whole home, for the "Cheap and clean
+  // times" card. Hours are local time, or GMT all year where gmt is set (the
+  // meter doesn't change with the clocks). Checked December 2026 against the
+  // suppliers' own pages or Octopus's public price data. They're only a
+  // starting point: people can correct them. "live" has a price each half hour.
+  const CHEAP_TARIFFS = [
+    { id: "agile", name: "Agile Octopus", live: "AGILE-24-10-01" },
+    { id: "cosy", name: "Cosy Octopus", hours: [["04:00", "07:00"], ["13:00", "16:00"], ["22:00", "00:00"]] },
+    { id: "iog", name: "Intelligent Octopus Go", ev: true, hours: [["23:30", "05:30"]] },
+    { id: "go", name: "Octopus Go", ev: true, hours: [["00:30", "05:30"]] },
+    { id: "eon", name: "E.ON Next Drive", ev: true, hours: [["00:00", "06:00"]] },
+    { id: "edf", name: "EDF GoElectric", ev: true, hours: [["23:00", "06:00"]] },
+    { id: "bg", name: "British Gas EV Power", ev: true, hours: [["00:00", "05:00"]] },
+    { id: "ge", name: "Good Energy EV Charge", ev: true, hours: [["00:00", "05:00"]] },
+    { id: "eco", name: "Ecotricity EcoFixed EV", ev: true, gmt: true, hours: [["00:00", "05:00"]] },
+    { id: "e7", name: "Economy 7", gmt: true, check: true, hours: [["00:00", "07:00"]] },
+  ];
+
   window.ECO_DATA = {
     CAR_TYPES, CAR_SIZES, KM_PER_MILE,
     DEFAULT_SURVEY, DAYS, WEEKS_PER_YEAR, UK_TYPICAL_SURVEY, UK_COMPARISON_KEYS, SHARED_FOOTPRINT, ASSUMED_SHOPPING,
@@ -2102,6 +2120,6 @@
     MEAT_PER_KG, DIETS, MEAL_OPTIONS, EAT_OUT_OPTIONS, FOOD_WASTE,
     COMMUTE_MODES, TRAVEL_MODES, CABINS, BANK_RATING_BANDS, WHICH_BANK_RATINGS, PENSION_CLIMATE_RANKING, CASS_URL, USEFUL_LINKS, FLIGHT_DOMESTIC_FACTOR, FLIGHT_LONG_HAUL_KM, FLIGHT_DISTANCE_UPLIFT, AIRPORTS, BANKS, PENSION_PROVIDERS,
     GREEN_PENSION_T_PER_MILLION, EXPLAINERS, FLIGHT_TIERS,
-    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING, ENERGY_PRICES,
+    DIET_EXPLAINERS, GOAL_HABIT_IDS, ASSUMPTIONS, INPUT_DEFS, FIGURES_BUILT_IN, UK_PROFILE, buildUkTypical, WARMING, ENERGY_PRICES, CHEAP_TARIFFS,
   };
 })();
