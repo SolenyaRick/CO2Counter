@@ -10371,3 +10371,6 @@ body::before, body::after { display: none; }
 }
 .hbf .grid-c { border-radius: 28px; }
 @media (max-width: 370px) { .dh-tools-row:not(.more) .dh-tool:not(.dh-more) svg { display: none; } }
+
+/* The survey banner keeps its distance from the page title below it */
+.hb-start + .a3-cols { margin-top: 24px; }

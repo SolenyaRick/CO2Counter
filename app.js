@@ -9815,7 +9815,11 @@
     const cm = s.commute || {};
     const cmDays = DAYS.map((d) => cm[d]).filter((m) => m && m !== "wfh");
     const noCommute = !(cm.distance > 0 && cmDays.length);
-    const cmWhy = commuteWhy(cm);
+    // Travel left blank isn't a green commute, just a missing answer. Saying
+    // you have no car, or adding any trip, is enough to count it.
+    const cmWhy = base.mine && blankParts(s).includes("commute")
+      ? "Not yet: your travel isn't filled in. Add how you get around in the survey, or say you don't have a car, and this ticks itself if it's green."
+      : commuteWhy(cm);
     const commuteDone = base.mine && !cmWhy;
     const allActive = cmDays.every((m) => m === "walk_bike");
     const elecKwh = (12 * (s.energy.electricityKwh || 0)) / householdOf(s) || (D.UK_PROFILE.electricityKwh / D.UK_PROFILE.household);
