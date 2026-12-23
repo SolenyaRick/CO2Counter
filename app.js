@@ -2318,10 +2318,15 @@
     // nothing about the person or their answers (those stay on the device).
     if (!currentUser && sb) sb.rpc("count_guest_survey").then(() => {}, () => {});
     ui.celebrate = base && base.completedAt ? celebration(base, survey) : null;
-    // Picture your year opens over Results, once, as the payoff for finishing
-    // (for everyone, like the rest of Results).
-    ui.revealStory = true;
-    location.hash = "#/results";
+    // Picture your year is the payoff for finishing. It opens out of the
+    // finish button, straight over the survey, and Results is only drawn
+    // behind it once it covers the screen, so it never flashes up first.
+    const go = () => { location.hash = "#/results"; };
+    try { openStory(app.querySelector('.step-nav-v2 .btn-green, [data-action="review-save"]'), { reveal: true }); } catch (e) {}
+    if (!storyEl) { ui.revealStory = true; return go(); }
+    const el = storyEl;
+    el._arrive = () => { el._arrive = null; go(); };
+    setTimeout(() => { if (el._arrive) el._arrive(); }, fsReduce() ? 0 : 1000);
   }
 
   // What changed between two surveys, for the message on Results.
@@ -3906,9 +3911,10 @@
     const r = (kg) => Math.sqrt(Math.max(0, kg) / d.total).toFixed(4);
     const first = d.moves[0];
     return (
-      '<div class="story" role="dialog" aria-modal="true" aria-labelledby="story-h">' +
+      '<div class="story" data-open="0" role="dialog" aria-modal="true" aria-labelledby="story-h">' +
       '<div class="story-line" aria-hidden="true"><i></i></div>' +
       '<button type="button" class="story-close" data-story-close aria-label="Close">' + icon("x") + "</button>" +
+      '<button type="button" class="story-more"><span>Scroll to carry on</span>' + icon("chevronDown") + "</button>" +
       '<div class="story-scroll" tabindex="0" aria-label="Picture your year. ' + (tapNav() ? "Tap" : "Scroll") + ' to move through it.">' +
       (tapNav() ? '<span class="story-taphint" aria-hidden="true">Tap to go on · tap the left edge to go back</span>' : "") +
       (d.reveal
@@ -3975,7 +3981,7 @@
       '<p class="warm-guess"><b>This is a rough guess, not a forecast.</b> Real warming depends on much more than footprints: forests, oceans, other gases, and what the world actually does next. We\'ve simplified all of that a lot. Read the lines as a rough direction, not as predictions.</p>' +
       "<p>Your full footprint, with shopping and your share of public services, is <b>" + t(w.fullKg) + " t</b> a year. Make every change you could and it's <b>" + t(w.allKg) + " t</b>. The world averages about <b>" + t(w.worldKg) + " t</b>.</p>" +
       '<p class="warm-q">Which version of you should everyone live like?</p>' + modes("big") +
-      '<span class="warm-go" aria-hidden="true">' + (tapNav() ? "Tap to play" : "Scroll to play") + "</span></section>" +
+      "</section>" +
       '<section class="warm-track view-rate"><div class="warm-stage">' +
       '<span class="warm-beta warm-beta-stage" title="An early, simplified illustration">Beta · rough guess</span>' +
       capList(caps, "level") + capList(rateCaps, "rate") +
@@ -4219,12 +4225,54 @@
     const n = d.steps.length;
     let tick = false, shown = -1;
     const ease = (t) => t * t * (3 - 2 * t);
+    // Resting places: the end of the shrinking circle, "What if all of us
+    // lived like you?", and the end of the warming chart. What comes next
+    // isn't there to scroll into until a fresh scroll asks for it, so one
+    // big flick can't carry you past.
+    const LAST = 3, hold = { open: 0, at: 0, moved: 0, wheel: 0, dy: 0 };
+    const more = storyEl.querySelector(".story-more");
+    let fullMax = 1;
+    const measure = () => {
+      storyEl.dataset.open = LAST;
+      fullMax = Math.max(1, sc.scrollHeight - sc.clientHeight);
+      storyEl.dataset.open = hold.open;
+    };
+    const held = () => hold.open < LAST && !tapGlide.raf && sc.scrollTop >= sc.scrollHeight - sc.clientHeight - (hold.open === 1 ? 40 : 3);
+    const carryOn = () => {
+      if (hold.open >= LAST) return;
+      hold.open = warmTrack ? hold.open + 1 : LAST;
+      hold.at = 0;
+      storyEl.dataset.open = hold.open;
+      storyEl.classList.remove("held");
+    };
+    const rested = (ms) => held() && hold.at && performance.now() - hold.at > ms;
+    const checkHold = () => {
+      if (!storyEl) return;
+      const h = held();
+      if (h && !hold.at) hold.at = performance.now();
+      if (!h) hold.at = 0;
+      if (h && hold.open === 1) more.firstChild.textContent = tapNav() ? "Swipe to play" : "Scroll to play";
+      else if (h) more.firstChild.textContent = tapNav() ? hold.open === 2 ? "Carry on" : "Swipe to carry on" : "Scroll to carry on";
+      storyEl.classList.toggle("held", h);
+    };
+    sc.addEventListener("wheel", (e) => {
+      const now = performance.now(), dy = e.deltaY;
+      checkHold();
+      // A trackpad keeps gliding after your fingers lift: wait for a pause,
+      // or a clearly harder push, before counting it as a new scroll.
+      if (dy > 0 && rested(600) && (now - hold.wheel > 220 || dy > hold.dy * 1.8 + 12)) carryOn();
+      hold.wheel = now;
+      hold.dy = Math.abs(dy);
+    }, { passive: true });
+    sc.addEventListener("touchstart", () => { checkHold(); if (rested(350)) carryOn(); }, { passive: true });
+    // Dragging the scrollbar itself.
+    sc.addEventListener("mousedown", (e) => { if (e.offsetX >= sc.clientWidth && e.target === sc && rested(0)) carryOn(); });
     const paint = () => {
       const pos = glidePos(sc);
       tick = false;
       if (!storyEl) return;
       const vh = sc.clientHeight;
-      const max = Math.max(1, sc.scrollHeight - vh);
+      checkHold();
       const ip = Math.min(1, pos / (vh * 0.8));
       const tp = Math.min(1, Math.max(0, (pos - track.offsetTop) / Math.max(1, track.offsetHeight - vh)));
       const f = Math.min(n - 1, Math.max(0, tp * n - 0.5));
@@ -4235,11 +4283,11 @@
       // changes: set on the whole overlay, every frame restyled all of it.
       setVar(storyEl, "--ip", ip.toFixed(3));
       setVar(ticksEl, "--tp", tp.toFixed(4));
-      setVar(lineEl, "--sp", (pos / max).toFixed(4));
+      setVar(lineEl, "--sp", (pos / fullMax).toFixed(4));
       setVar(orbEl, "--s", Math.sqrt(kg / d.total).toFixed(4));
       setVar(orbEl, "--q", (1 - kg / d.total).toFixed(3));
       storyEl.classList.toggle("under", kg <= d.budget);
-      if (warmTrack) paintWarm(warmTrack, d.warm, Math.min(1, Math.max(0, (pos - warmTrack.offsetTop) / Math.max(1, warmTrack.offsetHeight - vh))), warmMode, warmView);
+      if (warmTrack && hold.open > 1) paintWarm(warmTrack, d.warm, Math.min(1, Math.max(0, (pos - warmTrack.offsetTop) / Math.max(1, warmTrack.offsetHeight - vh))), warmMode, warmView);
       kgEl.textContent = kgFmt(kg);
       savedEl.textContent = "−" + kgFmt(d.total - kg);
       storyEl.classList.toggle("saving", d.total - kg >= 1);
@@ -4249,8 +4297,21 @@
       }
     };
     sc.addEventListener("scroll", () => { if (!tick) { tick = true; requestAnimationFrame(paint); } }, { passive: true });
-    window.addEventListener("resize", paint);
+    const resized = () => { measure(); paint(); };
+    window.addEventListener("resize", resized);
+    // On to the next stop, bringing in what's after a resting place.
+    const forward = () => {
+      const cur = tapGlide.raf && tapGlide.sc === sc ? tapGlide.target : sc.scrollTop;
+      while (hold.open < LAST && !storyStops().some((s) => s > cur + 4)) carryOn();
+      paint();
+      return tapStep(sc, storyStops(), false, paint, pinned);
+    };
+    const pinned = (a, b) => {
+      const vh = sc.clientHeight;
+      return [track, warmTrack].some((t) => t && t.offsetHeight && Math.min(a, b) >= t.offsetTop - 2 && Math.max(a, b) <= t.offsetTop + t.offsetHeight - vh + 2);
+    };
     storyEl.addEventListener("click", (e) => {
+      if (e.target.closest(".story-more")) { storyEl.classList.add("tapped"); forward(); return sc.focus({ preventScroll: true }); }
       if (e.target.closest("[data-story-close]")) return closeStory();
       if (e.target.closest("[data-story-next]")) return glideTo(sc, track.offsetTop, paint);
       const viewBtn = e.target.closest("[data-warm-view]");
@@ -4270,10 +4331,8 @@
       if (e.target.closest("a[href]")) return closeStory(true);
       if (tapNav() && !e.target.closest("button, a, input, select, textarea, label")) {
         storyEl.classList.add("tapped");
-        tapStep(sc, storyStops(), e.clientX < innerWidth * 0.22, paint, (a, b) => {
-          const vh = sc.clientHeight;
-          return [track, warmTrack].some((t) => t && Math.min(a, b) >= t.offsetTop - 2 && Math.max(a, b) <= t.offsetTop + t.offsetHeight - vh + 2);
-        });
+        if (e.clientX < innerWidth * 0.22) tapStep(sc, storyStops(), true, paint, pinned);
+        else forward();
       }
     });
     // Where a tap stops: the opening, each step of your year, the warming
@@ -4283,8 +4342,8 @@
       const tl = track.offsetHeight - vh;
       for (let i = 0; i < n; i++) out.push(track.offsetTop + ((i + 0.5) / n) * tl);
       const wi = storyEl.querySelector(".warm-intro");
-      if (wi) out.push(wi.offsetTop);
-      if (warmTrack) {
+      if (wi && wi.offsetHeight) out.push(wi.offsetTop);
+      if (warmTrack && warmTrack.offsetHeight) {
         const wl = warmTrack.offsetHeight - vh;
         const parts = warmMode === "both" ? 2 : 1, span = (0.96 - 0.72) / parts;
         const ps = [0.2, 0.4, 0.47, 0.71];
@@ -4292,19 +4351,21 @@
         ps.forEach((p) => out.push(warmTrack.offsetTop + p * wl));
       }
       const end = storyEl.querySelector(".story-end");
-      if (end) out.push(end.offsetTop);
+      if (end && end.offsetHeight) out.push(end.offsetTop);
       return out.map((v) => Math.round(Math.min(max, v))).sort((a, b) => a - b);
     };
     storyEl.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); return closeStory(); }
+      if (!e.repeat && (["ArrowDown", "PageDown", "End"].includes(e.key) || (e.key === " " && !e.shiftKey && !e.target.closest("button, a"))) && rested(250)) carryOn();
       if (e.key !== "Tab") return;
       // Keep focus inside while it's open.
-      const f = [...storyEl.querySelectorAll("button, a[href], [tabindex='0']")];
+      const f = [...storyEl.querySelectorAll("button, a[href], [tabindex='0']")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden");
       const i = f.indexOf(document.activeElement);
       if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
       else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
     });
-    storyEl._unresize = () => window.removeEventListener("resize", paint);
+    storyEl._unresize = () => window.removeEventListener("resize", resized);
+    measure();
     paint();
     sc.focus({ preventScroll: true });
     // After the survey: the total counts up once, then waits for them.
@@ -4326,6 +4387,8 @@
     const el = storyEl;
     storyEl = null;
     el._unresize();
+    // Closed before Results was drawn behind it: draw it now.
+    if (el._arrive) el._arrive();
     el.classList.remove("in");
     el.classList.add("out");
     document.body.classList.remove("modal-open", "story-open");
@@ -13742,6 +13805,7 @@
     // the usual /#/… address rather than /about/#/….
     if (location.pathname !== "/" && location.hash && !/^\/(?:index\.html)?$/.test(location.pathname)) history.replaceState(null, "", "/" + location.hash);
     closeModal(true);
+    if (storyEl) document.body.classList.add("modal-open");
     // A level-up moment belongs to My Habits: leaving the page closes it.
     document.querySelectorAll(".lvup:not(.out) [data-lv-close]").forEach((b) => b.click());
     if (stimer && !/timer=shower/.test(location.hash)) stimer.close();

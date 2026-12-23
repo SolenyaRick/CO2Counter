@@ -7812,6 +7812,26 @@ a.link-btn:hover, .link-btn:hover { color: var(--primary-hover); text-decoration
 .native-app .story-scroll, .native-app .wl-open, .native-app .wl-track { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .story-taphint { position: fixed; z-index: 3; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; padding: 7px 14px; border-radius: 999px; background: rgba(23, 36, 26, 0.82); border: 1px solid rgba(241, 237, 228, 0.18); color: var(--on-canopy, #f1ede4); font: 600 12px/16px var(--font); white-space: nowrap; pointer-events: none; transition: opacity var(--dur-base, 0.3s) ease; }
 .story.tapped .story-taphint { opacity: 0; }
+/* Resting places in the story: what follows waits for a fresh scroll. */
+.story[data-open="0"] :is(.warm-intro, .warm-track, .story-end), .story[data-open="1"] :is(.warm-track, .story-end), .story[data-open="2"] .story-end { display: none; }
+.story-more { position: absolute; z-index: 4; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); translate: -50% 12px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 18px; border: 0; border-radius: 999px; background: var(--sprout); color: var(--canopy); font: 600 14px/1 var(--font); white-space: nowrap; cursor: pointer; box-shadow: 0 6px 24px rgba(17, 26, 19, 0.4); opacity: 0; visibility: hidden; transition: opacity var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out), visibility 0s linear var(--dur-quick); }
+.story-more .icon { width: 18px; height: 18px; animation: story-cue-y 1.8s ease-in-out infinite; }
+.story.held .story-more { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: 300ms, 300ms, 0s; }
+.story.held .story-taphint { opacity: 0; }
+/* On the chart it sits in the empty corner under the lines. */
+.story[data-open="2"] .story-more { left: 74%; bottom: 25vh; }
+@media (max-width: 760px) { .story[data-open="2"] .story-more { left: auto; right: 24px; bottom: 20vh; translate: 0 0; } .warm-intro { padding-bottom: 88px; } .story.held .story-ticks { opacity: 0; } }
+/* Short phones: the question and its three choices fit on one screen. */
+@media (max-width: 760px) and (max-height: 720px) {
+  .warm-intro { padding: 56px 20px 76px; }
+  .warm-intro h2 { margin-top: 8px; font-size: 30px; }
+  .warm-intro p { margin-top: 12px; font-size: 14px; }
+  .warm-intro .warm-guess { padding: 8px 10px; font-size: 13px; line-height: 1.35; }
+  .warm-intro .warm-q { margin-top: 14px !important; font-size: 17px !important; }
+  .warm-modes.big { gap: 6px; margin-top: 8px; }
+  .warm-modes.big button { min-height: 40px; padding: 8px 14px; font-size: 14px; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .story-more { transition: none; } .story-more .icon { animation: none; } }
 
 /* ===== Smoother scroll stories =====
    Everything that moves with the scroll is a transform or an opacity, so the
