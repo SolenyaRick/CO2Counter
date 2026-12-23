@@ -33,7 +33,7 @@
   // Shown on the Privacy and Terms pages. Fill these in before publishing.
   const OPERATOR_NAME = "Jack Brown";
   const CONTACT_EMAIL = "CO2counter@outlook.com";
-  const LEGAL_UPDATED = "22 December 2026";
+  const LEGAL_UPDATED = "23 December 2026";
   // Bump when the privacy policy changes in a way people should be told
   // about: signed-in accounts on an older version see a one-time notice.
   const PRIVACY_VERSION = "2026-11-20";
@@ -3341,6 +3341,20 @@
       .join("");
   }
 
+  // Google's figure for the same trip, beside ours. It never changes your
+  // footprint: ours counts contrail warming, which Google leaves out.
+  function flightCompare(f, i) {
+    if (!lookupReady("flight-check")) return "";
+    const st = (ui.flightCheck || {})[f.from + f.to];
+    if (!st) return '<button type="button" class="link-btn xs fl-cmp-btn" data-action="flight-compare" data-index="' + i + '">Compare with Google\'s figure</button>';
+    if (st.busy) return '<p class="xs muted fl-cmp" role="status">Asking Google…</p>';
+    const c = st.cabins && (st.cabins[f.cabin || "economy"] || null);
+    if (!c) return '<p class="xs muted fl-cmp" role="status">' + esc(st.error || "Google has no figure for this route and cabin.") + "</p>";
+    const kg = c.there + (f.returnTrip ? c.back : 0);
+    return '<p class="xs fl-cmp" role="status"><b>Google\'s figure: ' + kgFmt(kg) + " kg CO₂e</b> · ours: " + kgFmt(flightKg({ ...f, trips: 1 })) + ' kg. Google leaves out the warming from vapour trails, which ours includes, so ours is often higher. We use ours in your footprint. ' +
+      '<a href="https://travelimpactmodel.org" target="_blank" rel="noopener">Travel Impact Model</a>, Google, CC BY-SA 4.0.</p>';
+  }
+
   function renderFlightsStep() {
     const flights = survey.flights;
     let html = '<div class="stack-3">';
@@ -3368,7 +3382,7 @@
             : "") +
           '<span class="label-row ml-auto"><button type="button" class="dup-btn" data-action="dup-flight" data-index="' + i + '" aria-label="Duplicate this flight">' + icon("copy") + "Duplicate</button>" +
           '<button type="button" class="icon-btn danger-hover" data-action="remove-flight" data-index="' + i + '" aria-label="Remove flight">' + icon("trash") + "</button></span>" +
-          "</div></div>"
+          "</div>" + (km > 0 ? flightCompare(f, i) : "") + "</div>"
         );
       })
       .join("");
@@ -3392,13 +3406,69 @@
     );
   }
 
+  // Optional lookups on our own functions, each hidden until its key is set.
+  async function askFunction(name, body) {
+    const res = await fetch(SUPABASE_URL + "/functions/v1/" + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + SUPABASE_ANON_KEY },
+      body: JSON.stringify(body),
+    });
+    return res.json();
+  }
+  const lookupOn = {};
+  function lookupReady(name) {
+    if (lookupOn[name] === undefined && sb) {
+      lookupOn[name] = null;
+      askFunction(name, { ping: true })
+        .then((o) => { lookupOn[name] = !!(o && o.enabled); if (lookupOn[name]) render(); })
+        .catch(() => (lookupOn[name] = false));
+    }
+    return lookupOn[name] === true;
+  }
+
+  // Home energy from the home's energy certificate: an optional extra under
+  // the electricity and gas questions, closed until you open it. It only
+  // suggests figures; nothing changes until you choose to use them.
+  function epcFinder() {
+    if (!lookupReady("epc-lookup")) return "";
+    const st = ui.epc || {}, r = st.result;
+    let body =
+      '<form class="mot-form" id="epc-form"><label class="xs fw-700" for="epc-pc">Your postcode</label><span class="mot-row">' +
+      '<input class="input mot-reg" id="epc-pc" maxlength="8" autocomplete="postal-code" autocapitalize="characters" spellcheck="false" placeholder="M13 9PL" value="' + esc(st.postcode || "") + '" />' +
+      '<button type="submit" class="btn btn-outline btn-sm"' + (st.busy ? " disabled" : "") + ">" + (st.busy ? "Looking…" : "Find my home") + "</button></span></form>";
+    if (st.homes)
+      body += '<label class="xs fw-700 epc-gap" for="epc-home">Your address</label><select class="input" id="epc-home"' + (st.busy ? " disabled" : "") + '><option value="">Choose your home</option>' +
+        st.homes.map((h) => '<option value="' + esc(h.id) + '"' + (h.id === st.id ? " selected" : "") + ">" + esc(h.address) + "</option>").join("") + "</select>";
+    if (st.msg) body += '<p class="xs red epc-gap" role="status">' + esc(st.msg) + "</p>";
+    if (r) {
+      const year = String(r.date || "").slice(0, 4);
+      const about = "Certificate" + (year ? " from " + year : "") + (r.band ? ", band " + r.band : "") + (r.label ? ", " + r.label.toLowerCase() : "") + ".";
+      body += '<div class="epc-out" role="status">' + (r.usable
+        ? "<p><b>" + (r.heating === "gas"
+            ? "About " + kgFmt(r.gasKwhMonth) + " kWh of gas a month"
+            : "About " + kgFmt(epcElec(r)) + " kWh of electricity a month, and no gas") + "</b></p>" +
+          '<p class="xs muted">' + esc(about) + " " + (r.heating === "gas" ? "It says nothing about lights and appliances, so your electricity answer stays as it is." : "That's its heating and hot water, plus a typical home's lights and appliances.") +
+          " A rough estimate: a bill is always better.</p>" +
+          (st.used
+            ? '<p class="green-dark fw-700 sm">' + icon("check") + " " + (r.heating === "gas" ? "Used for your gas answer." : "Used for your electricity answer, with gas set to 0.") + " You can still change it.</p>"
+            : '<button type="button" class="btn btn-outline btn-sm" data-action="epc-use">Use this figure</button>')
+        : '<p class="sm">' + esc(about) + " It doesn't have a figure we can use for this kind of heating. Your bill, or the typical figures above, will be better.</p>") + "</div>";
+    }
+    return (
+      '<details class="epc"' + (ui.epcOpen ? " open" : "") + '><summary data-action="epc-toggle">No bill to hand? Estimate it from your home\'s energy certificate</summary><div class="epc-in">' + body +
+      '<p class="xs muted epc-gap">Optional. England and Wales only, from the government\'s certificate register. We don\'t save your postcode or address.</p></div></details>'
+    );
+  }
+  // An electrically heated home: heating, plus typical lights and appliances.
+  const epcElec = (r) => Math.round((r.heatElecKwhMonth + D.UK_PROFILE.electricityKwh / 12) / 10) * 10;
+
   function renderEnergyStep() {
     const e = survey.energy;
     const w = survey.water;
     const hh = e.household == null ? 2 : e.household;
     return qList([
-      qCard(1, "How much electricity does your home use a month?", "It's on your bill or in your supplier's app. A typical home uses 200–400 kWh a month.", fieldInput("energy.electricityKwh", e.electricityKwh == null ? 0 : e.electricityKwh, "kWh a month", "Electricity per month in kWh")),
-      qCard(2, "And gas?", "A typical home uses 500–1,200 kWh of gas a month. Put 0 if you don't have gas.", fieldInput("energy.gasKwh", e.gasKwh == null ? 0 : e.gasKwh, "kWh a month", "Gas per month in kWh")),
+      qCard(1, "How much electricity does your home use a month?", "It's on your bill or in your supplier's app. A typical home uses 200–400 kWh a month.", fieldInput("energy.electricityKwh", e.electricityKwh == null ? 0 : e.electricityKwh, "kWh a month", "Electricity per month in kWh") + epcFinder()),
+      qCard(2, "And gas?", "A typical home uses 500–1,200 kWh of gas a month. Put 0 if you don't have gas.", fieldInput("energy.gasKwh", e.gasKwh == null ? 0 : e.gasKwh, "kWh a month", "Gas per month in kWh") + epcFinder()),
       qCard(
         3,
         "Are you on a green electricity tariff?",
@@ -4716,7 +4786,7 @@
     const VC = (k) => "var(--e-" + (EARTH[k] ? k : "banking") + ")";
     const ic = (k) => '<span class="r3-ic' + (k === lead ? " lead" : "") + '" style="--c:' + VC(k) + '" aria-hidden="true">' + svgPath(SW_ICONS[k] || SW_ICONS.meals, 20) + "</span>";
     const rows = info.map(({ b, i, u, share, diff, dcls, name }) => isBlank(b.key)
-      ? '<li style="--i:' + i + '"><button type="button" class="r3-cat blank" data-action="quick-edit" data-step="' + STEPS.findIndex((s) => s.key === b.key) + '" aria-label="' + esc(b.label) + ': not filled in yet. Add your answers">' + ic(b.key) +
+      ? '<li style="--i:' + i + '"><button type="button" class="r3-cat blank" data-action="fill-in" data-step="' + STEPS.findIndex((s) => s.key === b.key) + '" aria-label="' + esc(b.label) + ': not filled in yet. Add your answers">' + ic(b.key) +
         '<span class="r3-name"><b>' + esc(name) + '</b><small>Not filled in yet</small></span><span class="r3-val"><span class="r3-add">Add</span></span><span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></button></li>"
       :
       '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
@@ -6321,6 +6391,89 @@
     render();
   }
   // On My Habits (website only), once: the weekly email, as the app offers reminders.
+  // ---------- Cleaner electricity times ----------
+  // NESO's free forecast for Great Britain. It's a tip about when to run
+  // things, and never touches your footprint, which uses the yearly average.
+  const KEY_GRID_AREA = "co2_grid_area"; // first half of a postcode, on this device only
+  const grid = { key: null, at: 0, data: null, busy: false };
+  const outward = (t) => {
+    const x = String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const m = x.match(/^([A-Z]{1,2}\d[A-Z\d]?)\d[A-Z]{2}$/) || x.match(/^([A-Z]{1,2}\d[A-Z\d]?)$/);
+    return m ? m[1] : "";
+  };
+  const ukHour = (d) => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Europe/London" }).format(d));
+  const ukTime = (d) => new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Europe/London" }).format(d).replace(":00", "").replace(/\s/g, "").toLowerCase();
+  const ukDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+
+  // The cleanest three hours of the next 24, while people are up (7am to
+  // 10pm), against the average of those same hours.
+  function gridBest(slots) {
+    const list = slots.map((s) => ({ from: new Date(s.from), to: new Date(s.to), g: Number(s.intensity && s.intensity.forecast) }))
+      .filter((s) => s.g >= 0 && s.to > new Date()).slice(0, 48);
+    const up = (s) => ukHour(s.from) >= 7 && ukHour(s.from) < 22;
+    const day = list.filter(up);
+    if (day.length < 12) return null;
+    const avg = day.reduce((t, s) => t + s.g, 0) / day.length;
+    let best = null;
+    for (let i = 0; i + 6 <= list.length; i++) {
+      const w = list.slice(i, i + 6);
+      if (!w.every(up) || w[5].to - w[0].from > 3 * 3600000) continue;
+      const g = w.reduce((t, s) => t + s.g, 0) / 6;
+      if (!best || g < best.g - 0.01) best = { from: w[0].from, to: w[5].to, g };
+    }
+    return best ? { list, best, avg, cut: avg > 0 ? 1 - best.g / avg : 0 } : null;
+  }
+  async function loadGrid() {
+    const area = lsGet(KEY_GRID_AREA, "");
+    if (grid.busy || (grid.key === area && Date.now() - grid.at < 30 * 60000)) return;
+    grid.busy = true;
+    let out = null;
+    try {
+      const from = new Date().toISOString().slice(0, 16) + "Z";
+      const res = await fetch("https://api.carbonintensity.org.uk" + (area ? "/regional/intensity/" + from + "/fw24h/postcode/" + area : "/intensity/" + from + "/fw24h"));
+      const o = res.ok ? await res.json() : null;
+      let d = o && o.data;
+      if (area) { d = Array.isArray(d) ? d[0] : d; out = d && Array.isArray(d.data) ? { name: d.shortname, b: gridBest(d.data) } : null; }
+      else out = Array.isArray(d) ? { name: "", b: gridBest(d) } : null;
+    } catch (e) {}
+    Object.assign(grid, { key: area, at: Date.now(), data: out && out.b ? out : null, busy: false });
+    paintGrid();
+  }
+  function paintGrid() {
+    const el = document.getElementById("grid-card");
+    if (el) el.outerHTML = gridCard();
+  }
+  function gridCard() {
+    const area = lsGet(KEY_GRID_AREA, "");
+    const fresh = grid.at && grid.key === area && Date.now() - grid.at < 30 * 60000;
+    if (!fresh) {
+      setTimeout(loadGrid, 0);
+      return '<section class="grid-c" id="grid-card" aria-busy="false"><h2 class="display">Cleaner electricity times</h2><p class="xs muted">Checking the forecast…</p></section>';
+    }
+    const d = grid.data, form = ui.gridEdit
+      ? '<form id="grid-form" class="mot-form"><label class="xs fw-700" for="grid-pc">First half of your postcode</label><span class="mot-row"><input class="input mot-reg" id="grid-pc" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="M13" value="' + esc(area) + '" /><button type="submit" class="btn btn-outline btn-sm">Save</button></span>' +
+        (ui.gridMsg ? '<span class="xs red" role="status">' + esc(ui.gridMsg) + "</span>" : "") + '<span class="xs muted">Kept on this device, and only this part is sent. Leave it empty for all of Britain.</span></form>'
+      : "";
+    const change = ui.gridEdit ? "" : '<button type="button" class="link-btn xs" data-action="grid-edit">' + (area ? "Change area" : "Use my area") + "</button>";
+    // No forecast: say nothing, unless you've just asked for an area.
+    if (!d) return '<section class="grid-c' + (area || ui.gridEdit ? "" : " none") + '" id="grid-card"><h2 class="display">Cleaner electricity times</h2><p class="xs muted">No forecast ' + (area ? "for " + esc(area) + " " : "") + "right now. It covers England, Scotland and Wales.</p>" + form + change + "</section>";
+    const { list, best, avg, cut } = d.b;
+    const where = d.name ? "in " + esc(d.name) : "across Britain";
+    const when = (ukDay(best.from) === ukDay(new Date()) ? "today, " : "tomorrow, ") + ukTime(best.from) + " to " + ukTime(best.to);
+    const flat = cut < 0.12, clean = avg <= 60;
+    const lead = clean ? "Clean all day " + where : flat ? "About the same all day " + where : "Best time: " + when;
+    const text = clean ? "Lots of wind, solar or nuclear on the grid, so there's no need to wait."
+      : flat ? "No need to plan around it. Run things when it suits you."
+      : "About " + Math.round(cut * 100) + "% cleaner than the daytime average " + where + ". A good time for the washing machine, dishwasher or charging a car.";
+    // One bar per half hour, the best three hours picked out.
+    const max = Math.max(...list.map((s) => s.g), 1);
+    const bars = clean || flat ? "" : '<div class="grid-bars" aria-hidden="true">' + list.map((s) => '<i class="' + (s.from >= best.from && s.to <= best.to ? "on" : "") + '" style="height:' + Math.max(8, (s.g / max) * 100).toFixed(0) + '%"></i>').join("") + '</div><div class="grid-x xs muted" aria-hidden="true"><span>Now</span><span>Lower is cleaner</span><span>+24h</span></div>';
+    return (
+      '<section class="grid-c" id="grid-card" aria-labelledby="grid-h"><h2 id="grid-h" class="grid-k">Cleaner electricity times</h2><b class="display grid-lead">' + lead + "</b><p class=\"sm\">" + text + "</p>" + bars + form +
+      '<p class="xs muted grid-src">Forecast: <a href="https://carbonintensity.org.uk" target="_blank" rel="noopener">NESO Carbon Intensity</a>, CC BY 4.0. Doesn\'t change your footprint. ' + change + "</p></section>"
+    );
+  }
+
   function weeklyOffer() {
     if (isNativeApp() || !currentUser || !survey || !survey.completedAt || lsGet(KEY_WEEKLY_OFFER, "")) return "";
     if (!ui.weekly) loadWeekly();
@@ -7006,7 +7159,7 @@
       a3Band({ made, lv, toSave, ready }) + spot +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
       '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section></div>" +
-      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
+      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
 
       '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.</p></div>'
     );
@@ -8373,7 +8526,7 @@
       '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
       '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
       a3Band({ made, lv, toSave, ready }) +
-      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
+      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
@@ -11757,6 +11910,9 @@
               "<strong>Resend</strong>: sends our emails: sign-in and confirmation emails, letters you send from the app, and the weekly email if you switch it on.",
               "<strong>GitHub Pages</strong>: hosting the website.",
               "<strong>Apple Push Notification service</strong>: delivers app notifications about friends' activity, if you turn them on.",
+              "<strong>Energy certificate register (MHCLG)</strong>: if you choose to estimate your home's energy from its certificate, your postcode, then the certificate you pick, is looked up there through our server. We don't save either, only the energy figure if you use it.",
+              "<strong>NESO Carbon Intensity</strong>: the cleaner electricity times come straight from Britain's grid operator, which sees your IP address as any website does. If you add your area, the first half of your postcode is sent too. It's kept on your device, not by us.",
+              "<strong>Google Travel Impact Model</strong>: if you compare a flight with Google's figure, our server sends Google the two airport codes and nothing about you.",
               "<strong>postcodes.io</strong>: if you use <em>Work it out from two postcodes</em> for your commute, the two postcodes are looked up there to find the distance. We don't save them.",
               "<strong>DVSA MOT history service</strong>: if you look up your car's miles from its number plate, the plate is sent to the DVSA to read its MOT mileage. We don't save the plate, only the miles you keep.",
             ]) +
@@ -13510,6 +13666,37 @@
       try { await navigator.clipboard.writeText(energyAskText().body); ui.askMsg = "Copied. Paste it into a message to them."; } catch (e) { ui.askMsg = "Couldn't copy. Select the text in your email app instead."; }
       actions["energy-asked"]();
     },
+    "epc-toggle": () => {
+      ui.epcOpen = !ui.epcOpen; // the browser opens it; this keeps it open on redraws
+    },
+    "epc-use": () => {
+      const r = ui.epc && ui.epc.result;
+      if (!r || !r.usable) return;
+      if (r.heating === "gas") survey.energy.gasKwh = r.gasKwhMonth;
+      else Object.assign(survey.energy, { electricityKwh: epcElec(r), gasKwh: 0 });
+      ui.epc.used = true;
+      surveyChanged();
+      render();
+    },
+    "flight-compare": async (el) => {
+      const f = survey.flights[Number(el.dataset.index)];
+      if (!f) return;
+      const key = f.from + f.to, set = (v) => { ui.flightCheck = { ...(ui.flightCheck || {}), [key]: v }; render(); };
+      set({ busy: true });
+      try {
+        const o = await askFunction("flight-check", { from: f.from, to: f.to });
+        set(o.ok ? { cabins: o.cabins } : { error: o.error });
+      } catch (e) {
+        set({ error: "Couldn't get Google's figure just now." });
+      }
+    },
+    "grid-edit": () => {
+      ui.gridEdit = true;
+      ui.gridMsg = "";
+      paintGrid();
+      const i = document.getElementById("grid-pc");
+      if (i) i.focus();
+    },
     "set-green": (el) => {
       survey.energy = { ...survey.energy, greenTariff: el.dataset.value === "1" };
       surveyChanged();
@@ -14618,6 +14805,11 @@
     },
     // "Change" on one step of the completed-survey page: a quick update
     // that opens straight on that step.
+    // From Results: open the survey at a part that was left blank.
+    "fill-in": (el) => {
+      actions["quick-edit"](el);
+      if (currentPath() !== "/") location.hash = "#/";
+    },
     "quick-edit": (el) => {
       actions["whats-changed"]();
       actions["review-edit"](el);
@@ -14904,6 +15096,16 @@
     }
   });
 
+  document.addEventListener("change", async (e) => {
+    if (e.target.id !== "epc-home" || !e.target.value) return;
+    const st = ui.epc, id = e.target.value;
+    ui.epc = { postcode: st.postcode, homes: st.homes, id, busy: true };
+    render();
+    let o = {};
+    try { o = await askFunction("epc-lookup", { id }); } catch (err) {}
+    ui.epc = { postcode: st.postcode, homes: st.homes, id, ...(o.ok ? { result: o } : { msg: o.error || "Couldn't read that certificate just now." }) };
+    render();
+  });
   document.addEventListener("change", (e) => {
     const t = e.target;
     // Privacy choices save as soon as you tick or untick one.
@@ -15017,6 +15219,25 @@
       if (!out.error && ui.actsInfo) ui.actsInfo = { ...ui.actsInfo, verified: { ...(ui.actsInfo.verified || {}), mobilise: new Date().toISOString() } };
       render();
       return;
+    }
+    if (e.target.id === "grid-form") {
+      e.preventDefault();
+      const typed = document.getElementById("grid-pc").value.trim(), area = outward(typed);
+      ui.gridMsg = typed && !area ? "Please check it: the first half looks like M13 or SW1A." : /^BT/.test(area) ? "The forecast doesn't cover Northern Ireland." : "";
+      if (ui.gridMsg) return paintGrid();
+      lsSet(KEY_GRID_AREA, area);
+      ui.gridEdit = false;
+      return paintGrid();
+    }
+    if (e.target.id === "epc-form") {
+      e.preventDefault();
+      const postcode = document.getElementById("epc-pc").value.trim();
+      ui.epc = { postcode, busy: true };
+      render();
+      let o = {};
+      try { o = await askFunction("epc-lookup", { postcode }); } catch (err) {}
+      ui.epc = o.ok ? { postcode, homes: o.homes } : { postcode, msg: o.error || "Couldn't look that up just now. Please use your bill or the typical figures instead." };
+      return render();
     }
     if (/^mot-form-\d+$/.test(e.target.id)) {
       e.preventDefault();

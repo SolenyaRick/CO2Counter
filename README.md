@@ -684,3 +684,23 @@ website still offers it.
 
 Store listings, screenshots, privacy answers and review notes: see
 [`store/README.md`](store/README.md).
+
+## Energy certificate, flight comparison and cleaner electricity times
+
+- **Cleaner electricity times** (Actions): Britain's grid forecast, straight
+  from NESO's free API. No key. An area (first half of a postcode) is kept
+  on the device. It says so when waiting isn't worth it, hides itself if the
+  forecast is down, and never changes a footprint.
+- **Home energy certificate** (survey, Home step): a closed, optional link
+  under the electricity and gas questions. Needs the `epc-lookup` Edge
+  Function and its `EPC_API_TOKEN` secret (free, from "My account" on
+  get-energy-performance-data.communities.gov.uk). England and Wales. The
+  estimate is corrected for certificates overstating real use; the sums and
+  sources are in the function. D and E corrections are our own midpoints.
+- **Compare with Google's figure** (survey, Flights step): needs the
+  `flight-check` Edge Function and its `TIM_API_KEY` secret (a Google Cloud
+  key limited to the Travel Impact Model API). Shown beside our figure only.
+
+Both functions are deployed with `--no-verify-jwt`, because people do the
+survey before signing up. Until a secret is set, that feature stays hidden.
+

@@ -10253,3 +10253,33 @@ body::before, body::after { display: none; }
 .frx-add { min-height: 44px; }
 .r3-more { display: inline-flex; align-items: center; min-height: 44px; }
 @media (max-width: 899px) { .dh .btn-sm, .wko .btn-sm, .pd-how { min-height: 44px; } }
+
+/* ==================== Energy certificate, flight comparison, cleaner electricity ==================== */
+.epc { margin-top: 12px; border-top: 1px solid var(--line, rgba(46, 42, 34, 0.14)); }
+.epc summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--primary, #3f5b3a); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.epc-in { padding: 4px 0 4px; max-width: 460px; }
+.epc-gap { display: block; margin-top: 10px; }
+.epc-out { margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: rgba(63, 91, 58, 0.08); display: grid; gap: 8px; justify-items: start; }
+.epc-out p { margin: 0; }
+.epc .btn-sm, #grid-form .btn-sm { min-height: 44px; }
+.fl-cmp { margin: 10px 0 0; line-height: 1.5; }
+.fl-cmp-btn { display: inline-flex; align-items: center; min-height: 44px; }
+.grid-c { padding: 18px 20px; border-radius: 24px; background: var(--card, #fffcf5); border: 1px solid var(--line, rgba(46, 42, 34, 0.1)); display: grid; gap: 8px; }
+.hbf .grid-c { margin: 16px 0; }
+.grid-c.none { display: none; }
+.grid-c p { margin: 0; }
+.grid-c h2 { margin: 0; font-size: 20px; }
+.grid-c .grid-k { font: 600 13px/1.3 var(--font); color: var(--ink-faint); }
+.grid-lead { font-size: 20px; line-height: 1.2; font-weight: 600; }
+.grid-bars { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin-top: 6px; }
+.grid-bars i { flex: 1; border-radius: 3px 3px 0 0; background: rgba(46, 42, 34, 0.16); }
+.grid-bars i.on { background: #3f5b3a; }
+.grid-x { display: flex; justify-content: space-between; }
+.grid-src { line-height: 1.5; }
+.grid-src .link-btn { min-height: 32px; }
+@media (prefers-color-scheme: dark) {
+  .epc summary { color: #c4e57d; }
+  .epc-out { background: rgba(196, 229, 125, 0.1); }
+  .grid-bars i { background: rgba(236, 235, 233, 0.2); }
+  .grid-bars i.on { background: #c4e57d; }
+}
