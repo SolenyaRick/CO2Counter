@@ -7158,8 +7158,8 @@
       '<div class="a3-head"><h1 class="display">Your actions</h1><p>The 7 Acts by Real Zero, ranked for you. Start with the one that cuts the most. ' + (ready ? '<a class="link-btn" href="/greener-switches/">See your switches</a>' : "") + "</p></div>" +
       a3Band({ made, lv, toSave, ready }) + spot +
       '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
-      '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section></div>" +
-      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
+      '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section>" + gridCard() + "</div>" +
+      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
 
       '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.</p></div>'
     );
@@ -7710,11 +7710,16 @@
     const plans = dailyPlan(), done = dailyLog()[localDay(new Date())] || [];
     const n = Object.keys(plans[localDay(new Date())] || {}).filter((h) => !done.includes(h)).length + Object.keys(plans[localDay(dayAdd(new Date(), 1))] || {}).length;
     const hcNow = survey && survey.completedAt && !survey.habitCredit ? habitCreditNow() : null;
-    return (dhSetup() ? '<button type="button" class="dh-tool" data-action="hq-edit">' + svgPath(DH_ICON.swap, 16) + "Change habits</button>" : "") +
-      (Object.keys(dailyLog()).length ? '<button type="button" class="dh-tool" data-action="dh-share">' + icon("share") + "Share</button>" : "") +
-      (hcNow && hcNow.kg >= 20 ? '<a class="dh-tool dh-count" href="#/results" data-action="hc-go">' + icon("check") + "Count in my footprint · −" + kgFmt(hcNow.kg) + " kg</a>" : "") +
+    // The two you come back to, then the rest behind More.
+    const more = !!ui.dhMore;
+    return '<div class="dh-tools-row' + (dhSetup() ? "" : " one") + '">' +
+      (dhSetup() ? '<button type="button" class="dh-tool" data-action="hq-edit">' + svgPath(DH_ICON.swap, 16) + "Change habits</button>" : "") +
+      '<button type="button" class="dh-tool" data-action="plan-open">' + icon("bell") + "Plan &amp; remind" + (n ? '<span class="dh-tool-n tnum">' + n + "</span>" : "") + "</button>" +
+      '<button type="button" class="dh-tool dh-more" data-action="dh-more" aria-expanded="' + more + '" aria-controls="dh-more-row" aria-label="More: shower timer and sharing">' + svgPath("M5 12h.01M12 12h.01M19 12h.01", 20) + "</button></div>" +
+      '<div class="dh-tools-row more" id="dh-more-row"' + (more ? "" : " hidden") + ">" +
       '<button type="button" class="dh-tool" data-action="shower-timer">' + svgPath(SW_ICONS.water, 16) + "Shower timer</button>" +
-      '<button type="button" class="dh-tool" data-action="plan-open">' + icon("bell") + "Plan &amp; remind" + (n ? '<span class="dh-tool-n tnum">' + n + "</span>" : "") + "</button>";
+      (Object.keys(dailyLog()).length ? '<button type="button" class="dh-tool" data-action="dh-share">' + icon("share") + "Share</button>" : "") + "</div>" +
+      (hcNow && hcNow.kg >= 20 ? '<a class="dh-tool dh-count" href="#/results" data-action="hc-go">' + icon("check") + "Count in my footprint · −" + kgFmt(hcNow.kg) + " kg</a>" : "");
   }
   function dailyCardHtml(still) {
     const st = dailyStats();
@@ -7728,21 +7733,22 @@
       '<div class="dh-top"><div class="min0"><span class="dh-k">' + esc(new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })) + "</span>" +
       '<h2 id="dh-h" class="display">Daily habits</h2><span class="dh-sum">' + dhSumText(st, fresh) + "</span></div>" +
       '<div class="dh-top-r"><div class="dh-streak-wrap">' + dhStreakHtml(st) + "</div>" +
-      '<button type="button" class="dh-fold" data-action="dh-fold" aria-expanded="' + !folded + '" aria-controls="dh-body" aria-label="' + (folded ? "Show" : "Hide") + ' daily habits">' + icon("chevronDown") + "</button></div></div>" +
-      // Your days stay in sight when the card is folded away.
-      '<div class="dh-cal">' + dhCalHtml() + "</div>" +
+      '<button type="button" class="dh-fold" data-action="dh-fold" aria-expanded="' + !folded + '" aria-controls="dh-body dh-body2" aria-label="' + (folded ? "Show" : "Hide") + ' daily habits">' + icon("chevronDown") + "</button></div></div>" +
       '<div class="dh-body" id="dh-body"><div class="dh-body-in">' +
       (picked ? "" : dhQuizPrompt(fresh)) +
-      (fresh ? "" : '<div class="dh-saved-wrap">' + dhSavedHtml() + "</div>" +
-      '<ul class="dh-list">' + dailyHabits().map(([k, name, sub, ic, c, n], i) => {
+      (fresh ? "" : '<ul class="dh-list">' + dailyHabits().map(([k, name, sub, ic, c, n], i) => {
         const on = st.today.includes(k), pl = planToday[k];
         return '<li class="dh-li' + (picked ? " solo" : "") + '" style="--k:' + i + ";--c:" + c + '"><button type="button" class="dh-h' + (on ? " on" : pl ? " planned" : "") + '" data-action="dh-tick" data-k="' + k + '" aria-pressed="' + on + '">' +
           '<span class="dh-ic" aria-hidden="true">' + svgPath(ic, 20) + '</span><span class="dh-t"><span class="dh-act">' + DH_AREA[n] + (keySaving(k).kg >= 0.01 ? '<span class="dh-kg"> · −' + kgShort(keySaving(k).kg) + " kg</span>" : "") + "</span><b>" + esc(name) + "</b><small>" + esc(sub) + "</small>" +
           (pl && !on ? '<span class="dh-plan">' + icon("bell") + '<span class="dh-plan-l">Planned · </span>' + esc(pl) + "</span>" : "") + "</span>" +
           '<span class="dh-tick" aria-hidden="true">' + icon("check") + "</span></button>" +
           (picked ? "" : '<button type="button" class="dh-swap" data-action="dh-swap" data-n="' + n + '" aria-label="Choose another ' + esc(DH_AREA[n].toLowerCase()) + ' habit">' + svgPath(DH_ICON.swap, 16) + "</button>") + "</li>";
-      }).join("") + "</ul>" +
-      '<div class="dh-tools">' + dhToolsHtml() + "</div>") +
+      }).join("") + "</ul>") + "</div></div>" +
+      // Today's habits come first; your days stay in sight when the card
+      // is folded away.
+      '<div class="dh-cal">' + dhCalHtml() + "</div>" +
+      '<div class="dh-body" id="dh-body2"><div class="dh-body-in">' +
+      (fresh ? "" : '<div class="dh-saved-wrap">' + dhSavedHtml() + "</div>" + '<div class="dh-tools">' + dhToolsHtml() + "</div>") +
       '<div class="dh-foot">' + dhFootHtml(st) + "</div>" + (fresh ? "" : dailyRemindOffer()) + "</div></div></section>"
     );
   }
@@ -8526,12 +8532,14 @@
       '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
       '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
       a3Band({ made, lv, toSave, ready }) +
-      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) + gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
+      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
       (acted ? "" : '<p class="a3-later">' + icon("leaf") + "<span>Everyday habits and the weekly race with friends appear here once you've done your first action.</span></p>") +
       (done.length ? '<details class="hbf-done"' + (ui.hbDoneOpen ? " open" : "") + '><summary class="display">Done (' + done.length + ")" + (done.some(hbVerified) ? '<span class="hbf-vcount">' + icon("shield") + done.filter(hbVerified).length + " verified</span>" : "") + icon("chevronRight") + '</summary><ul class="hbf-list">' + done.map((a) => row(a)).join("") + "</ul></details>" : "") +
+      // Extras come after the Acts, so they never push them down the page.
+      (acted ? gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       '<div class="hbf-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>' +
       '<p class="hb-lede xs muted">The 7 Acts are by Real Zero, used with their permission. <a class="hb-explain" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener">What are the 7 Acts?' + icon("link") + "</a></p></div></div>"
     );
@@ -14277,6 +14285,11 @@
       render();
     },
     "hc-go": () => { ui.jumpHabits = true; },
+    "dh-more": (el) => {
+      ui.dhMore = !ui.dhMore;
+      el.setAttribute("aria-expanded", String(ui.dhMore));
+      el.closest(".dh-tools").querySelector(".more").hidden = !ui.dhMore;
+    },
     "dh-share": () => { ui.dhShare = ui.dhShare || "week"; ui.dhShareWhat = ui.dhShareWhat || "habits"; dhShareSheet(); },
     "acts-share": () => { ui.dhShareWhat = "acts"; dhShareSheet(); },
     "dh-share-what": (el) => { ui.dhShareWhat = el.dataset.v; dhShareSheet(); haptic("light"); },

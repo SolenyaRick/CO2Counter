@@ -10348,3 +10348,26 @@ body::before, body::after { display: none; }
   .dh-fold:hover, .dhc-nav:hover:not(:disabled) { background: rgba(236, 235, 233, 0.12); }
 }
 @media (prefers-reduced-motion: reduce) { .dh-list .dh-h, .dh-list .dh-tick, .dh-list .dh-tick svg, .dh-fold, .dhc-nav, .dh-tool, .dh-remind-on, .dh-remind-no { transition: none; } }
+
+/* Daily habits: today's habits first, then your days; tools in one row */
+.dh-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.dh-tools-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; }
+.dh-tools-row.one { grid-template-columns: minmax(0, 1fr) 44px; }
+.dh-tools-row.more { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.dh-tools-row[hidden] { display: none; }
+.dh-tool { white-space: nowrap; }
+.dh-more { padding: 0; }
+.dh-more svg { width: 20px; height: 20px; stroke-width: 3; }
+.dh-more[aria-expanded="true"] { background: rgba(63, 91, 58, 0.1); }
+.dh.folded .dh-cal { margin-top: 0; }
+@media (max-width: 420px) { .dh-tools-row .dh-tool:not(.dh-more) { padding: 0 6px; gap: 5px; font-size: 13px; } }
+/* Electricity times in the wide column on a laptop: words beside the chart */
+@media (min-width: 900px) {
+  .a3-main .grid-c:has(.grid-bars) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+  .a3-main .grid-c:has(.grid-bars) > * { grid-column: 1; }
+  .a3-main .grid-c .grid-bars { grid-column: 2; grid-row: 1 / span 3; height: auto; min-height: 72px; margin: 0; }
+  .a3-main .grid-c .grid-x { grid-column: 2; grid-row: 4; align-self: start; }
+  .a3-main .grid-c { border-radius: 28px; padding: 20px 22px; }
+}
+.hbf .grid-c { border-radius: 28px; }
+@media (max-width: 370px) { .dh-tools-row:not(.more) .dh-tool:not(.dh-more) svg { display: none; } }
