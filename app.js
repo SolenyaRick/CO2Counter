@@ -11304,7 +11304,7 @@
     const medalTxt = ["Gold", "Silver", "Bronze"];
     const ukAt = board.filter((b) => Number(b.total_yearly) < uk).length;
     const person = (b, k) => {
-      const [, ink] = frColour(b.user_id, b.is_self);
+      const ink = b.is_self ? "var(--viz-you)" : frColour(b.user_id)[1];
       const name = b.is_self ? "You" : esc(b.display_name);
       return '<li class="' + (b.is_self ? "me" : "") + (k < 3 ? " top" : "") + '" style="--i:' + k + ";--c:" + (b.is_self ? "var(--viz-you)" : ink) + '">' +
         '<span class="fr-n wk-n' + (k < 3 ? " m" + (k + 1) : "") + '"' + (k < 3 ? ' title="' + medalTxt[k] + '"' : "") + ">" + (k + 1) + "</span>" +
@@ -11404,7 +11404,7 @@
   // style.css), and you are always the "you" colour used in every chart.
   const FR_COLOURS = [1, 2, 3, 4, 5, 6, 7].map((n) => ["var(--av-" + n + ")", "var(--av-" + n + "-ink)"]);
   function frColour(id, self) {
-    if (self) return ["var(--viz-you)", "var(--viz-you-ink)"];
+    if (self) return ["var(--green)", "#F6F1E6"];
     let h = 0;
     for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return FR_COLOURS[h % FR_COLOURS.length];

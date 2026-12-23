@@ -9223,14 +9223,14 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 @media (prefers-color-scheme: dark) { .dh-act { color: color-mix(in srgb, var(--c) 45%, #f1ede4); } }
 
 /* Friends strip and podium rings: better, worse and 1st in the same tokens */
-.fr-story-av { border-color: var(--viz-good); }
+.fr-story-av { border-color: var(--green); }
 .fr-story.up .fr-story-av { border-color: var(--viz-bad); }
 .fr-story.gold .fr-story-av { border-color: var(--rank-1); }
 .fr-badge { background: var(--viz-good); color: var(--viz-you-ink); }
 .fr-badge.up { background: var(--viz-bad); color: #FFF7EE; }
 .fr-badge.gold { background: var(--rank-1); color: var(--rank-ink); }
 .fr-badge.new { background: var(--av-base); color: var(--viz-good-text); }
-.fr-av.ringed { box-shadow: 0 0 0 3px var(--av-base), 0 0 0 5px var(--viz-you); }
+.fr-av.ringed { box-shadow: 0 0 0 3px var(--av-base), 0 0 0 5px var(--green); }
 .p1 .pd-av .fr-av { --ring: var(--rank-1); }
 .p2 .pd-av .fr-av { --ring: var(--rank-2); }
 .p3 .pd-av .fr-av { --ring: var(--rank-3); }
