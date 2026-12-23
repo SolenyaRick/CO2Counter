@@ -73,10 +73,11 @@ export function homes(rows: any[]) {
     const address = [r.addressLine1, r.addressLine2].filter(Boolean).join(", ");
     if (!address || !r.certificateNumber) continue;
     const row = { id: String(r.certificateNumber), address, date: String(r.registrationDate || "").slice(0, 10) };
-    const key = address.toLowerCase();
+    // "2 Spring Road" and "2, Spring Road" are the same home.
+    const key = address.toLowerCase().replace(/[^a-z0-9/]+/g, " ").trim();
     if (!seen.has(key) || seen.get(key).date < row.date) seen.set(key, row);
   }
-  return [...seen.values()].sort((a, b) => a.address.localeCompare(b.address, "en", { numeric: true })).slice(0, 150);
+  return [...seen.values()].sort((a, b) => a.address.localeCompare(b.address, "en", { numeric: true })).slice(0, 500);
 }
 
 export async function handler(req: Request): Promise<Response> {
@@ -98,7 +99,7 @@ export async function handler(req: Request): Promise<Response> {
     }
     const pc = String(body.postcode || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(pc)) return json({ error: "Please enter a full postcode, like M13 9PL." }, 400);
-    const res = await get("/domestic/search?page_size=300&postcode=" + encodeURIComponent(pc.slice(0, -3) + " " + pc.slice(-3)));
+    const res = await get("/domestic/search?page_size=1000&postcode=" + encodeURIComponent(pc.slice(0, -3) + " " + pc.slice(-3)));
     if (!res.ok && res.status !== 404) throw new Error("search " + res.status);
     const list = res.status === 404 ? [] : homes((await res.json()).data);
     if (!list.length) return json({ error: "No certificates found there. They cover England and Wales, and not every home has one." }, 404);

@@ -6787,14 +6787,14 @@ a.link-btn:hover, .link-btn:hover { color: var(--primary-hover); text-decoration
 @media (prefers-color-scheme: dark) { .sheet-close-line { color: #bfd4bb; } }
 @media (prefers-color-scheme: dark) { .stair-notes span { color: #d1cdc5; } }
 @media (prefers-color-scheme: dark) { .over-tag { color: #deb9a8; } }
-@media (prefers-color-scheme: dark) { .dup-btn { border: 1px solid rgba(233, 236, 233, 0.25); background: rgba(52, 47, 36, 0.7); color: var(--em-700, #bfd4bb); } }
+@media (prefers-color-scheme: dark) { .dup-btn { border: 1px solid rgba(233, 236, 233, 0.25); background: rgba(52, 47, 36, 0.7); color: #bfd4bb; } }
 @media (prefers-color-scheme: dark) { .dup-btn:hover { background: rgba(233, 237, 232, 0.1); } }
-@media (prefers-color-scheme: dark) { .inp-msg.ok { background: rgba(233, 237, 232, 0.12); color: var(--em-700, #bfd4bb); } }
+@media (prefers-color-scheme: dark) { .inp-msg.ok { background: rgba(233, 237, 232, 0.12); color: #bfd4bb; } }
 @media (prefers-color-scheme: dark) { .inp-msg.err { color: #deb9a8; } }
 @media (prefers-color-scheme: dark) { .inp-due li { background: rgba(59, 48, 28, 0.14); } }
 @media (prefers-color-scheme: dark) { .inp-row { border-top: 1px solid rgba(236, 235, 233, 0.08); } }
 @media (prefers-color-scheme: dark) { .inp-log li { border-top: 1px solid rgba(236, 235, 233, 0.08); } }
-@media (prefers-color-scheme: dark) { .inp-due summary::after { color: var(--em-700, #bfd4bb); } }
+@media (prefers-color-scheme: dark) { .inp-due summary::after { color: #bfd4bb; } }
 @media (prefers-color-scheme: dark) { .inp-due-count { background: rgba(59, 48, 28, 0.22); color: #e3d2b6; } }
 @media (prefers-color-scheme: dark) { .an-tile { background: rgba(52, 47, 36, 0.7); } }
 @media (prefers-color-scheme: dark) { .an-tr { border-top: 1px solid rgba(236, 235, 233, 0.08); } }
@@ -10591,3 +10591,6 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 @media (hover: hover) and (pointer: fine) { .nav-avatar:hover { background: var(--green-hover); color: #F6F1E6; } }
 /* the logo tile follows the tabs, so it doesn't sink into a dark page */
 @media (prefers-color-scheme: dark) { svg [fill="#22382A"] { fill: var(--green); } svg [stroke="#22382A"] { stroke: var(--green); } }
+
+/* An open airport list sits over the cards and buttons below it */
+.q:has(.picker-panel) { position: relative; z-index: 30; }
