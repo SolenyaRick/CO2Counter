@@ -6979,7 +6979,7 @@
         '<span class="hb3-dash" aria-hidden="true"></span>' +
         '<span class="hb3-bubcol">' + (inside ? "" : '<span class="hb3-reallab">' + real + "</span>") +
         '<span class="hb3-bub real" style="--r:' + (d / 128).toFixed(3) + '">' + (inside ? "<span>" + real + "</span>" : "") + "</span></span></div>" +
-        '<p class="hb-mini-cut">' + (cut >= 0.5 ? "−" + kgFmt(cut) + " kg a year · " + pct + "% less" : "Already about as low as it goes") + "</p>" +
+        '<p class="hb-mini-cut">' + (cut >= 0.5 ? (whole ? "" : "−" + kgFmt(cut) + " kg a year · ") + pct + "% less" : "Already about as low as it goes") + "</p>" +
         (ofWhole ? '<p class="hb3-ofwhole">' + ofWhole + "% of your whole footprint</p>" : "") + "</figure>"
       );
     };
@@ -7063,10 +7063,10 @@
         : shows(a) ? '<span class="hb3-chip kg"><b class="tnum">−' + kgFmt(a.save) + "</b> kg</span>"
         : a.n === 7 && ui.actsInfo ? '<span class="hb3-chip">' + Math.min(7, ui.actsInfo.finished || 0) + " of 7</span>"
         : '<span class="hb3-chip">' + (ready || a.n > 5 ? "Ready" : "Survey first") + "</span>";
+    // What it's worth, as a plain figure in the header, like the one on Results.
     const reward = (a) =>
-      '<span class="hb3-medal" aria-hidden="true"><span>' +
-      (a.done ? icon("check") + "<small>Banked</small>" : shows(a) ? '<b class="display tnum">−' + kgFmt(a.save) + "</b><small>kg a year</small>" : '<b class="display">+1</b><small>act</small>') +
-      "</span></span>";
+      a.done ? '<span class="hb3-worth"><span class="hb3-got">' + icon(hbVerified(a) ? "shield" : "check") + (hbVerified(a) ? "Verified" : "Banked") + "</span></span>"
+        : shows(a) ? '<span class="hb3-worth"><b class="display tnum">−' + kgFmt(a.save) + "</b> <small>kg a year</small></span>" : "";
     // The badge sits on the act's icon once it's banked.
     const node = (a) =>
       '<span class="hb-node ' + state(a) + '" aria-hidden="true">' + svgPath(a.icon, 22) +

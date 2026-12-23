@@ -5424,7 +5424,7 @@ a.res-tag:hover { text-decoration: underline; }
 .hb3-chip.done { background: #3F5B3A; color: #F6F1E6; }
 .hb3-chip.wait { background: rgba(127, 163, 174, 0.25); color: #2E5560; }
 .hb3-chip .icon { width: 13px; height: 13px; stroke-width: 3; }
-.hb3-medal, .hb3 .hb3-tile .hb-chev { display: none; }
+.hb3-worth, .hb3 .hb3-tile .hb-chev { display: none; }
 /* an opened act: the tile becomes the quest card's header */
 .hb3 .hb-acc[open] { border-radius: 28px; overflow: hidden; background: #FFFCF5; box-shadow: 0 0 0 2px rgba(46, 42, 34, 0.05), 0 24px 50px rgba(46, 42, 34, 0.15); }
 .hb3 .hb-acc[open] > summary.hb3-tile { min-height: 0; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "node actn medal" "node body medal"; align-items: center; gap: 2px 16px; padding: 20px 64px 24px 24px; border: 0; border-radius: 0; box-shadow: none; transform: none; color: #FFFCF5; background: radial-gradient(90% 140% at 100% 0%, rgba(246, 226, 176, 0.3), transparent 60%), linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, #10190D)); }
@@ -5436,10 +5436,6 @@ a.res-tag:hover { text-decoration: underline; }
 .hb3 .hb-acc[open] > summary .hb-name { font-size: 28px; line-height: 1.05; letter-spacing: -0.02em; color: #FFFCF5; }
 .hb3 .hb-acc[open] > summary .hb-sub { display: block; color: rgba(255, 252, 245, 0.85); font-size: 15px; }
 .hb3 .hb-acc[open] .hb3-chip { display: none; }
-.hb3 .hb-acc[open] .hb3-medal { grid-area: medal; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 999px; text-align: center; background: radial-gradient(circle at 35% 30%, #F6E2B0, #D9A441); color: #3F5B3A; box-shadow: 0 0 0 5px rgba(255, 252, 245, 0.22), 0 12px 24px rgba(0, 0, 0, 0.25); animation: hb3-bob 2.6s ease-in-out infinite; }
-.hb3-medal b { display: block; font-size: 24px; font-weight: 600; line-height: 1; }
-.hb3-medal small { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-.hb3-medal .icon { width: 26px; height: 26px; stroke-width: 3; display: block; margin: 0 auto 2px; }
 .hb3 .hb-acc[open] > summary .hb-chev { display: grid; position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 999px; background: rgba(255, 252, 245, 0.16); color: #FFFCF5; transform: none; }
 .hb3 .hb-acc[open] > summary .hb-chev .icon { width: 17px; height: 17px; }
 .hb3 .hb-acc[open] > summary .hb3-pin { box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--c) 70%, #10190D); }
@@ -5558,9 +5554,6 @@ a.res-tag:hover { text-decoration: underline; }
   .hb3 .hb-acc[open] > summary .hb-node { width: 50px; height: 50px; border-radius: 16px; align-self: start; }
   .hb3 .hb-acc[open] > summary .hb-name { font-size: 20px; }
   .hb3 .hb-acc[open] > summary .hb-sub { font-size: 13px; }
-  .hb3 .hb-acc[open] .hb3-medal { width: 72px; height: 72px; align-self: start; }
-  .hb3-medal b { font-size: 16px; }
-  .hb3-medal small { font-size: 9px; }
   .hb3 .hb-acc-body { padding: 16px 16px 20px; gap: 16px; }
   .hb3 .hb3-why { font-size: 15px; }
   .hb3 .hb-offer { grid-template-columns: 48px minmax(0, 1fr); grid-template-areas: "mono text" "go go"; padding: 12px; }
@@ -5573,11 +5566,10 @@ a.res-tag:hover { text-decoration: underline; }
   .hb3 .hb3-grid { gap: 8px; }
   .hb3 .hb3-tile { padding: 12px; }
   .hb3 .hb-ring-box { width: 96px; }
-  .hb3 .hb-acc[open] .hb3-medal { display: none; }
   .hb3 .hb-acc[open] > summary.hb3-tile { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "node actn" "node body"; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hb3-xp i, .hb3-spot-ic, .hb3-go::after, .hb3-win-btn::after, .hb3-party, .hb3-conf, .hb3-rays, .hb3-big-medal > span, .hb3.hb-anim .hb3-pin, .hb3 .hb-acc[open] .hb3-medal, .hb3-dash, .hb3-months .due i, .hb3 .hb-acc.hb-slide .hb3-bub, .hb3 .hb-acc.hb-slide .hb3-reallab { animation: none !important; }
+  .hb3-xp i, .hb3-spot-ic, .hb3-go::after, .hb3-win-btn::after, .hb3-party, .hb3-conf, .hb3-rays, .hb3-big-medal > span, .hb3.hb-anim .hb3-pin, .hb3-dash, .hb3-months .due i, .hb3 .hb-acc.hb-slide .hb3-bub, .hb3 .hb-acc.hb-slide .hb3-reallab { animation: none !important; }
   .hb3-conf { display: none; }
 }
 .hb3 .hb-acc[open] { height: auto; }
@@ -5587,14 +5579,11 @@ a.res-tag:hover { text-decoration: underline; }
 @media (max-width: 640px) {
   .hb3 .hb-acc[open] > summary.hb3-tile { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "node actn medal" "body body body"; align-items: center; row-gap: 12px; padding: 16px 16px 16px; }
   .hb3 .hb-acc[open] .hb3-actn { align-self: center; }
-  .hb3 .hb-acc[open] .hb3-medal { width: 66px; height: 66px; margin-right: 40px; align-self: center; }
   .hb3 .hb-acc[open] > summary .hb-chev { top: 26px; }
-  .hb3-medal b { font-size: 15px; }
   .hb3 .hb-ppl { gap: 6px; }
   .hb3 .hb-ppl span { width: 38px; height: 38px; }
 }
 @media (max-width: 360px) {
-  .hb3 .hb-acc[open] .hb3-medal { display: grid; width: 58px; height: 58px; }
   .hb3 .hb-acc[open] > summary.hb3-tile { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "node actn medal" "body body body"; }
   .hb3 .hb-ppl span { width: 34px; height: 34px; }
 }
@@ -9985,7 +9974,7 @@ body::before, body::after { display: none; }
 .upper, .eyebrow, .eyebrow-sm, .eyebrow-xs, .an-th, .sw-kicker, .ab-kicker, .sw-q, .ab-lab, .ab-lab-ph,
 .sw-board .sw-board-sub, .hb-eyeb, .hb-box-label, .fr-code-l, .fr-label, .fr-eyeb, .acc-qtitle,
 .pi-when, .pi-stat .pi-when, .res-next-k, .hb2 .hb-glabel, .hb2 .hb-mini figcaption, .hb3 .hb3-k,
-.hb3-lvchip, .hb3-actn, .hb3-medal small, .hb3-top, .hbf-k, .nd-t small, .res-cta small,
+.hb3-lvchip, .hb3-actn, .hb3-top, .hbf-k, .nd-t small, .res-cta small,
 .story-k, .warm-go, .warm-beta, .calc-k, .gr-k, .upd-k, .dh-k, .dh-act, .dhb-k, .auth-or,
 .hq-area, .hq-sum span, .hbf-nb-t small, .upd-side-k, .ai-tag, .r3-k, .a3-lvl, .cx .cx-rank {
   text-transform: none;
@@ -10004,7 +9993,7 @@ body::before, body::after { display: none; }
 
 /* motion: keep loading, live timers and waiting states; stop decorative loops */
 .hb3-go::after, .hb3-win-btn::after, .tro-i.got .tro-medal::after { animation: none; opacity: 0; }
-.hb3-rays, .hb3 .hb-acc[open] .hb3-medal, .hb3-dash, .hb3-tree.now, .hb3-months .due i,
+.hb3-rays, .hb3-dash, .hb3-tree.now, .hb3-months .due i,
 .pd-crown, .dh-streak.on .dh-flame, .you-here, .ab-core, .ab-vline span { animation: none; }
 :focus-visible { outline: 2px solid var(--em-600); outline-offset: 2px; }
 @media (prefers-color-scheme: dark) { .r3-hero { background: #111a13; } }
@@ -10504,3 +10493,44 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px #2F4A2B; }
 }
 @media (prefers-reduced-motion: reduce) { .hb3 .hb-offer, .hb3 .hb-offer:hover, .hb3 .hb-offer:active, .act-more a:active { transform: none; } }
 @media (prefers-color-scheme: dark) { .hb3 .hb-acc[open] > summary.hb3-tile { background: radial-gradient(42% 140% at 100% 0%, color-mix(in srgb, var(--c) 62%, transparent), transparent 78%), linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 40%, #000)); } }
+
+/* ---------- The 7 Acts, quieter and quicker ---------- */
+/* the header: a plain figure, not a coin */
+.hb3 .hb-acc[open] > summary.hb3-tile { padding: 24px 72px 24px 24px; }
+.hb3 .hb-acc[open] .hb3-worth { grid-area: medal; display: grid; justify-items: end; gap: 4px; padding-left: 16px; text-align: right; color: #FFFCF5; white-space: nowrap; }
+.hb3-worth b { font-size: 34px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hb3-worth small { font-size: 13px; font-weight: 600; color: rgba(255, 252, 245, 0.9); }
+.hb3-got { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; border-radius: 999px; background: rgba(23, 36, 26, 0.32); font-size: 14px; font-weight: 600; }
+.hb3-got .icon { width: 15px; height: 15px; stroke-width: 2.6; }
+@media (max-width: 640px) { .hb3-worth b { font-size: 24px; } .hb3 .hb-acc[open] > summary.hb3-tile { padding: 16px 64px 16px 16px; } }
+
+/* one main button, in the app's green */
+.hb3-win-btn { background: #3F5B3A; color: #F6F1E6; font-family: inherit; box-shadow: none; transition: background-color 0.15s ease, transform 0.12s ease-out; }
+.hb3-win-btn:hover { transform: none; box-shadow: none; }
+.hb3-win-btn:active { transform: scale(0.97); box-shadow: none; }
+.hb3-win-btn .icon { stroke-width: 2.4; }
+@media (hover: hover) and (pointer: fine) { .hb3-win-btn:hover { background: #2F4A2B; } }
+.hb3 .hb-mini-cut { background: #E1EDBF; color: #2F4A2B; }
+.hb3 .hb3-top { background: #F3EBD3; color: #6B4A0E; }
+.hb2 .hb-page-link { min-height: 44px; }
+.hb-mp-form .input { transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.hb3-spot-ic { animation: none; }
+
+/* opening an Act: everything is there to tap within a third of a second */
+.hb3 .hb-acc.hb-slide .hb-acc-body { animation-duration: 0.2s; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+.hb3 .hb-acc.hb-slide .hb3-bub.now { animation: hb3-pop 0.22s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.hb3 .hb-acc.hb-slide .hb3-bub.real, .hb3 .hb-acc.hb-slide .hb3-reallab { animation: hb3-pop 0.22s cubic-bezier(0.23, 1, 0.32, 1) 0.06s both; }
+.hb3 .hb-acc.hb-slide .hb-offers > li { animation: hb3-pop 0.2s cubic-bezier(0.23, 1, 0.32, 1) both; animation-delay: calc(var(--k, 0) * 0.03s); }
+@keyframes hb3-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hb3 .hb-acc.hb-slide .hb-acc-body, .hb3 .hb-acc.hb-slide .hb3-bub, .hb3 .hb-acc.hb-slide .hb3-reallab, .hb3 .hb-acc.hb-slide .hb-offers > li { animation: none !important; }
+  .hb3-win-btn:active { transform: none; }
+}
+@media (prefers-color-scheme: dark) {
+  .hb3 .hb-mini-cut { background: rgba(196, 229, 125, 0.16); color: #d3eaa0; }
+  .hb3 .hb3-top { background: rgba(232, 200, 138, 0.16); color: #ecd3a0; }
+}
+/* the glow stays in the far corner, clear of the figure */
+.hb3 .hb-acc[open] > summary.hb3-tile { background: radial-gradient(34% 120% at 100% 0%, color-mix(in srgb, var(--c) 90%, transparent), transparent 80%), linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 48%, #000)); }
+.hb3-win-btn.hbf-cta, .hb3-win-btn.hbf-cta:hover, .hb3-win-btn.hbf-cta:active { box-shadow: none; }
+@media (prefers-color-scheme: dark) { .hb3 .hb-acc[open] > summary.hb3-tile { background: radial-gradient(34% 120% at 100% 0%, color-mix(in srgb, var(--c) 58%, transparent), transparent 80%), linear-gradient(135deg, var(--cs), color-mix(in srgb, var(--c) 40%, #000)); } }
