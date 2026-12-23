@@ -4283,7 +4283,7 @@
     // lived like you?", and the end of the warming chart. What comes next
     // isn't there to scroll into until a fresh scroll asks for it, so one
     // big flick can't carry you past.
-    const LAST = 3, hold = { open: 0, at: 0, moved: 0, wheel: 0, dy: 0 };
+    const LAST = 3, hold = { open: 0, at: 0, moved: 0, wheel: 0, dy: 0, steady: 0 };
     const more = storyEl.querySelector(".story-more");
     let fullMax = 1;
     const measure = () => {
@@ -4312,13 +4312,19 @@
     sc.addEventListener("wheel", (e) => {
       const now = performance.now(), dy = e.deltaY;
       checkHold();
-      // A trackpad keeps gliding after your fingers lift: wait for a pause,
-      // or a clearly harder push, before counting it as a new scroll.
-      if (dy > 0 && rested(600) && (now - hold.wheel > 220 || dy > hold.dy * 1.8 + 12)) carryOn();
+      // A trackpad keeps gliding after your fingers lift, each push softer
+      // than the last. A new scroll is one after a short pause, a harder
+      // push, or a steady one (a mouse wheel still turning).
+      hold.steady = dy >= 30 && dy >= hold.dy * 0.98 ? hold.steady + 1 : 0;
+      if (dy > 0 && rested(200) && (now - hold.wheel > 110 || dy > hold.dy * 1.25 + 4 || (hold.steady > 1 && rested(350)))) {
+        carryOn();
+        // Move with this very push, so it answers straight away.
+        sc.scrollTop += Math.min(dy, 160);
+      }
       hold.wheel = now;
       hold.dy = Math.abs(dy);
     }, { passive: true });
-    sc.addEventListener("touchstart", () => { checkHold(); if (rested(350)) carryOn(); }, { passive: true });
+    sc.addEventListener("touchstart", () => { checkHold(); if (rested(100)) carryOn(); }, { passive: true });
     // Dragging the scrollbar itself.
     sc.addEventListener("mousedown", (e) => { if (e.offsetX >= sc.clientWidth && e.target === sc && rested(0)) carryOn(); });
     const paint = () => {
@@ -4410,7 +4416,7 @@
     };
     storyEl.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); return closeStory(); }
-      if (!e.repeat && (["ArrowDown", "PageDown", "End"].includes(e.key) || (e.key === " " && !e.shiftKey && !e.target.closest("button, a"))) && rested(250)) carryOn();
+      if (!e.repeat && (["ArrowDown", "PageDown", "End"].includes(e.key) || (e.key === " " && !e.shiftKey && !e.target.closest("button, a"))) && rested(120)) carryOn();
       if (e.key !== "Tab") return;
       // Keep focus inside while it's open.
       const f = [...storyEl.querySelectorAll("button, a[href], [tabindex='0']")].filter((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden");

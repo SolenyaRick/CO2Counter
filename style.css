@@ -7816,7 +7816,7 @@ a.link-btn:hover, .link-btn:hover { color: var(--primary-hover); text-decoration
 .story[data-open="0"] :is(.warm-intro, .warm-track, .story-end), .story[data-open="1"] :is(.warm-track, .story-end), .story[data-open="2"] .story-end { display: none; }
 .story-more { position: absolute; z-index: 4; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); translate: -50% 12px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 18px; border: 0; border-radius: 999px; background: var(--sprout); color: var(--canopy); font: 600 14px/1 var(--font); white-space: nowrap; cursor: pointer; box-shadow: 0 6px 24px rgba(17, 26, 19, 0.4); opacity: 0; visibility: hidden; transition: opacity var(--dur-quick) var(--ease-out), translate var(--dur-quick) var(--ease-out), visibility 0s linear var(--dur-quick); }
 .story-more .icon { width: 18px; height: 18px; animation: story-cue-y 1.8s ease-in-out infinite; }
-.story.held .story-more { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: 300ms, 300ms, 0s; }
+.story.held .story-more { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: 120ms, 120ms, 0s; }
 .story.held .story-taphint { opacity: 0; }
 /* On the chart it sits in the empty corner under the lines. */
 .story[data-open="2"] .story-more { left: 74%; bottom: 25vh; }
