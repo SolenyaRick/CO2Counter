@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>CO2 Counter</title>
+<!-- The connector's screens (MCP App). Self-contained: no outside files.
+     After changing this, run: node scripts/build-mcp.cjs -->
+<style>
+:root {
+  --bg: var(--color-background-primary, #fff); --bg2: var(--color-background-secondary, #f5f4ed);
+  --ink: var(--color-text-primary, #141413); --ink2: var(--color-text-secondary, #3d3d3a); --ink3: var(--color-text-tertiary, #73726c);
+  --line: var(--color-border-tertiary, rgba(31, 30, 29, .15)); --ring: var(--color-ring-primary, rgba(20, 20, 19, .7));
+  --green: #22382a; --on-green: #f6f1e6; --leaf: #2f6b3c; --leaf-bg: #e6efd9; --soft: #f3ecdc; --warm: #8a4a16;
+  --font: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  --out: cubic-bezier(.2, .8, .2, 1);
+}
+:root[data-theme="dark"] {
+  --bg: var(--color-background-primary, #30302e); --bg2: var(--color-background-secondary, #262624);
+  --ink: var(--color-text-primary, #faf9f5); --ink2: var(--color-text-secondary, #c2c0b6); --ink3: var(--color-text-tertiary, #9c9a92);
+  --line: var(--color-border-tertiary, rgba(222, 220, 209, .15)); --ring: var(--color-ring-primary, rgba(250, 249, 245, .7));
+  --green: #c4e57d; --on-green: #17241a; --leaf: #a9cf7a; --leaf-bg: #2c3d2a; --soft: #3a3831; --warm: #f0b98a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { font: 400 16px/1.45 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+#app { padding: var(--st, 0) var(--sr, 0) var(--sb, 0) var(--sl, 0); }
+h1, h2, p, ul, ol { margin: 0; padding: 0; }
+h1, h2 { font-weight: 600; letter-spacing: -.015em; text-wrap: balance; outline: none; }
+h1 { font-size: 24px; line-height: 1.2; } h2 { font-size: 20px; line-height: 1.25; }
+p { text-wrap: pretty; }
+small, .sm { font-size: 14px; line-height: 1.4; }
+.dim { color: var(--ink2); } .faint { color: var(--ink3); }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+button:disabled { cursor: default; opacity: .6; }
+.btn { min-height: 46px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--green); color: var(--on-green); font-weight: 600; transition: scale .12s ease-out, opacity .2s; }
+.btn.alt { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.btn:active:not(:disabled), .opt:active, .chip:active { scale: .98; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.acts .grow { flex: 1 1 auto; }
+.picked .opts li:not(.mine) { display: none; } .picked .opts li.mine { grid-column: 1 / -1; }
+
+/* The scene */
+.scene { position: relative; overflow: hidden; border-radius: 16px; background: #cfd8cf; isolation: isolate; }
+.scene canvas { display: block; width: 100%; height: 100%; }
+.wrap { padding: 4px; }
+.full .wrap { padding: 0; min-height: 100vh; min-height: 100dvh; }
+
+/* The question */
+.choose .scene { height: clamp(104px, 24vw, 168px); }
+.ask { padding: 18px 12px 4px; }
+.ask p { margin-top: 4px; }
+.opts { list-style: none; display: grid; gap: 8px; padding: 14px 8px 8px; }
+@media (min-width: 620px) { .opts { grid-template-columns: 1fr 1fr; } .choose:not(.habit) .opts li:first-child, .choose:not(.habit) .opts li:last-child:nth-child(even), .habit .opts li:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.opt { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; width: 100%; min-height: 72px; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--bg); text-align: left; box-shadow: 0 0 0 1px var(--line); transition: box-shadow .18s ease-out, background-color .18s ease-out, scale .12s ease-out; }
+.opt .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--leaf-bg); color: var(--leaf); }
+.opt .ic svg { width: 24px; height: 24px; }
+.opt b { display: block; font-weight: 600; }
+.opt .to { display: block; font-size: 14px; line-height: 1.35; color: var(--ink2); }
+.opt .kg { text-align: right; font-weight: 600; color: var(--leaf); white-space: nowrap; }
+.opt .kg small { display: block; font-weight: 400; font-size: 12px; color: var(--ink3); }
+.opt .why { grid-column: 1 / -1; font-size: 14px; line-height: 1.4; color: var(--ink2); }
+@media (hover: hover) { .opt:hover:not(:disabled) { box-shadow: 0 0 0 1.5px var(--leaf); } }
+.opt.on { box-shadow: 0 0 0 2px var(--leaf); background: var(--leaf-bg); }
+.opt.busy { animation: pulse 1.1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .55; } }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; padding: 0 12px 8px; }
+.link { min-height: 44px; padding: 0; border: 0; background: none; font-size: 14px; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The film */
+.film .scene { height: clamp(190px, 44vw, 320px); }
+.card { padding: 14px 12px 8px; }
+.stack { display: grid; }
+.shot { grid-area: 1 / 1; visibility: hidden; opacity: 0; translate: 0 10px; transition: opacity .28s ease-out, translate .5s var(--out), visibility 0s .28s; }
+.shot.on { visibility: visible; opacity: 1; translate: 0 0; transition-delay: .06s, .06s, 0s; }
+.shot > * + * { margin-top: 8px; }
+/* The steps share a height so the buttons stay put; the first and last cards have their own. */
+.shot.own { display: none; } .shot.own.on { display: block; animation: rise .5s var(--out); }
+.stack.solo .shot:not(.own) { display: none; }
+@keyframes rise { from { opacity: 0; translate: 0 10px; } }
+.shot .tag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; color: var(--ink2); }
+.who { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 99px; font-weight: 600; background: var(--soft); color: var(--warm); }
+.who.auto, .who.claude { background: var(--leaf-bg); color: var(--leaf); }
+.who.them { background: var(--bg2); color: var(--ink2); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; font-weight: 600; transition: background-color .18s, color .18s, scale .12s; }
+.chip[aria-pressed="true"] { background: var(--green); color: var(--on-green); box-shadow: none; }
+.bar.last { flex-wrap: wrap; } .bar.last .acts { display: contents; } .bar.last .btn.grow { order: -1; flex: 1 1 100%; }
+.bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.dots { display: flex; flex: 1; gap: 5px; }
+.dots i { flex: 1; max-width: 44px; height: 5px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.dots i::after { content: ""; display: block; height: 100%; border-radius: 9px; background: var(--leaf); scale: 0 1; transform-origin: 0 50%; transition: scale .9s var(--out); }
+.dots i.on::after { scale: 1 1; }
+.icon { flex: none; width: 46px; height: 46px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.icon svg { width: 20px; height: 20px; }
+.icon[hidden] { display: none; }
+.big { font-size: 44px; line-height: 1; font-weight: 600; letter-spacing: -.03em; color: var(--leaf); }
+.big small { display: inline-block; line-height: 1.4; font-size: 16px; letter-spacing: 0; font-weight: 600; }
+.whole > i { display: block; height: 10px; border-radius: 9px; background: repeating-linear-gradient(115deg, var(--leaf-bg) 0 6px, transparent 6px 10px), var(--bg2); overflow: hidden; }
+.whole > i > i { display: block; height: 100%; border-radius: 9px; background: var(--leaf); transform-origin: 0 50%; scale: var(--k) 1; }
+.shot.on .whole > i > i { animation: shrink 1.4s .5s var(--out) backwards; }
+@keyframes shrink { from { scale: 1 1; } }
+.whole p { margin-top: 6px; color: var(--ink2); } .whole b { color: var(--leaf); }
+.know { list-style: none; display: grid; gap: 6px; }
+.know li { position: relative; padding-left: 16px; font-size: 14px; line-height: 1.4; color: var(--ink2); }
+.know li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 5px; height: 5px; border-radius: 9px; background: var(--ink3); }
+.k { font-size: 14px; font-weight: 600; }
+.after > * + * { margin-top: 12px; }
+.after .note { padding: 14px; border-radius: 14px; background: var(--leaf-bg); }
+.after .note p + p { margin-top: 4px; }
+.done { list-style: none; display: grid; gap: 8px; }
+.done li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--leaf-bg); }
+.done b { font-weight: 600; } .done span { color: var(--leaf); font-weight: 600; white-space: nowrap; }
+.err { color: var(--color-text-danger, #9b2f29); font-size: 14px; }
+.sk { height: 72px; border-radius: 16px; background: var(--bg2); animation: pulse 1.1s ease-in-out infinite alternate; }
+.expand { position: absolute; z-index: 2; top: 10px; right: 10px; background: rgba(23, 36, 26, .72); color: #fff; box-shadow: none; }
+
+/* Full screen and side panel: the scene fills it, the words sit on a card */
+.full.film .wrap, .film.full .wrap { position: relative; display: flex; flex-direction: column; }
+.film.full .scene { flex: 1; min-height: 240px; height: auto; border-radius: 0; }
+.film.full .scene canvas { position: absolute; inset: 0; }
+.film.full .card { padding: 18px 20px calc(18px + var(--sb, 0px)); }
+.film.full #app, .choose.full #app { padding-bottom: 0; }
+.choose.full .wrap { display: flex; flex-direction: column; }
+.choose.full .scene { height: clamp(140px, 30vh, 320px); border-radius: 0; }
+.choose.full .ask, .choose.full .opts, .choose.full .foot { width: 100%; max-width: 820px; margin-inline: auto; padding-inline: 20px; }
+.choose.full h1 { font-size: 28px; }
+@media (min-width: 720px) {
+  .film.full .scene { position: absolute; inset: 0; }
+  .film.full .card { position: relative; z-index: 1; width: min(460px, calc(100% - 48px)); margin: auto auto calc(28px + var(--sb, 0px)) 28px; padding: 22px; border-radius: 20px; background: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 18px 50px rgba(0, 0, 0, .22); }
+  .film.full h1 { font-size: 28px; }
+}
+.sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><div class="ask"><div class="sk"></div></div></div></div>
+<div id="say" class="sr" role="status" aria-live="polite"></div>
+<script>
+(function () {
+"use strict";
+var app = document.getElementById("app"), root = document.documentElement;
+var still = matchMedia("(prefers-reduced-motion: reduce)");
+var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+var gb = function (n) { return Math.round(n || 0).toLocaleString("en-GB"); };
+var $ = function (s) { return app.querySelector(s); };
+
+/* ---------- talking to Claude (MCP Apps, over postMessage) ---------- */
+var seq = 0, waits = {}, host = { caps: {}, ctx: {} };
+function post(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+function ask(method, params, ms) {
+  return new Promise(function (ok, no) {
+    var id = ++seq, t = setTimeout(function () { delete waits[id]; no(new Error("timeout")); }, ms || 60000);
+    waits[id] = function (m) { clearTimeout(t); delete waits[id]; if (m.error) no(new Error(m.error.message || "error")); else ok(m.result || {}); };
+    post({ id: id, method: method, params: params || {} });
+  });
+}
+window.addEventListener("message", function (e) {
+  var m = e.data;
+  if (e.source !== window.parent || !m || m.jsonrpc !== "2.0") return;
+  if (m.id != null && !m.method) { if (waits[m.id]) waits[m.id](m); return; }
+  if (m.method === "ui/notifications/tool-result") return gotResult(m.params);
+  if (m.method === "ui/notifications/tool-cancelled") return render({ view: "note", title: "Stopped", text: "Ask again in the chat whenever you like." });
+  if (m.method === "ui/notifications/host-context-changed") return context(m.params);
+  if (m.id != null) {
+    if (m.method === "ui/resource-teardown") film.stop();
+    if (m.method === "ping" || m.method === "ui/resource-teardown") return post({ id: m.id, result: {} });
+    post({ id: m.id, error: { code: -32601, message: "Method not found" } });
+  }
+});
+function context(c) {
+  c = c || {};
+  for (var k in c) host.ctx[k] = c[k];
+  if (c.theme) root.dataset.theme = c.theme;
+  var v = c.styles && c.styles.variables;
+  if (v) for (var n in v) if (v[n]) root.style.setProperty(n, v[n]);
+  var css = c.styles && c.styles.css && c.styles.css.fonts;
+  if (css && !document.getElementById("hf")) { var s = document.createElement("style"); s.id = "hf"; s.textContent = css; document.head.appendChild(s); }
+  var i = c.safeAreaInsets;
+  if (i) [["t", "top"], ["r", "right"], ["b", "bottom"], ["l", "left"]].forEach(function (p) { root.style.setProperty("--s" + p[0], (i[p[1]] || 0) + "px"); });
+  if (c.displayMode) document.body.classList.toggle("full", c.displayMode === "fullscreen");
+  var ex = $(".expand"); if (ex) ex.hidden = !canExpand();
+  film.size(); film.poke(); size();
+}
+var canExpand = function () { return (host.ctx.availableDisplayModes || []).indexOf("fullscreen") >= 0 && host.ctx.displayMode !== "fullscreen"; };
+function callTool(name, args) {
+  return ask("tools/call", { name: name, arguments: args || {} }).then(function (r) {
+    if (r.isError) { var t = (r.content || [])[0]; throw new Error((t && t.text) || "error"); }
+    return r;
+  });
+}
+/* Said to Claude as the person: only ever from a tap. */
+function say(text) {
+  return ask("ui/message", { role: "user", content: [{ type: "text", text: text }] }).then(function (r) { if (r.isError) throw new Error("not sent"); });
+}
+/* So Claude knows where they've got to, without a new message in the chat. */
+function tell(text) { if (host.caps.updateModelContext) ask("ui/update-model-context", { content: [{ type: "text", text: "CO2 Counter screen: " + text }] }).catch(function () {}); }
+function keep(state) { var v = host.caps.viewState; if (v && !v.readOnly) ask("ui/set-view-state", { state: state }).catch(function () {}); }
+function openLink(url) { ask("ui/open-link", { url: url }).catch(function () {}); }
+var lastH = 0;
+function size() {
+  if (host.ctx.displayMode === "fullscreen") return;
+  var h = Math.ceil(app.getBoundingClientRect().height);
+  if (h && h !== lastH) { lastH = h; post({ method: "ui/notifications/size-changed", params: { height: h } }); }
+}
+if (window.ResizeObserver) new ResizeObserver(function () { size(); film.size(); }).observe(app);
+
+/* ---------- what's on screen ---------- */
+var now = null, step = 0, made = [], habit = null, busy = false, playing = 0;
+var ICON = {
+  bank: "M3 10 12 4l9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20.5h18", energy: "M13 2 4.5 13.5H11L10 22l8.5-11.5H13Z",
+  pension: "M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 8-8 7ZM12 15c0-3-2.500-5.500-7-5.500 0 4 2.500 6.500 7 5.500Z", commute: "M5.500 19a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM18.500 19a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM5.500 15.500 9 8.500h6l3.500 7M9 8.500 12.500 15.500 15 8.500M14 6h2.500",
+  food: "M3 12h18a9 9 0 0 1-18 0ZM9 3.500c-1 1.200 1 2.300 0 3.500M13 3.500c-1 1.200 1 2.300 0 3.500", flights: "M6 4h12a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2ZM4 11h16M8 21l2-3M16 21l-2-3",
+  "Food": "M3 12h18a9 9 0 0 1-18 0ZM9 3.500c-1 1.200 1 2.300 0 3.500M13 3.500c-1 1.200 1 2.300 0 3.500", "Home energy": "M13 2 4.500 13.500H11L10 22l8.500-11.500H13Z", "Travel": "M5.500 19a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM18.500 19a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM5.500 15.500 9 8.500h6l3.500 7M9 8.500 12.500 15.500 15 8.500",
+  "Shopping": "M6 8h12l1 12.500H5ZM9 8a3 3 0 0 1 6 0", back: "M15 5l-7 7 7 7", play: "M8 5.500v13l10.500-6.500Z", pause: "M8.500 5.500v13M15.500 5.500v13", expand: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7", tick: "M5 12.500 10 17.500 19.500 7"
+};
+function icon(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICON[k] || ICON.tick) + '"/></svg>'; }
+function gotResult(r) {
+  var d = r && r.structuredContent;
+  if (r && r.isError) { var t = (r.content || [])[0]; return render(sorry((t && t.text) || ""), true); }
+  if (d && d.view) return render(d, true);
+  render({ view: "note", title: "Carry on in the chat", text: "Claude has the details." });
+}
+/* Tool errors are worded for Claude; these are the ones a person might meet. */
+function sorry(t) {
+  if (/subscription has ended/i.test(t)) return { view: "note", title: "Your connector has ended", text: "Your survey and results are still free on CO2 Counter. You can renew the connector from your account.", link: { label: "Open my account", url: "https://co2counter.co.uk/#/account" } };
+  if (/no figures yet|sync here/i.test(t)) return { view: "note", title: "One quick thing first", text: "Open CO2 Counter while you're signed in and look at your Results once. Your figures then show up here.", link: { label: "Open CO2 Counter", url: "https://co2counter.co.uk/" } };
+  return { view: "note", title: "We can't show that yet", text: t || "Please try again in the chat." };
+}
+function page(kind, html) {
+  document.body.className = kind + (host.ctx.displayMode === "fullscreen" ? " full" : "");
+  app.innerHTML = '<div class="wrap">' + html + "</div>";
+  if (busy !== "load") window.scrollTo(0, 0);
+}
+function focusTitle() { var h = $("h1, .shot.on h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+var expandBtn = function () { return '<button type="button" class="icon expand" data-do="expand" aria-label="Open full screen"' + (canExpand() ? "" : " hidden") + ">" + icon("expand") + "</button>"; };
+function render(d, first) {
+  clearTimeout(playing); playing = 0; busy = false; now = d;
+  if (d.view === "choose") choose(d);
+  else if (d.view === "path") path(d, first);
+  else if (d.view === "habit") habits(d);
+  else { page("plain", '<div class="ask"><h1>' + esc(d.title) + '</h1><p class="dim">' + esc(d.text) + "</p>" + (d.link ? '<div class="acts" style="margin:14px 0 10px"><button type="button" class="btn" data-do="link" data-url="' + esc(d.link.url) + '">' + esc(d.link.label) + "</button></div>" : "") + "</div>"); film.stop(); }
+  if (!first) focusTitle();
+  size();
+}
+
+/* The one question. */
+function choose(d) {
+  // Anything already chosen in this sitting isn't offered twice.
+  d.options = d.options.filter(function (o) { return !made.some(function (m) { return m.id === o.id; }); });
+  var n = d.options.length, again = made.length > 0, hi = d.name && !again ? d.name + ", what" : "What", who = hi + (again ? " else" : "");
+  page("choose", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="ask"><h1>' + (n ? esc(who) + " would you like to switch" + (again ? "?" : " right now?") : again ? "That's every switch on your list." : esc(d.question)) + "</h1>" +
+    '<p class="sm dim">' + (n ? "Picked from your survey, biggest saving first." : "Nice work" + (d.name ? ", " + esc(d.name) : "") + ".") + "</p></div>" +
+    '<ul class="opts">' + d.options.map(function (o, i) {
+      return '<li><button type="button" class="opt" data-do="pick" data-id="' + o.id + '"><span class="ic">' + icon(o.id === "commute" && /train/.test(o.line) ? "flights" : o.id) + '</span><span><b>' + esc(o.title) + '</b><span class="to">' + esc(o.line) + "</span></span>" +
+        (o.kg_per_year >= 5 ? '<span class="kg num">' + (o.up_to ? "up to " : "") + "−" + gb(o.kg_per_year) + " kg<small>a year</small></span>" : "<span></span>") +
+        (i === 0 ? '<span class="why">' + esc(o.why) + " " + esc(o.time) + ".</span>" : "") + "</button></li>";
+    }).join("") + "</ul>" +
+    '<div class="foot">' + (d.done && d.done.length ? '<span class="sm faint">Already switched: ' + esc(d.done.join(", ").toLowerCase()) + "</span>" : "<span></span>") +
+    '<button type="button" class="link" data-do="tohabit">' + (n ? "Not a switch today" : "Look at a habit") + "</button></div>" +
+    (d.under_way && d.under_way.length ? '<div class="foot"><span class="sm faint">Under way: ' + esc(d.under_way.map(function (u) { return u.title; }).join(", ")) + '</span><button type="button" class="link" data-do="underway">Carry on with ' + (d.under_way.length > 1 ? "these" : "this") + "</button></div>" : ""));
+  film.set("choose", 3, 3.4);
+  tell("the person is choosing what to switch.");
+}
+
+/* The film of one switch. */
+var route = null;
+function path(d, first) {
+  route = d.routes.filter(function (r) { return r.key === d.route; })[0] || d.routes[0];
+  var saved = first && host.ctx.viewState;
+  step = saved && saved.s === d.switch && saved.r === route.key ? Math.min(saved.i || 0, route.scenes.length + 1) : 0;
+  draw(true);
+}
+var WHO = { you: "You", auto: "Happens by itself", claude: "Claude does this", them: "Them" };
+function last() { return route.scenes.length + 1; }
+/* What this one switch does to everything. */
+function whole(R) {
+  var f = R.footprint; if (!f) return "";
+  var t = function (kg) { return (kg / 1000).toLocaleString("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " t"; };
+  if (t(f.from_kg) === t(f.to_kg)) return "";
+  return '<div class="whole"><i aria-hidden="true"><i style="--k:' + (f.to_kg / f.from_kg).toFixed(4) + '"></i></i><p class="sm num">Your whole footprint: ' + t(f.from_kg) + " to " + (R.up_to ? "as low as " : "") + "<b>" + t(f.to_kg) + "</b> a year</p></div>";
+}
+var named = function (R) { return R.from + " to " + (R.start.kind ? R.to : R.to.charAt(0).toLowerCase() + R.to.slice(1)); };
+function draw(fresh) {
+  var d = now, R = route, N = R.scenes.length, mine = R.scenes.filter(function (s) { return s.who === "you"; }).length;
+  var shots = ['<div class="shot own"><h1>' + esc(named(R)) + "</h1><p>" + esc(R.opening) + "</p>" +
+    (d.routes.length > 1 ? '<div class="chips" role="group" aria-label="Which way?">' + d.routes.map(function (r) { return '<button type="button" class="chip" data-do="route" data-k="' + r.key + '" aria-pressed="' + (r === R) + '">' + esc(r.label) + "</button>"; }).join("") + "</div>" + '<p class="sm dim">' + esc(String(R.note).replace(/\.$/, "")) + (R.partner_link ? ". This is a partner link: CO2 Counter may earn a commission, at no cost to you" : "") + ".</p>" : "") +
+    '<p class="sm"><b class="k">' + (mine === 1 ? "Only one of these " + N + " steps is yours." : mine <= N / 2 ? "Only " + mine + " of these " + N + " steps are yours." : ["", "", "Two", "Three", "Four", "Five", "Six"][N] + " small steps, one at a time.") + "</b></p></div>"]
+    .concat(R.scenes.map(function (s, i) {
+      return '<div class="shot"><p class="tag"><span class="who ' + s.who + '">' + WHO[s.who] + "</span><span>" + esc(s.time) + "</span></p><h2>" + esc(s.title) + "</h2><p>" + esc(s.text) + "</p></div>";
+    }))
+    .concat(['<div class="shot own">' + (R.kg >= 5 ? '<p class="big num"><small>' + (R.up_to ? "up to " : "") + "</small><span data-kg>−" + gb(R.kg) + "</span> <small>kg CO₂e a year</small></p>" : "") + whole(R) + "<h2>" + esc(R.ending) + '</h2><p class="k">Good to know first</p><ul class="know">' + R.good_to_know.map(function (g) { return "<li>" + esc(g) + "</li>"; }).join("") + "</ul>" +
+      (R.have_ready.length ? '<p class="sm dim"><b class="k">Have ready:</b> ' + esc(R.have_ready.map(function (x, i) { return i ? x.charAt(0).toLowerCase() + x.slice(1) : x; }).join("; ")) + ".</p>" : "") + "</div>"]);
+  if (fresh || !$(".film-card")) page("film", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="card film-card"><div class="stack"></div><div class="bar"></div></div>');
+  $(".stack").innerHTML = shots.join("");
+  if (fresh) film.set(d.switch === "commute" && /train/i.test(R.to) ? "rail" : d.switch, R.scenes.length, step); else film.stops(R.scenes.length);
+  show(step, true);
+}
+function show(i, cut) {
+  step = i;
+  var L = last(), all = app.querySelectorAll(".shot"), R = route;
+  for (var j = 0; j < all.length; j++) { all[j].classList.toggle("on", j === i); all[j].inert = j !== i; }
+  $(".stack").classList.toggle("solo", i === 0 || i === L);
+  var dots = ""; for (var k = 1; k <= L; k++) dots += '<i class="' + (k <= i ? "on" : "") + '"></i>';
+  var bar = $(".bar"), had = bar.querySelector(".dots");
+  var acts = i === L
+    ? '<button type="button" class="btn grow" data-do="start">' + esc(R.start.label) + '</button><button type="button" class="btn alt" data-do="later">Not now</button>'
+    : '<button type="button" class="btn" data-do="next">' + (i === 0 ? "Show me how" : i === L - 1 ? "And then?" : "Next") + "</button>";
+  bar.classList.toggle("last", i === L);
+  bar.innerHTML = (i ? '<button type="button" class="icon" data-do="back" aria-label="Back">' + icon("back") + "</button>" : "") +
+    (i === L ? '<div class="acts grow">' + acts + "</div>" : '<div class="dots" aria-hidden="true">' + (had && !cut ? had.innerHTML : dots) + "</div>" +
+      (still.matches ? "" : '<button type="button" class="icon" data-do="play" aria-label="' + (playing ? "Pause" : "Play it for me") + '">' + icon(playing ? "pause" : "play") + "</button>") + acts);
+  if (had && !cut && i !== L) requestAnimationFrame(function () { var x = $(".dots"); if (x) x.innerHTML && [].forEach.call(x.children, function (el, n) { el.classList.toggle("on", n < i); }); });
+  film.go(i, cut);
+  if (i === L && !cut) count();
+  keep({ s: now.switch, r: R.key, i: i });
+  if (i === L) tell("the person has watched how switching their " + now.switch + " (" + R.label + ") works and seen the good-to-know points. They haven't started it yet.");
+  size();
+}
+function count() {
+  var el = $("[data-kg]"); if (!el || still.matches) return;
+  var end = route.kg, pre = "−", t0 = performance.now() + 500;
+  el.textContent = pre + "0";
+  (function tick(t) {
+    if (!el.isConnected) return;
+    var k = Math.min(1, Math.max(0, (t - t0) / 1300));
+    el.textContent = pre + gb(end * (1 - Math.pow(1 - k, 4)));
+    if (k < 1) requestAnimationFrame(tick);
+  })(performance.now());
+}
+function autoplay() {
+  clearTimeout(playing);
+  if (step >= last()) { playing = 0; return; }
+  var words = (app.querySelectorAll(".shot")[step].textContent || "").split(/\s+/).length;
+  playing = setTimeout(function () { show(step + 1); if (step < last()) autoplay(); else playing = 0; }, 1500 + words * 300);
+}
+function stopPlay() { if (playing) { clearTimeout(playing); playing = 0; var b = $('[data-do="play"]'); if (b) { b.innerHTML = icon("play"); b.setAttribute("aria-label", "Play it for me"); } } }
+
+/* Afterwards: any more switches? */
+function after(note, link) {
+  var c = $(".film-card"); if (!c) return;
+  [].forEach.call(app.querySelectorAll(".err"), function (e) { e.remove(); });
+  c.innerHTML = '<div class="after"><div class="note">' + note + "</div>" +
+    (link ? '<div class="acts"><button type="button" class="btn grow" data-do="link" data-url="' + esc(link.url) + '">' + esc(link.label) + "</button></div>" : "") +
+    '<h2 tabindex="-1">Any more switches while you\'re here?</h2><div class="acts"><button type="button" class="btn ' + (link ? "alt" : "") + '" data-do="more">Yes, show me</button><button type="button" class="btn alt" data-do="tohabit">No, that\'s it</button></div><p class="err" role="alert"></p></div>';
+  film.cheer(); size();
+  var h = c.querySelector("h2"); if (h) h.focus({ preventScroll: true });
+}
+
+/* A gentler follow-up: one habit. */
+function habits(d) {
+  page("choose habit", '<div class="scene"><canvas></canvas>' + expandBtn() + '</div><div class="ask"><h1>Is there a habit you\'d like to change?</h1><p class="sm dim">' + (d.habits.length ? "Small ones that fit your answers. Pick one, not all of them." : "Your habits will show here once you've opened Actions in CO2 Counter.") + "</p></div>" +
+    '<ul class="opts">' + d.habits.map(function (h, i) {
+      return '<li><button type="button" class="opt" data-do="habit" data-i="' + i + '" aria-pressed="false"><span class="ic">' + icon(ICON[h.area] ? h.area : "tick") + "</span><span><b>" + esc(h.name) + '</b><span class="to">' + (h.ticked_today ? "Done today" : h.already_tracking ? "On your list" : esc(h.area)) + "</span></span>" +
+        (h.kg_per_year_if_weekly >= 1 ? '<span class="kg num">−' + gb(h.kg_per_year_if_weekly) + " kg<small>a year, if weekly</small></span>" : "<span></span>") + "</button></li>";
+    }).join("") + '</ul><div class="ask when" hidden></div><div class="foot"><span></span><button type="button" class="link" data-do="finish">No thanks, I\'m done</button></div>');
+  film.set("habit", 3, 1.4);
+  tell("the person doesn't want another switch right now and is looking at habits.");
+}
+function when(i) {
+  habit = now.habits[i]; habit.at = "";
+  [].forEach.call(app.querySelectorAll(".opt"), function (b) { var on = +b.dataset.i === i; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.parentNode.classList.toggle("mine", on); });
+  $(".wrap").classList.add("picked");
+  var w = $(".when"); w.hidden = false;
+  w.innerHTML = "<h2 tabindex=\"-1\">When will it fit best?</h2><p class=\"sm dim\">Tying it to something you already do makes it much easier to remember.</p>" +
+    '<div class="chips" style="margin-top:10px" role="group" aria-label="When">' + habit.when.map(function (x) { return '<button type="button" class="chip" data-do="at" data-at="' + esc(x) + '" aria-pressed="false">' + esc(x) + "</button>"; }).join("") + '</div><div class="plan"></div>';
+  $(".habit .foot span").innerHTML = '<button type="button" class="link" data-do="rechoose">Pick a different one</button>';
+  film.go(2.4); size(); w.querySelector("h2").focus({ preventScroll: true });
+}
+function at(x) {
+  habit.at = x;
+  [].forEach.call(app.querySelectorAll(".when .chip"), function (b) { b.setAttribute("aria-pressed", b.dataset.at === x); });
+  $(".plan").innerHTML = '<p style="margin:14px 0 12px"><b>' + esc(x) + ":</b> " + esc(habit.name.charAt(0).toLowerCase() + habit.name.slice(1)) + '.</p><div class="acts">' +
+    (habit.ticked_today ? "" : '<button type="button" class="btn" data-do="tick">I\'ve done it today</button>') + '<button type="button" class="btn ' + (habit.ticked_today ? "" : "alt") + '" data-do="plan">That\'s my plan</button></div><p class="err" role="alert"></p>';
+  size();
+}
+/* The end card. */
+function finish() {
+  var kg = made.reduce(function (t, m) { return t + m.kg; }, 0), hkg = habit && habit.at ? habit.kg_per_year_if_weekly : 0, any = made.length || (habit && habit.at);
+  page("choose end", '<div class="scene"><canvas></canvas></div><div class="ask"><h1>' + (any ? "That's a good day's work." : "No problem at all.") + '</h1><p class="dim">' + (any ? (kg >= 5 ? "Finish " + (made.length > 1 ? "these" : "this") + " and it's " + (made.some(function (m) { return m.up; }) ? "up to " : "about ") + gb(kg) + " kg of CO₂e a year." : hkg >= 5 ? "Once a week, that's about " + gb(hkg) + " kg of CO₂e a year." : "Small steps count.") : "Your switches will be here whenever you want them.") + "</p></div>" +
+    (any ? '<div class="ask"><ul class="done">' + made.map(function (m) { return "<li><b>" + esc(m.name) + "</b><span class=\"num\">" + (m.kg >= 5 ? "−" + gb(m.kg) + " kg" : "Started") + "</span></li>"; }).join("") +
+      (habit && habit.at ? "<li><b>" + esc(habit.name) + "</b><span>" + (habit.done ? "Done today" : esc(habit.at)) + "</span></li>" : "") + "</ul></div>" : "") +
+    (function () {
+      var t = made.filter(function (m) { return m.tracked; }).length, c = made.filter(function (m) { return !m.tracked && !m.own; }).length;
+      return t || c ? '<div class="ask"><p class="sm dim">' + (t ? "I'm keeping track of " + (t > 1 ? "each switch" : c ? "the one with a provider" : "your switch") + ". Ask me how it's going any time, or see it in Actions on CO2 Counter." : "") + (c ? (t ? " " : "") + "The next bit is waiting in the chat." : "") + "</p></div>" : "";
+    })() + '<div class="ask"></div>');
+  film.set("end", 3, 3); film.cheer();
+  tell("the person has finished." + (made.length ? " Started: " + made.map(function (m) { return m.name; }).join(", ") + "." : " They didn't start a switch.") + (habit && habit.at ? " Habit: " + habit.name + ", " + habit.at.toLowerCase() + (habit.done ? " (ticked today)" : "") + "." : "") + " Wrap up in a sentence; don't ask again.");
+  focusTitle(); size();
+}
+function load(name, args, btn, fallback) {
+  if (busy) return; busy = true;
+  if (btn) { btn.classList.add("busy"); }
+  var go = host.caps.serverTools ? callTool(name, args).then(function (r) { busy = false; if (!r.structuredContent) throw new Error("empty"); render(r.structuredContent); })
+    : say(fallback).then(function () { busy = false; if (btn) btn.classList.remove("busy"); });
+  go.catch(function () {
+    busy = false; if (btn) btn.classList.remove("busy");
+    // Couldn't load it here: ask Claude for it in the chat instead.
+    say(fallback).catch(function () { oops(); });
+  });
+}
+function oops(t) {
+  var e = $(".err"); if (!e) { e = document.createElement("p"); e.className = "err"; e.setAttribute("role", "alert"); e.style.padding = "0 12px 10px"; $(".wrap").appendChild(e); }
+  e.textContent = t || "That didn't go through. Please try again, or ask in the chat."; size();
+}
+var DO = {
+  expand: function () { ask("ui/request-display-mode", { mode: "fullscreen" }).then(function (r) { if (r.mode) context({ displayMode: r.mode }); }).catch(function () {}); },
+  pick: function (b) { load("show_switch_path", { switch: b.dataset.id }, b, "I'd like to switch " + { bank: "my bank", energy: "my energy", pension: "my pension", commute: "how I get to work", food: "some of what I eat", flights: "my next flight to a train" }[b.dataset.id] + ". Show me how it'll go."); },
+  route: function (b) { route = now.routes.filter(function (r) { return r.key === b.dataset.k; })[0] || route; draw(); var c = $('.chip[aria-pressed="true"]'); if (c) c.focus({ preventScroll: true }); },
+  next: function () { stopPlay(); show(Math.min(last(), step + 1)); focusShot(); },
+  back: function () { stopPlay(); show(Math.max(0, step - 1)); focusShot(); },
+  play: function (b) { if (playing) return stopPlay(); b.innerHTML = icon("pause"); b.setAttribute("aria-label", "Pause"); playing = 1; show(step + 1); autoplay(); },
+  later: function () { after("<p><b>No rush.</b></p><p class=\"sm\">It'll be here when you want it.</p>"); tell("the person said not now to switching their " + now.switch + ". Don't push it."); },
+  start: function (b) {
+    if (busy) return; var R = route, S = R.start, name = S.kind ? "Switch to " + S.provider.replace(/^The /, "") : named(R);
+    var ok = function () { busy = false; if (!made.some(function (m) { return m.id === now.switch; })) made.push({ id: now.switch, name: name, kg: R.kg, up: R.up_to, tracked: !!S.kind }); after("<p><b>" + (S.kind ? "You've started." : "Good choice.") + "</b></p><p class=\"sm\">" + esc(S.after) + "</p>", S.link); if (S.kind) tell("the person has started a tracked switch to " + S.provider + ". " + S.after); };
+    busy = true; b.disabled = true; b.textContent = "One moment…";
+    var go = S.kind && host.caps.serverTools ? callTool("start_switch", { kind: S.kind, provider: S.provider }) : say(S.message || "Yes, start my switch to " + S.provider + ".");
+    go.then(ok).catch(function (e) {
+      busy = false;
+      // Tracking isn't switched on for this site: they can still get going.
+      if (e && /isn't set up yet/.test(e.message) && S.link) { made.push({ id: now.switch, name: name, kg: R.kg, up: R.up_to, own: true }); return after("<p><b>Over to you.</b></p><p class=\"sm\">I can't keep track of this one yet, but everything you need is on their site.</p>", S.link); }
+      b.disabled = false; b.textContent = S.label; oops(e && e.message && e.message.length > 12 && e.message.length < 200 && e.message !== "timeout" ? e.message : ""); });
+  },
+  link: function (b) { openLink(b.dataset.url); },
+  more: function (b) { load("choose_switch", {}, b, "Yes, what else could I switch?"); },
+  tohabit: function (b) { load("choose_habit", {}, b, "No more switches for now. Is there a habit I could change?"); },
+  underway: function (b) { b.disabled = true; say("Let's carry on with the switches I've already started. What's next?").catch(function () { b.disabled = false; oops(); }); },
+  habit: function (b) { when(+b.dataset.i); },
+  rechoose: function () { var o = $(".opt.on"); habit = null; $(".wrap").classList.remove("picked"); $(".when").hidden = true; $(".habit .foot span").innerHTML = ""; if (o) { o.classList.remove("on"); o.setAttribute("aria-pressed", "false"); o.focus({ preventScroll: true }); } size(); },
+  at: function (b) { at(b.dataset.at); },
+  tick: function (b) { if (busy) return; busy = true; b.disabled = true; var f = function () { busy = false; habit.done = true; finish(); };
+    (host.caps.serverTools ? callTool("log_daily_habit", { habit: habit.key }) : say("I've done this habit today: " + habit.name + ". Please tick it.")).then(f).catch(function (e) { busy = false; b.disabled = false; oops(e && e.message && e.message.length < 160 && e.message !== "timeout" ? e.message : ""); }); },
+  plan: function () { finish(); },
+  finish: function () { habit = null; finish(); }
+};
+function focusShot() { var h = $(".shot.on h1, .shot.on h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+app.addEventListener("click", function (e) { var b = e.target.closest("[data-do]"); if (b && !b.disabled && DO[b.dataset.do]) DO[b.dataset.do](b); });
+document.addEventListener("keydown", function (e) {
+  if (!now || now.view !== "path" || !$(".bar")) return;
+  if (e.key === "ArrowRight" && step < last()) DO.next(); else if (e.key === "ArrowLeft" && step > 0) DO.back();
+});
+
+/* ---------- the scene ---------- */
+/* A path through a landscape. It starts under smoke; the land turns green
+   behind you as each step is done, and the sun comes up. Drawn by hand on a
+   canvas, asleep when nobody's looking. */
+var film = (function () {
+  var cv, c, W = 0, H = 0, kind = "choose", n = 3, cam = 0, to = 0, from = 0, t0 = 0, dur = 0, raf = 0, seen = true, eye = null, cheerAt = -1e9, lastT = 0, T = 0;
+  var mix = function (a, b, k) { return a + (b - a) * k; }, cl = function (x) { return x < 0 ? 0 : x > 1 ? 1 : x; };
+  var hex = function (h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; };
+  var blend = function (a, b, k, al) { a = hex(a); b = hex(b); k = cl(k); return "rgba(" + Math.round(mix(a[0], b[0], k)) + "," + Math.round(mix(a[1], b[1], k)) + "," + Math.round(mix(a[2], b[2], k)) + "," + (al == null ? 1 : al) + ")"; };
+  var rnd = function (i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  var ease = function (k) { return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+  var spring = function (k) { k = cl(k); return k === 0 || k === 1 ? k : 1 - Math.pow(2, -9 * k) * Math.cos(k * 9); };
+  var L = { skyA: ["#c9c2b2", "#cfe6ea"], skyB: ["#e2d3bb", "#fdf3d6"], far: ["#a9a898", "#a8c8a2"], mid: ["#948f7b", "#7fb07a"], dry: "#b9ab8b", lush: "#5f9a52", dryD: "#9c8f70", lushD: "#3f7a40", path: "#efe4cb", lit: "#fff6dc", tree: ["#4f8a4a", "#3d7440", "#6ba45a"], trunk: "#6b5238", sun: "#ffd98a", smoke: "#8b8678", build: "#7d786c", buildD: "#68645a", good: "#f4ead2", goodD: "#dccfb0", roof: "#2f5d3a", win: "#ffe6a6", ink: "#22382a" };
+  var N = { skyA: ["#1b2230", "#31566a"], skyB: ["#3a3742", "#e9a978"], far: ["#2a303a", "#33565a"], mid: ["#262b30", "#2b5346"], dry: "#3a3830", lush: "#2f6340", dryD: "#2e2c26", lushD: "#214a30", path: "#8d8468", lit: "#ffe9b0", tree: ["#2f6f45", "#275c3a", "#3f8552"], trunk: "#4a3b2c", sun: "#ffc67a", smoke: "#55555c", build: "#4a4a52", buildD: "#3c3c44", good: "#d9cba6", goodD: "#b7a985", roof: "#4f8a55", win: "#ffd98a", ink: "#17241a" };
+  function S() { return Math.min(620, Math.max(230, W * .62)); }
+  function gy(x) { var s = S(); return H * .74 + Math.sin(x / s * 2.3 + .7) * H * .045 + Math.sin(x / s * 5.1) * H * .012; }
+  function set(k, stops, at) { kind = k; n = stops; cam = from = to = at || 0; attach(); size(); poke(); }
+  function attach() {
+    var el = $(".scene canvas"); if (el === cv) return;
+    if (eye) eye.disconnect();
+    cv = el; c = cv ? cv.getContext("2d") : null; W = H = 0; seen = true; eye = null;
+    if (cv && window.IntersectionObserver) { eye = new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; if (seen) poke(); }); eye.observe(cv); }
+  }
+  function size() {
+    if (!cv || !cv.isConnected) return;
+    var r = cv.parentNode.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(r.width), h = Math.round(r.height);
+    if (!w || !h || (w === W && h === H)) return;
+    W = w; H = h; cv.width = w * d; cv.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); frame(performance.now(), true);
+  }
+  function go(i, cut) { from = cam; to = i; t0 = performance.now(); dur = cut || still.matches ? 0 : 1100 + Math.min(1200, Math.abs(i - cam) * 500); if (!dur) { cam = to; } poke(); }
+  function poke() { if (!raf && cv && cv.isConnected) raf = requestAnimationFrame(loop); }
+  function loop(t) {
+    raf = 0;
+    if (!cv || !cv.isConnected || !seen || document.hidden) return;
+    var moving = dur && t - t0 < dur;
+    if (dur) { cam = moving ? mix(from, to, ease((t - t0) / dur)) : to; if (!moving) dur = 0; }
+    // Full speed on the move, a gentle 24 frames a second at rest.
+    if (moving || t - lastT > 41 || t - cheerAt < 4000) { lastT = t; frame(t); }
+    if (!still.matches || moving) raf = requestAnimationFrame(loop);
+  }
+  function hills(P, k, col, base, amp, seed) {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
+    for (var x = 0; x <= W + 12; x += 12) { var u = (x + cam * S() * k) / S(); c.lineTo(x, H * base + (Math.sin(u * 1.7 + seed) + .5 * Math.sin(u * 3.9 + seed * 2)) * H * amp); }
+    c.lineTo(W, H); c.closePath(); c.fill();
+  }
+  function tree(P, x, y, h, i) {
+    if (h < 1) return;
+    var sway = still.matches ? 0 : Math.sin(T / 1400 + i) * h * .02;
+    c.fillStyle = P.trunk; c.fillRect(x - h * .035, y - h * .4, h * .07, h * .42);
+    c.fillStyle = P.tree[i % 3];
+    if (i % 4 === 1) { for (var j = 0; j < 3; j++) { var w = h * (.3 - j * .07), b = y - h * (.28 + j * .22); c.beginPath(); c.moveTo(x - w, b); c.lineTo(x + w, b); c.lineTo(x + sway * (j + 1) * .5, b - h * .34); c.closePath(); c.fill(); } }
+    else [[0, .72, .28, 1], [-.2, .54, .2, .6], [.2, .54, .2, .6]].forEach(function (b) { c.beginPath(); c.arc(x + h * b[0] + sway * b[3], y - h * b[1], h * b[2], 0, 7); c.fill(); });
+  }
+  function turbine(x, y, h, col, i) {
+    c.strokeStyle = c.fillStyle = col; c.lineWidth = Math.max(1.5, h * .035); c.lineCap = "round";
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
+    var a = still.matches ? i : T / 1500 + i * 2;
+    for (var k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + Math.cos(a + k * 2.094) * h * .48, y - h + Math.sin(a + k * 2.094) * h * .48); c.stroke(); }
+    c.beginPath(); c.arc(x, y - h, h * .045, 0, 7); c.fill();
+  }
+  function smoke(P, x, y, s, amt) {
+    if (amt <= 0) return;
+    for (var i = 0; i < 6; i++) { var k = ((still.matches ? .4 : T / 5200) + i / 6) % 1; c.fillStyle = blend(P.smoke, P.smoke, 0, (1 - k) * .42 * amt); c.beginPath(); c.arc(x + k * s * .9 + Math.sin(k * 6 + i) * s * .06, y - k * s * .95, s * (.09 + k * .2), 0, 7); c.fill(); }
+  }
+  function box(x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y - h, w, h); }
+  /* Where they are now. */
+  function before(P, x, y, s, p) {
+    var B = P.build, D = P.buildD, k;
+    if (kind === "energy") {
+      for (k = 0; k < 2; k++) { var X = x - s * (.52 - k * .5), w = s * .2; c.fillStyle = k ? B : D; c.beginPath(); c.moveTo(X - w, y); c.quadraticCurveTo(X - w * .45, y - s * .5, X - w * .72, y - s * .86); c.lineTo(X + w * .72, y - s * .86); c.quadraticCurveTo(X + w * .45, y - s * .5, X + w, y); c.closePath(); c.fill(); smoke(P, X, y - s * .88, s * .8, 1 - p * .8); }
+    } else if (kind === "commute" || kind === "rail") {
+      box(x - s * .5, y - s * .1, s * .7, s * .18, B); c.fillStyle = B; c.beginPath(); c.moveTo(x - s * .36, y - s * .27); c.lineTo(x - s * .26, y - s * .43); c.lineTo(x + s * .02, y - s * .43); c.lineTo(x + s * .13, y - s * .27); c.closePath(); c.fill();
+      c.fillStyle = D; [-.33, .04].forEach(function (d) { c.beginPath(); c.arc(x + s * d, y - s * .08, s * .085, 0, 7); c.fill(); }); smoke(P, x - s * .52, y - s * .14, s * .5, 1 - p);
+    } else if (kind === "flights") {
+      box(x - s * .6, y, s * .75, s * .26, B); box(x - s * .1, y, s * .12, s * .72, D); box(x - s * .18, y - s * .72, s * .28, s * .14, B); smoke(P, x - s * .4, y - s * .5, s * .5, 1 - p);
+    } else if (kind === "food") {
+      // A cattle shed, its silo and two of the herd.
+      box(x - s * .62, y, s * .16, s * .66, D); c.fillStyle = D; c.beginPath(); c.arc(x - s * .54, y - s * .66, s * .08, Math.PI, 0); c.fill();
+      box(x - s * .4, y, s * .5, s * .34, B); c.fillStyle = B; c.beginPath(); c.moveTo(x - s * .45, y - s * .33); c.lineTo(x - s * .34, y - s * .5); c.lineTo(x - s * .15, y - s * .6); c.lineTo(x + s * .04, y - s * .5); c.lineTo(x + s * .15, y - s * .33); c.closePath(); c.fill(); box(x - s * .24, y, s * .18, s * .22, D);
+      [[.3, 1], [.62, .8]].forEach(function (q) { var X = x + s * q[0], z = s * q[1]; c.fillStyle = D; c.beginPath(); c.roundRect(X - z * .1, y - z * .19, z * .21, z * .11, z * .03); c.fill(); box(X - z * .08, y, z * .025, z * .1, D); box(X + z * .065, y, z * .025, z * .1, D); c.beginPath(); c.roundRect(X + z * .09, y - z * .21, z * .09, z * .07, z * .02); c.fill(); });
+      smoke(P, x - s * .1, y - s * .58, s * .55, .6 * (1 - p));
+    } else if (kind === "bank") {
+      box(x - s * .62, y, s * .84, s * .09, D); for (k = 0; k < 5; k++) box(x - s * (.54 - k * .165), y - s * .09, s * .075, s * .38, B); box(x - s * .62, y - s * .47, s * .84, s * .08, D);
+      c.fillStyle = B; c.beginPath(); c.moveTo(x - s * .66, y - s * .55); c.lineTo(x - s * .2, y - s * .8); c.lineTo(x + s * .26, y - s * .55); c.closePath(); c.fill(); smoke(P, x - s * .46, y - s * .72, s * .7, 1 - p * .8);
+    } else {
+      [[-.6, .46, .22], [-.36, .74, .2], [-.12, .56, .24]].forEach(function (b, i) { box(x + s * b[0], y, s * b[2], s * b[1], i % 2 ? B : D); }); box(x - s * .52, y - s * .46, s * .06, s * .22, D); smoke(P, x - s * .49, y - s * .7, s * .7, 1 - p * .8);
+    }
+  }
+  /* Where they're going. */
+  function arrived(P, x, y, s, p) {
+    var lit = cl(p * 3 - 2);
+    if (kind === "pension") { tree(P, x, y, s * mix(.7, 1.35, lit), 0); box(x + s * .3, y - s * .12, s * .34, s * .05, P.trunk); box(x + s * .33, y, s * .03, s * .14, P.trunk); box(x + s * .58, y, s * .03, s * .14, P.trunk); return; }
+    if (kind === "flights" || kind === "rail") {
+      box(x - s * .1, y, s * 1.1, s * .06, P.goodD); box(x + s * .66, y - s * .06, s * .3, s * .42, P.good); c.fillStyle = P.roof; c.beginPath(); c.moveTo(x + s * .58, y - s * .48); c.lineTo(x + s * .81, y - s * .68); c.lineTo(x + s * 1.04, y - s * .48); c.closePath(); c.fill();
+      c.fillStyle = P.roof; c.beginPath(); c.roundRect(x - s * .34, y - s * .36, s * .84, s * .27, s * .07); c.fill(); for (var i = 0; i < 4; i++) box(x - s * (.24 - i * .18), y - s * .2, s * .12, s * .1, blend(P.goodD, P.win, lit)); return;
+    }
+    if (kind === "energy" || kind === "habit" || kind === "end" || kind === "choose") { turbine(x + s * .85, y, s * 1.35, P.good, 1); turbine(x + s * 1.25, y, s * 1.05, P.goodD, 2); }
+    var w = kind === "bank" ? s * .86 : s * .62, h = kind === "bank" ? s * .46 : s * .4;
+    box(x - w * .2, y, w, h, P.good); c.fillStyle = P.roof; c.beginPath(); c.moveTo(x - w * .28, y - h); c.lineTo(x + w * .3, y - h - s * .28); c.lineTo(x + w * .88, y - h); c.closePath(); c.fill();
+    var glow = blend(P.goodD, P.win, lit); box(x - w * .08, y - h * .38, w * .17, h * .36, glow); box(x + w * .52, y - h * .38, w * .17, h * .36, glow); box(x + w * .2, y, w * .2, h * .64, P.roof);
+    tree(P, x - w * .45, y, s * .6 * mix(.4, 1, lit), 2);
+    if (kind === "commute") { c.strokeStyle = P.ink; c.lineWidth = Math.max(1.5, s * .025); [0, .2].forEach(function (d) { c.beginPath(); c.arc(x + w + s * (.1 + d), y - s * .09, s * .08, 0, 7); c.stroke(); }); c.beginPath(); c.moveTo(x + w + s * .1, y - s * .09); c.lineTo(x + w + s * .17, y - s * .23); c.lineTo(x + w + s * .27, y - s * .23); c.lineTo(x + w + s * .3, y - s * .09); c.stroke(); }
+    if (kind === "food") for (var g = 0; g < 5; g++) { c.fillStyle = P.tree[g % 3]; c.beginPath(); c.arc(x + w + s * (.05 + g * .13), y - s * .04, s * .06, Math.PI, 0); c.fill(); }
+  }
+  function frame(t, force) {
+    if (!c || !W) return;
+    T = t;
+    var P = root.dataset.theme === "dark" ? N : L, end = n + 1, p = kind === "choose" ? .55 : cl(cam / end), s = S(), a = W < 560 ? .4 : document.body.classList.contains("film") && document.body.classList.contains("full") ? .62 : .42, ox = cam * s - W * a, u = Math.min(H * .5, s * .62, 230);
+    var g = c.createLinearGradient(0, 0, 0, H * .8); g.addColorStop(0, blend(P.skyA[0], P.skyA[1], p)); g.addColorStop(1, blend(P.skyB[0], P.skyB[1], p)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (P === N) for (var i = 0; i < 50; i++) { c.fillStyle = "rgba(255,255,255," + (.55 * (1 - p) * rnd(i + 9)).toFixed(2) + ")"; c.fillRect(rnd(i) * W, rnd(i + 60) * H * .5, 1.6, 1.6); }
+    var sx = W * mix(.86, .78, p), sy = H * mix(.7, .24, ease(p)), sr = u * .3, sg = c.createRadialGradient(sx, sy, 0, sx, sy, sr * 5.5);
+    sg.addColorStop(0, blend(P.sun, P.sun, 0, .25 + .5 * p)); sg.addColorStop(1, blend(P.sun, P.sun, 0, 0)); c.fillStyle = sg; c.fillRect(0, 0, W, H);
+    c.fillStyle = blend(P.sun, P.lit, p, .5 + .5 * p); c.beginPath(); c.arc(sx, sy, sr, 0, 7); c.fill();
+    for (i = 0; i < 4; i++) { var cx = ((rnd(i + 3) * 1.4 * W + (still.matches ? 0 : T * .006 * (1 + i * .3)) - cam * s * .08) % (W * 1.4) + W * 1.4) % (W * 1.4) - W * .2, cy = H * (.1 + rnd(i + 20) * .22), cr = u * (.1 + rnd(i + 5) * .08); c.fillStyle = blend(P.smoke, "#ffffff", p, P === N ? .16 : .3 + .3 * p); c.beginPath(); c.ellipse(cx, cy, cr * 2.4, cr * .62, 0, 0, 7); c.ellipse(cx + cr * .5, cy - cr * .4, cr * 1.2, cr * .7, 0, 0, 7); c.fill(); }
+    hills(P, .14, blend(P.far[0], P.far[1], p), .56, .045, 1);
+    if (kind === "energy" || kind === "end") for (i = 0; i < 5; i++) { var tx = i * s * .5 + s * .6 - cam * s * .3; if (tx > -40 && tx < W + 40) turbine(tx, H * .64, u * .5 * spring(cam - i * .5), blend(P.goodD, P.good, .5, .75), i); }
+    hills(P, .34, blend(P.mid[0], P.mid[1], p), .66, .035, 3.2);
+    // The ground: green behind the traveller, dry ahead.
+    var head = kind === "choose" ? W * 2 : cam * s - ox + s * 2.2 * ease(cl((cam - end + .7) / .7));
+    g = c.createLinearGradient(head - s * .1, 0, head + s * .55, 0); g.addColorStop(0, P.lush); g.addColorStop(1, P.dry); c.fillStyle = g;
+    c.beginPath(); c.moveTo(0, H); for (var x = 0; x <= W + 8; x += 8) c.lineTo(x, gy(x + ox)); c.lineTo(W, H); c.closePath(); c.fill();
+    g = c.createLinearGradient(0, H * .78, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, P === N ? "rgba(0,0,0,.35)" : "rgba(50,40,10,.16)"); c.fillStyle = g; c.fillRect(0, H * .7, W, H * .3);
+    var green = function (wx) { return kind === "choose" ? 1 : cl((cam - wx / s + .45) / .5); };
+    // Trees grow as you pass, more of them the further you get.
+    var A = Math.floor((ox - 60) / (s * .16)), Z = Math.ceil((ox + W + 60) / (s * .16));
+    for (i = A; i <= Z; i++) {
+      var wx = (i + rnd(i) * .7) * s * .16, f = wx / s, near = Math.abs(f - Math.round(f)) < .13;
+      if (f < .42 || f > end - .4 && f < end + 1.1 || near && f < end || rnd(i + 7) > .35 + .5 * cl(f / end)) continue;
+      tree(P, wx - ox, gy(wx) - H * .004, u * (.34 + rnd(i + 31) * .34) * spring(green(wx)), Math.abs(i));
+    }
+    if (kind !== "choose" && kind !== "habit" && kind !== "end") before(P, -s * .04 - ox, gy(0) + H * .01, u * .95, p);
+    arrived(P, end * s + s * .06 - ox, gy(end * s) + H * .01, u * .9, kind === "choose" ? 1 : p);
+    // The path itself, winding towards you.
+    var py = function (X) { return gy(X) + H * .105 + Math.sin(X / s * 3.1416) * H * .035; }, wide = Math.max(9, H * .05), first = kind === "choose" ? -1e6 : -s * .1;
+    c.lineCap = c.lineJoin = "round"; c.lineWidth = wide; c.strokeStyle = blend(P.dryD, P.dryD, 0, .55); line(first, (end + .1) * s, 3); c.strokeStyle = P.path; line(first, (end + .1) * s, 0);
+    if (kind !== "choose") { c.lineWidth = wide * .34; c.strokeStyle = blend(P.lushD, P.lushD, 0, .9); if (cam > .02) line(0, cam * s, 0); }
+    c.setLineDash([2, wide * .8]); c.lineWidth = wide * .16; c.strokeStyle = blend(P.dryD, P.dryD, 0, .8); line(kind === "choose" ? -1e6 : Math.max(0, cam * s), end * s, 0); c.setLineDash([]);
+    function line(a0, b0, dy) { c.beginPath(); var st = Math.max(a0, ox - 40), en = Math.min(b0, ox + W + 40), X = st; if (en <= st) return; c.moveTo(X - ox, py(X) + dy); while (X < en) { X = Math.min(en, X + 10); c.lineTo(X - ox, py(X) + dy); } c.stroke(); }
+    // Lanterns: one for each step, lit once you've been.
+    if (kind !== "choose" && kind !== "habit" && kind !== "end") for (i = 1; i <= n; i++) {
+      var X = i * s - ox, y = py(i * s), on = spring((cam - i + .12) * 6), h = u * .42;
+      if (X < -60 || X > W + 60) continue;
+      c.strokeStyle = P === N ? "#6f6a58" : "#7d6f52"; c.lineWidth = Math.max(2, u * .018); c.beginPath(); c.moveTo(X + wide * 1.1, y - wide * .3); c.lineTo(X + wide * 1.1, y - h); c.stroke();
+      if (on > 0) { var lg = c.createRadialGradient(X + wide * 1.1, y - h, 0, X + wide * 1.1, y - h, u * .42); lg.addColorStop(0, blend(P.sun, P.sun, 0, .75 * cl(on))); lg.addColorStop(1, blend(P.sun, P.sun, 0, 0)); c.fillStyle = lg; c.fillRect(X - u, y - h - u, u * 2.4, u * 2); }
+      var r = u * .1 * (1 + .12 * (on > 0 ? Math.max(0, 1 - on) : 0)); c.fillStyle = on > 0 ? P.lushD : P.path; c.beginPath(); c.arc(X + wide * 1.1, y - h, r, 0, 7); c.fill(); c.lineWidth = Math.max(1.5, u * .014); c.strokeStyle = on > 0 ? P.lit : P.dryD; c.stroke();
+      c.fillStyle = on > 0 ? P.lit : P.dryD; c.font = "600 " + Math.round(r * 1.15) + "px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+      if (cam > i + .5) { c.strokeStyle = P.lit; c.lineWidth = r * .22; c.beginPath(); c.moveTo(X + wide * 1.1 - r * .42, y - h + r * .04); c.lineTo(X + wide * 1.1 - r * .1, y - h + r * .36); c.lineTo(X + wide * 1.1 + r * .46, y - h - r * .32); c.stroke(); } else c.fillText(String(i), X + wide * 1.1, y - h + r * .06);
+    }
+    // You.
+    if (kind !== "choose" && kind !== "end") {
+      var mx = cam * s - ox, my = py(cam * s) - wide * .9 - (still.matches ? 0 : Math.abs(Math.sin(cam * 9)) * u * .06 + Math.sin(T / 900) * u * .012), R = Math.max(15, u * .125);
+      var yg = c.createRadialGradient(mx, my, 0, mx, my, R * 2.6); yg.addColorStop(0, blend(P.lit, P.lit, 0, .8)); yg.addColorStop(1, blend(P.lit, P.lit, 0, 0)); c.fillStyle = yg; c.beginPath(); c.arc(mx, my, R * 2.6, 0, 7); c.fill();
+      c.fillStyle = P.lit; c.beginPath(); c.arc(mx, my, R, 0, 7); c.fill(); c.save(); c.translate(mx - R * .62, my - R * .62); c.scale(R * 1.24 / 24, R * 1.24 / 24); c.strokeStyle = "#22382a"; c.lineWidth = 2; c.stroke(new Path2D(ICON[kind === "rail" ? "flights" : kind] || ICON.pension)); c.restore();
+    }
+    // Birds once the air's clear, and leaves when you arrive.
+    if (p > .55 && !still.matches) for (i = 0; i < 4; i++) { var bx = ((T * .02 * (1 + i * .12) + i * 90) % (W + 200)) - 100, by = H * (.16 + i * .045) + Math.sin(T / 700 + i) * 5, fl = Math.sin(T / 170 + i * 1.7) * 3.5; c.strokeStyle = blend(P.ink, P.ink, 0, .55 * cl((p - .55) * 4)); if (P === N) c.strokeStyle = "rgba(255,240,210,.5)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(bx - 7, by - fl); c.quadraticCurveTo(bx - 3, by - 3, bx, by); c.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - fl); c.stroke(); }
+    var ck = (t - cheerAt) / 4000;
+    if (ck >= 0 && ck < 1) for (i = 0; i < 46; i++) { var q = cl(ck * 1.25 - rnd(i) * .25); if (q <= 0 || q >= 1) continue; c.save(); c.translate(W * rnd(i + 40) + Math.sin(q * 7 + i) * 24, mix(-20, H + 20, q)); c.rotate(q * 8 + i); c.globalAlpha = 1 - q * .6; c.fillStyle = [P.tree[0], P.tree[2], P.sun, P.lit][i % 4]; c.beginPath(); c.ellipse(0, 0, 7, 3.2, 0, 0, 7); c.fill(); c.restore(); }
+  }
+  document.addEventListener("visibilitychange", poke);
+  return { set: set, stops: function (k) { n = k; poke(); }, go: go, size: size, poke: poke, stop: function () { cancelAnimationFrame(raf); raf = 0; }, cheer: function () { if (!still.matches) { cheerAt = performance.now(); poke(); } } };
+})();
+
+/* ---------- hello ---------- */
+if (matchMedia("(prefers-color-scheme: dark)").matches) root.dataset.theme = "dark";
+var hello = function () { post({ method: "ui/notifications/initialized", params: {} }); size(); };
+ask("ui/initialize", { appInfo: { name: "co2-counter", title: "CO2 Counter", version: "2.0.0" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }, protocolVersion: "2026-01-26" }, 8000)
+  .then(function (r) { host.caps = r.hostCapabilities || {}; context(r.hostContext); hello(); }, hello);
+})();
+</script>
+</body>
+</html>

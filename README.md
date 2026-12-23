@@ -471,6 +471,23 @@ Until the SQL is run, the switch and the offer don't appear.
 
 ## AI connector (MCP, paid, website)
 
+### The switch screens
+
+`choose_switch` ("what would you like to switch right now?"), `show_switch_path`
+(a step-by-step film of that switch) and `choose_habit` open an interactive
+screen in assistants that support MCP Apps (Claude on web, desktop and mobile).
+Elsewhere the assistant tells the same thing in words.
+
+- The screen lives in `supabase/functions/mcp/view.html`. After changing it, run
+  `node scripts/build-mcp.cjs`, which packs it into `index.ts` between the
+  `// <view>` markers. Never edit that packed line by hand.
+- The words and figures of each path are in `index.ts` (`bankRoutes`,
+  `energyRoutes` and so on). Bank fees, deposit protection and Ofgem amounts were
+  checked in December 2026: recheck them now and then.
+- To release: paste `index.ts` into the `mcp` function in Supabase and deploy
+  ("Enforce JWT verification" stays off), then refresh the connector's tools in
+  Claude.
+
 **It's a switching assistant first.** Each switch or request (a greener
 bank, a new supplier or green tariff, a pension fund, a landlord or bill
 payer, an MP) is a tracked case in `switch_cases`: `start_switch` opens one

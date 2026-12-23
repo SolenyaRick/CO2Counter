@@ -6710,10 +6710,26 @@
     const bank = byKey(D.BANKS, b.bank), pension = byKey(D.PENSION_PROVIDERS, b.pensionProvider);
     const act = (n) => acts.find((a) => a.n === n) || {};
     const modes = D.COMMUTE_MODES.map((m) => ({ key: m.key, label: m.label, kg_per_km: m.factor }));
+    // What each greener bank would cut for the money they keep, and what one
+    // plant-based day a week would cut, against the heaviest food they eat.
+    const greenBanks = links("banking").map((o) => {
+      const g = D.BANKS.find((x) => x.label === o.name);
+      return g && bank && b.amount > 0 ? { ...o, kg: Math.max(0, Math.round(b.amount * (bank.factor - g.factor))) } : o;
+    });
+    const meal = (k) => (byKey(D.MEAL_OPTIONS, k) || {}).factor || 0, eaten = mealCounts(survey);
+    const heavy = ["beef", "lamb", "pork", "chicken", "fish"].find((k) => eaten[k] > 0);
     return {
+      food_swap: heavy ? { from: heavy, kg_per_day_a_week: Math.round((meal(heavy) - meal("vegan")) * D.WEEKS_PER_YEAR * Math.min(1, eaten[heavy])) } : null,
+      // Flights short enough to go by train instead, and what that would cut.
+      flights_by_train: (() => {
+        const near = (survey.flights || []).filter((f) => { const km = flightKm(f.from, f.to); return km > 0 && km <= A.TRAIN_SWAP_MAX_KM; });
+        const by = near.reduce((t, f) => t + Math.max(0, flightKg(f) - flightKm(f.from, f.to) * travelFactor("train") * legs(f)), 0);
+        return { trips: near.length, kg: Math.round(by) };
+      })(),
+      habit_options: everydayHabits().slice(0, 8).map((x) => ({ key: x.key, name: x.o.name, area: DH_AREA[x.n] || "", kg: Math.round((x.kg || 0) * 100) / 100 })),
       switches: {
         bank: { current: bank ? { key: bank.key, name: bank.label, rating: (bankRating(bank) || {}).label || "" } : null, savings_gbp: Math.round(b.amount || 0), done: !!act(1).done, save_kg: kg("banking"), why: fact("banking"),
-          how: "The free Current Account Switch Service moves everything (balance, direct debits, salary) in 7 working days, guaranteed. Open the new account and choose 'switch' when asked.", options: links("banking") },
+          how: "The free Current Account Switch Service moves everything (balance, direct debits, salary) in 7 working days, guaranteed. Open the new account and choose 'switch' when asked.", options: greenBanks },
         pension: { current: pension ? { key: pension.key, name: pension.label, t_co2e_per_million_gbp: pension.tPerMillion } : null, pot_gbp: Math.round(b.pensionPot || 0),
           how: "Ask your pension provider (or your employer's scheme) to move to its climate-focused or ethical fund, often a form online. Or transfer the pot to a greener provider.",
           greener: D.PENSION_PROVIDERS.slice().sort((x, y) => x.tPerMillion - y.tPerMillion).slice(0, 4).map((x) => ({ key: x.key, name: x.label, t_co2e_per_million_gbp: x.tPerMillion })) },
@@ -6783,11 +6799,11 @@
       "<li><b>ChatGPT</b>: Settings → Apps &amp; Connectors → Advanced, turn on developer mode, then create a connector with your link and no authentication.</li>" +
       "<li><b>Claude Code</b>: " + code("claude mcp add --transport http co2-counter " + (link || "YOUR-LINK")) + "</li>" +
       "<li><b>Cursor and others</b>: add an MCP server of type HTTP (streamable) with your link.</li></ol>" +
-      '<p class="xs muted">Then just say <i>"What\'s my next Act?"</i>: it suggests one thing at a time and asks yes or no, and does it if you say yes. In Claude you can also pick <i>Do my next Act</i> from CO2 Counter in the + menu. Or ask things like <i>"Help me write to my MP about buses"</i> or <i>"What\'s the best way for me to get to work?"</i></p>' +
+      '<p class="xs muted">Then just say <i>"What could I switch?"</i>. It asks one question, shows you how that switch will go step by step, and helps you start it if you say yes. In Claude you can also pick <i>Switch something</i> from CO2 Counter in the + menu. Or ask things like <i>"Help me write to my MP about buses"</i> or <i>"What\'s the best way for me to get to work?"</i></p>' +
       "</details>"
     );
   }
-  const CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("Using CO2 Counter, what's my next Act? Ask me one yes-or-no question at a time.");
+  const CLAUDE_START = "https://claude.ai/new?q=" + encodeURIComponent("Using CO2 Counter, ask me what I'd like to switch right now, then show me how it'll go.");
   // My Habits (website only): the AI connector as a switch. On makes your
   // private link (and shows it once, with how to add it); off removes it.
   // The same state and actions as the Account card.
