@@ -2073,7 +2073,7 @@
   const pathDepth = (p) => (ROOT_TABS.includes(p) ? 1 : 2);
   const onPhoneScreen = () => window.matchMedia("(max-width: 640px)").matches;
   const reducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "Actions", "/check-in": "Actions", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/inputs": "Inputs", "/analytics": "Analytics" };
+  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "Actions", "/check-in": "Actions", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/green-tariff": "Green tariff", "/inputs": "Inputs", "/analytics": "Analytics" };
   function navMeta(path) {
     const parts = path.split("/").filter(Boolean);
     let title = NAV_TITLES[path] || "", parent = null;
@@ -6610,7 +6610,7 @@
     if (!hours.length) return null;
     // Corrected hours are what their clock says, so they no longer follow GMT.
     const same = known && JSON.stringify(known.hours) === JSON.stringify(hours);
-    return { id: c.id || "own", name: known ? known.name : "your tariff", ev: !!(known && known.ev), gmt: !!(same && known.gmt), check: !!(same && known.check), hours };
+    return { id: c.id || "own", name: known ? known.name : "your tariff", gmt: !!(same && known.gmt), check: !!(same && known.check), hours };
   }
   const minsOf = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
   function inCheap(c, d) {
@@ -6712,7 +6712,7 @@
           (m.avg <= 60 ? "Clean all day" : k >= 0.05 ? Math.round(k * 100) + "% cleaner than average" : k <= -0.05 ? Math.round(-k * 100) + "% more CO₂ than average" : "About average for CO₂") + "</span></span>";
       };
       const row = (ic, name, run, cheap, note) => run ? '<li><span class="gt-ic" aria-hidden="true">' + ic + '</span><div class="min0"><span class="gt-n">' + name + '</span><b class="display gt-w">' + whenText(run) + "</b>" + chip(run, cheap) + (note ? '<p class="xs muted">' + note + "</p>" : "") + "</div></li>" : "";
-      const ev = c.ev || (survey && hasEv(survey));
+      const ev = !!survey && hasEv(survey);
       const overnight = !c.live && !m.washCheap;
       // On now: until the end of this run of cheap half hours.
       let onNow = "";
@@ -6735,7 +6735,7 @@
     const lead = clean ? "Clean all day " + where : flat ? "About the same all day " + where : "Best time: " + (ukDay(best.from) === ukDay(new Date()) ? "today, " : "tomorrow, ") + ukTime(best.from) + " to " + ukTime(best.to);
     const text = (c && c.live ? (d.region ? "Octopus's live prices didn't load, so this is just the cleanest time. " : "Add your area to use Octopus's live prices. ") : "") + (clean ? "Lots of wind, solar or nuclear on the grid, so there's no need to wait."
       : flat ? "No need to plan around it. Run things when it suits you."
-      : "About " + Math.round(cut * 100) + "% cleaner than the daytime average " + where + ". A good time for the washing machine, dishwasher or charging a car.");
+      : "About " + Math.round(cut * 100) + "% cleaner than the daytime average " + where + ". A good time for the washing machine" + (survey && hasEv(survey) ? ", dishwasher or charging your car." : " or dishwasher."));
     // One bar per half hour, the best three hours picked out.
     const max = Math.max(...list.map((s) => s.g), 1);
     const bars = clean || flat ? "" : '<div class="grid-bars" aria-hidden="true">' + list.map((s) => '<i class="' + (s.from >= best.from && s.to <= best.to ? "on" : "") + '" style="height:' + Math.max(8, (s.g / max) * 100).toFixed(0) + '%"></i>').join("") + '</div><div class="grid-x xs muted" aria-hidden="true"><span>Now</span><span>Lower is cleaner</span><span>+24h</span></div>';
@@ -9637,8 +9637,9 @@
     const P = D.ENERGY_PRICES, e = survey.energy || {}, kwh = Math.round(12 * (e.electricityKwh || 0)), gas = Math.round(12 * (e.gasKwh || 0));
     const std = kwh * D.ELECTRICITY_FACTOR, green = kwh * D.GREEN_ELECTRICITY_FACTOR;
     if (!kwh) return "";
+    const see = "\nSee it as a short animation (no account needed):\n" + greenLink(askRegion(), kwh, gas) + "\n";
     const carbon = "• Electricity's carbon footprint: " + kgFmt(std) + " kg CO₂e now, " + kgFmt(green) + " kg on a green tariff (" + Math.round((1 - green / std) * 100) + "% less)\n";
-    if (ukDay(new Date()) > P.to) return "For our home, over a year:\n" + carbon;
+    if (ukDay(new Date()) > P.to) return "For our home, over a year:\n" + carbon + see;
     const cost = ([u, s, gu, gs]) => (u * kwh + s * 365 + (gas ? gu * gas + gs * 365 : 0)) / 100;
     const month = (x) => Math.round(Math.abs(x) / 12), more = (x) => (month(x) < 1 ? "about the same" : "about " + tcMoney(month(x)) + " a month " + (x > 0 ? "more" : "less"));
     const reg = P.regions[askRegion()], what = gas ? "Gas and electricity" : "Electricity";
@@ -9649,7 +9650,7 @@
       price = "• " + what + ": " + (lo >= 0 && month(hi) >= 1 && month(lo) !== month(hi) ? "about " + tcMoney(month(lo)) + " to " + tcMoney(month(hi)) + " a month more on a green tariff, depending on the area" : more(hi) + " on a green tariff") + "\n";
     }
     return "For our home, over a year" + (reg ? " (" + reg.name + ")" : "") + ":\n" + price + carbon +
-      "That compares Ofgem's price cap with Good Energy's tariff, " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ". Your deal may be different, so check a quote and any exit fee first.\n";
+      "That compares Ofgem's price cap with Good Energy's tariff, " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ". Your deal may be different, so check a quote and any exit fee first.\n" + see;
   }
   const askRegion = () => tariffSaved().region || (lsGet(KEY_GRID_AREA, "") && grid.key === lsGet(KEY_GRID_AREA, "") && grid.data && grid.data.region) || 0;
   // Offers to swap the range for their own area's prices.
@@ -9758,7 +9759,7 @@
   const tariffSave = (o) => lsSet(KEY_TARIFF, { ...tariffSaved(), ...o });
   const tcMoney = (n) => "£" + Math.round(n).toLocaleString("en-GB");
   function tariffSums(st) {
-    const P = D.ENERGY_PRICES, reg = P.regions[st.region], e = survey.energy || {};
+    const P = D.ENERGY_PRICES, reg = P.regions[st.region], e = st.use || (survey && survey.energy) || {};
     const own = Math.round(12 * (e.electricityKwh || 0)), kwh = own || P.typicalKwh.electricity, gas = own ? Math.round(12 * (e.gasKwh || 0)) : 0;
     const hh = own ? Math.max(1, e.household || 1) : 1;
     const co2 = { std: (kwh * D.ELECTRICITY_FACTOR) / hh, green: (kwh * D.GREEN_ELECTRICITY_FACTOR) / hh };
@@ -9834,6 +9835,32 @@
           '<div class="chip-row"><button type="submit" class="btn btn-green btn-sm">Compare with this</button>' + (s.bill ? '<button type="button" class="btn btn-outline btn-sm" data-action="tariff-cap">I\'m not on a fixed deal</button>' : "") + "</div></form></details>") +
           '<p class="xs muted mt-2">Sources: <a href="' + P.capUrl + '" target="_blank" rel="noopener">Ofgem</a> and <a href="' + P.green.url + '" target="_blank" rel="noopener">Good Energy</a>, checked 23 December 2026. Not the whole market: compare quotes before you switch.</p>'
         : "")
+    );
+  }
+  // The animation on its own page, for whoever gets the switch request: the
+  // home's yearly use and region are in the link, after the #, so they're
+  // never sent to us. #/green-tariff?r=3&e=2400&g=9600
+  const greenLink = (r, e, g) => PRODUCTION_URL + "#/green-tariff?" + (r ? "r=" + r + "&" : "") + "e=" + e + (g ? "&g=" + g : "");
+  function renderGreenTariff() {
+    const q = new URLSearchParams(location.hash.split("?")[1] || ""), P = D.ENERGY_PRICES;
+    const num = (k, max) => Math.max(0, Math.min(max, Math.round(Number(q.get(k)) || 0)));
+    const e = num("e", 60000) || P.typicalKwh.electricity, gas = num("e", 60000) ? num("g", 200000) : P.typicalKwh.gas, region = num("r", 14);
+    const s = tariffSums({ region: region || 1, use: { electricityKwh: e / 12, gasKwh: gas / 12, household: 1 } }), known = !!region;
+    if (!known) { s.cost = null; }
+    const pct = Math.round((1 - s.co2.green / s.co2.std) * 100), month = s.cost ? Math.abs(s.diff) / 12 : 0;
+    const meter = (id, label, a, b, f, colour) => { const max = Math.max(a, b, 1e-9); return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + f(a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>'; };
+    setTimeout(tariffPlay, 60);
+    return (
+      '<div class="container narrow act-page"><section class="sheet-panel tc still" id="tariff-card" aria-labelledby="tc-h"><h1 id="tc-h" class="display tc-title">What a green tariff would change</h1>' +
+      '<p class="sm">For one home, over a year' + (known ? ", in " + esc(s.reg.name) : "") + ".</p>" +
+      '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" +
+      '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">Standard</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
+      '<div class="tc-ms">' + (s.cost ? meter("cost", gas ? "Gas and electricity" : "Electricity", s.cost.std, s.cost.green, tcMoney, "var(--clay)") : "") + meter("co2", "Electricity CO₂e", s.co2.std, s.co2.green, (v) => kgFmt(v) + " kg", "var(--em-600)") + "</div>" +
+      '<p class="tc-v display">' + (!s.cost ? "" : month < 1 ? "About the same price, " : "About " + tcMoney(month) + " a month " + (s.diff > 0 ? "more" : "less") + ", ") + pct + "% less CO₂e from electricity</p>" +
+      (known || !s.live ? "" : '<label class="xs fw-700 tc-reg" for="gt-reg">See the price where the home is<select class="input" id="gt-reg"><option value="">Choose a region…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select></label>") +
+      '<ul class="tc-notes xs">' + (s.cost ? "<li>Standard: Ofgem's price cap, the most a supplier can charge on a standard tariff. Green: " + esc(P.green.tariff) + ".</li><li>Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit. They can change every three months.</li>" : "") +
+      "<li>For " + e.toLocaleString("en-GB") + " kWh of electricity" + (gas ? " and " + gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year. Compare quotes, and check for an exit fee, before you switch. The power never goes off.</li></ul>" +
+      '<div class="chip-row mt-3"><a class="btn btn-green" href="/greener-switches/">How to switch ' + icon("arrowRight") + '</a><a class="btn btn-outline" href="#/">What\'s CO2 Counter?</a></div></section></div>'
     );
   }
   let tcObs = null, tcTimer = 0;
@@ -14015,6 +14042,7 @@
     else if (path === "/check-in" || path === "/habits" || path === "/habits/level") html = renderHabitsPage();
     else if (parts[0] === "acts" && parts[1]) html = renderActPage(parts[1]);
     else if (path === "/confirm/energy") html = renderConfirmEnergy();
+    else if (path === "/green-tariff") html = renderGreenTariff();
     else if (path === "/friends") html = member ? renderFriends() : renderLocked();
     else if (path === "/account") html = member ? renderAccount() : renderLocked();
     else html = notFound(false);
@@ -16045,6 +16073,12 @@
     }
   });
 
+  document.addEventListener("change", (e) => {
+    if (e.target.id !== "gt-reg" || !e.target.value) return;
+    const q = new URLSearchParams(location.hash.split("?")[1] || "");
+    q.set("r", e.target.value);
+    location.replace("#/green-tariff?" + q);
+  });
   // Choosing a tariff fills in its cheap hours.
   document.addEventListener("change", (e) => {
     if (e.target.id !== "grid-tariff") return;

@@ -10725,3 +10725,6 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
   .grid-bars.gt i.on::before, .gt-key .k-on { background: #c4e57d; }
 }
 .gt-now { padding: 8px 12px; border-radius: 12px; background: #f3dfa6; color: #4a3a0c; justify-self: start; }
+.tc-title { font-size: clamp(24px, 6vw, 32px); line-height: 1.15; }
+.tc-reg { display: grid; gap: 6px; margin-top: 14px; max-width: 420px; }
+.tc-reg .input { min-height: 46px; font-size: 16px; }

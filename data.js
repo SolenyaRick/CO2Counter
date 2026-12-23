@@ -2102,13 +2102,13 @@
   const CHEAP_TARIFFS = [
     { id: "agile", name: "Agile Octopus", live: "AGILE-24-10-01" },
     { id: "cosy", name: "Cosy Octopus", hours: [["04:00", "07:00"], ["13:00", "16:00"], ["22:00", "00:00"]] },
-    { id: "iog", name: "Intelligent Octopus Go", ev: true, hours: [["23:30", "05:30"]] },
-    { id: "go", name: "Octopus Go", ev: true, hours: [["00:30", "05:30"]] },
-    { id: "eon", name: "E.ON Next Drive", ev: true, hours: [["00:00", "06:00"]] },
-    { id: "edf", name: "EDF GoElectric", ev: true, hours: [["23:00", "06:00"]] },
-    { id: "bg", name: "British Gas EV Power", ev: true, hours: [["00:00", "05:00"]] },
-    { id: "ge", name: "Good Energy EV Charge", ev: true, hours: [["00:00", "05:00"]] },
-    { id: "eco", name: "Ecotricity EcoFixed EV", ev: true, gmt: true, hours: [["00:00", "05:00"]] },
+    { id: "iog", name: "Intelligent Octopus Go", hours: [["23:30", "05:30"]] },
+    { id: "go", name: "Octopus Go", hours: [["00:30", "05:30"]] },
+    { id: "eon", name: "E.ON Next Drive", hours: [["00:00", "06:00"]] },
+    { id: "edf", name: "EDF GoElectric", hours: [["23:00", "06:00"]] },
+    { id: "bg", name: "British Gas EV Power", hours: [["00:00", "05:00"]] },
+    { id: "ge", name: "Good Energy EV Charge", hours: [["00:00", "05:00"]] },
+    { id: "eco", name: "Ecotricity EcoFixed EV", gmt: true, hours: [["00:00", "05:00"]] },
     { id: "e7", name: "Economy 7", gmt: true, check: true, hours: [["00:00", "07:00"]] },
   ];
 

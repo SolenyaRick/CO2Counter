@@ -190,6 +190,13 @@ const htmlFor = (text: string, button?: { label: string; href: string }) =>
   '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#222">' +
   text.split(/\n{2,}/).map((p) => "<p>" + escHtml(p).replace(/\n/g, "<br>") + "</p>").join("") +
   (button ? '<p><a href="' + escHtml(button.href) + '" style="display:inline-block;padding:10px 18px;background:#3F5B3A;color:#ffffff;text-decoration:none;border-radius:8px">' + escHtml(button.label) + "</a></p>" : "") + "</div>";
+// Where a message links to the green tariff animation, the email shows a moving
+// picture that opens it.
+const withGreenPicture = (html: string) => {
+  const esc = SITE.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  return html.replace(new RegExp("(?:See it as a short animation \\(no account needed\\):<br>)?(" + esc + "#/green-tariff\\?[a-z0-9=&;]+)"), (_m, url) =>
+    '<a href="' + url + '" style="color:#3F5B3A;font-weight:bold"><img src="' + SITE + 'icons/green-switch.gif" width="480" alt="Animation: a standard tariff\'s smoking chimneys turn into wind turbines on a green tariff" style="display:block;width:100%;max-width:480px;height:auto;border:0;border-radius:12px;margin-bottom:8px">See the full animation with our figures (no account needed)</a>');
+};
 async function sendEmail(mail: Record<string, unknown>, name = "") {
   if (!env("RESEND_API_KEY")) throw new ToolError("Sending isn't switched on yet. They can send it from CO2 Counter's My Habits page instead.");
   const res = await fetch("https://api.resend.com/emails", {
@@ -527,7 +534,8 @@ async function tariffView(s: any, args: any) {
     // For an email to whoever pays the bills: the whole home, in plain lines.
     email_lines: "For our home, over a year (" + reg.name + "):\n" + (cost ? "• " + (gas ? "Gas and electricity" : "Electricity") + ": £" + gb(cost.standard) + " on " + (bill ? "our current deal" : "a standard tariff") + ", £" + gb(cost.green) + " on a green one (" + (month < 1 ? "about the same" : "about £" + gb(month) + " a month " + (diff > 0 ? "more" : "less")) + ")\n" : "") +
       "• Electricity's carbon footprint: " + gb(kwh * KG_KWH.standard) + " kg CO₂e now, " + gb(kwh * KG_KWH.green) + " kg on a green tariff (" + pct + "% less)" +
-      (cost ? "\nThat compares " + (bill ? "what we pay now" : "Ofgem's price cap") + " with Good Energy's tariff, " + (ukDay() < P.from ? "from 1 January 2027" : "until 31 March 2027") + ". Your deal may be different, so check a quote and any exit fee first." : ""),
+      (cost ? "\nThat compares " + (bill ? "what we pay now" : "Ofgem's price cap") + " with Good Energy's tariff, " + (ukDay() < P.from ? "from 1 January 2027" : "until 31 March 2027") + ". Your deal may be different, so check a quote and any exit fee first." : "") +
+      "\n\nSee it as a short animation (no account needed):\n" + SITE + "#/green-tariff?r=" + id + "&e=" + kwh + (gas ? "&g=" + gas : ""),
     notes: cost ? [
       ...(already ? [known + "'s electricity is already 100% renewable, so you may be there."] : []),
       ...(pay && cost && (cost.standard < year(reg.cap) * 0.5 || cost.standard > year(reg.cap) * 1.5) ? ["What you pay is quite different from what your energy use would usually cost, so check both."] : []),
@@ -843,7 +851,7 @@ async function callTool(w: Who, name: string, args: any) {
     const subject = first + ": could we switch to renewable electricity?";
     const footer = "\n\n--\nSent with CO2 Counter (" + SITE + ") on behalf of " + who + ". Replies go straight to them.";
     if (args.send !== true) {
-      return { preview: true, to, subject, email: message + "\n\nOnce we've switched, please tap this link to let " + who + " know (no account needed):\n[a private link]" + footer,
+      return { preview: true, to, subject, ...(message.includes("#/green-tariff?") ? { picture: "The animation link shows as a moving picture (chimneys turning into wind turbines) that opens it. Tell them." } : {}), email: message + "\n\nOnce we've switched, please tap this link to let " + who + " know (no account needed):\n[a private link]" + footer,
         next: "Show them this exactly as it will be sent. Only call again with send: true once they say to send it." };
     }
     if (!w.email) throw new ToolError("Their account has no email address for replies. They can send it from CO2 Counter instead.");
@@ -858,10 +866,10 @@ async function callTool(w: Who, name: string, args: any) {
     }
     const link = SITE + "#/confirm/energy?t=" + token;
     const text = message + "\n\nOnce we've switched, please tap this link to let " + who + " know (no account needed):\n" + link + footer;
-    const html = htmlFor(message + "\n\nOnce we've switched, tap the button to let " + who + " know. No account needed.", { label: "Yes, we've switched", href: link }) +
+    const html = withGreenPicture(htmlFor(message + "\n\nOnce we've switched, tap the button to let " + who + " know. No account needed.", { label: "Yes, we've switched", href: link })) +
       '<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777">' + escHtml(footer.replace(/^\s*--\s*/, "")) + "</p>";
     await sendEmail({ to: [to], reply_to: w.email, subject, text, html }, who);
-    await sendCopy(w.email, to, subject, message + footer, htmlFor(message + footer));
+    await sendCopy(w.email, to, subject, message + footer, withGreenPicture(htmlFor(message + footer)));
     await db("letters_sent", { method: "POST", body: JSON.stringify({ user_id: w.user_id, kind: "energy" }) });
     const tracked = await caseSent(w, "bill_payer", pre, { title: "Ask " + to + " to switch to renewable electricity", provider: to, to, subject });
     return { sent: true, to, note: "Act 2 completes when they tap the link to confirm they've switched.", ...(tracked || {}) };
