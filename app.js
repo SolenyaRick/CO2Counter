@@ -2272,7 +2272,7 @@
         const big = biggest && biggest.i === i && kg > 0;
         return (
           '<li style="--c:' + CAT_TILE(st.key) + ";--w:" + Math.max(2, share) + '%"><button type="button" class="upd-row" data-action="quick-edit" data-step="' + i + '" aria-label="Change ' + esc(STEP_TAB[st.key]) + ", " + kgFmt(kg) + ' kg a year">' +
-          '<span class="upd-ic' + (st.key === "energy" || st.key === "pets" ? " light" : "") + '" aria-hidden="true">' + svgPath(SW_ICONS[icKey[st.key]] || "", 20) + "</span>" +
+          '<span class="upd-ic" aria-hidden="true">' + svgPath(SW_ICONS[icKey[st.key]] || "", 20) + "</span>" +
           '<span class="upd-main"><span class="upd-name">' + esc(STEP_TAB[st.key]) + (big ? '<span class="upd-big">Biggest</span>' : "") + "</span>" +
           '<span class="upd-sum">' + esc(lines[0] || "Not answered") + (lines[1] ? " · " + esc(lines[1]) : "") + "</span>" +
           '<span class="upd-bar" aria-hidden="true"><i></i></span></span>' +
@@ -3667,10 +3667,10 @@
   // The values live in style.css (--cat-*), validated for colour-blind
   // separation in light and dark; these hex copies are the light values,
   // for SVG attributes and anything drawn outside the page's CSS.
-  const CAT_COLOR = { meals: "#24622C", banking: "#793876", energy: "#CE9A0E", pets: "#C478A2", flights: "#C55B20", commute: "#346DA8", water: "#41A9CB" };
-  const CAT_VAR = (k) => "var(--cat-" + k + ", " + (CAT_COLOR[k] || "#24622C") + ")";
+  const CAT_COLOR = { meals: "#9cc65a", banking: "#8a7f6a", energy: "#d9a441", pets: "#c9b48e", flights: "#c97b4a", commute: "#7a9e66", water: "#6fa5a1" };
+  const CAT_VAR = (k) => "var(--e-" + k + ", " + (CAT_COLOR[k] || "#7a9e66") + ")";
   // Tiles that carry a white icon take energy's deeper step, so the icon reads.
-  const CAT_TILE = (k) => (k === "energy" ? "var(--cat-energy-deep)" : CAT_VAR(k));
+  const CAT_TILE = (k) => "var(--d-" + (CAT_COLOR[k] ? k : "meals") + ")";
   const CAT_SHORT = { meals: "Meals", banking: "Money", energy: "Home", pets: "Pets", flights: "Flights", commute: "Commute", water: "Water" };
 
   // On the example page, category links start the survey instead.
@@ -7087,7 +7087,7 @@
     // Seven ring segments with small gaps, starting at the top.
     const R = 94, C = 120, gap = 5;
     const pt = (deg) => { const r = ((deg - 90) * Math.PI) / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)]; };
-    const COL = { done: "#E8C88A", wait: "#7FA3AE", todo: "transparent" };
+    const COL = { done: "#E8C88A", wait: "#6FA5A1", todo: "transparent" };
     const segs = acts.map((a, i) => {
       const a0 = i * (360 / 7) + gap / 2, a1 = (i + 1) * (360 / 7) - gap / 2;
       const [x0, y0] = pt(a0), [x1, y1] = pt(a1), [tx, ty] = pt((i + 0.5) * (360 / 7));
@@ -7120,7 +7120,7 @@
     const party = false
       ? (() => {
           const top = fresh.slice().sort((x, y) => (y.n <= 4 ? 1 : 0) - (x.n <= 4 ? 1 : 0))[0];
-          const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#3F5B3A", "#B8653D", "#7FA3AE", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
+          const conf = Array.from({ length: 22 }, (_, k) => '<i style="left:' + ((k * 37) % 100) + "%;--d:" + ((k % 9) * 0.06).toFixed(2) + "s;--x:" + (((k * 29) % 60) - 30) + "px;--r:" + ((k * 53) % 360) + "deg;background:" + ["#E8C88A", "#3F5B3A", "#B8653D", "#6FA5A1", "#D9A441", "#6F4E63"][k % 6] + '"></i>').join("");
           const others = fresh.filter((a) => a !== top).map((a) => HB_BADGE[a.n]);
           const after = acts.find((a) => !a.done && !a.pending);
           return (
@@ -9744,7 +9744,6 @@
     '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || "") + '><path d="' + d + '"></path></svg>';
   const leafMark = (size) =>
     '<svg width="' + size + '" height="' + size + '" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 80C22 44 46 20 82 18c0 38-24 62-60 62Z" fill="#EFE9DC"></path><rect x="36" y="40" width="7" height="22" rx="3.5" fill="#3F5B3A"></rect><rect x="46" y="47" width="7" height="15" rx="3.5" fill="#3F5B3A"></rect><rect x="56" y="54" width="7" height="8" rx="3.5" fill="#D9A441"></rect></svg>';
-  const TONES = { leaf: ["#3F5B3A", "#F6F1E6"], amber: ["#E8C88A", "#2E2A22"], plum: ["#6F4E63", "#F6F1E6"], sky: ["#7FA3AE", "#14262B"] };
   const domainOf = (u) => u.replace(/^https?:\/\//, "").split("/")[0].replace(/^www\./, "");
   const fmtKg = (n) => (n < 10 && n > 0 ? (Math.round(n * 100) / 100).toString() : kgFmt(n));
 
@@ -9857,7 +9856,7 @@
             : { beforeLabel: "Typical UK day", before: ukDay, afterLabel: "Vegan", after: day("vegan") };
     const times = (a, b) => { const r = a / b; return r >= 1.95 ? Math.round(r) + " times" : r >= 1.15 ? r.toFixed(1) + " times" : "about the same as"; };
     return [
-      { key: "banking", short: "Bank", effort: "One-off · about 7 working days", ex: 22, save: saving("banking"), verb: "Switch to", independent: true, panel: "#3F5B3A", panelInk: "#F6F1E6", dropInk: "#E8C88A",
+      { key: "banking", short: "Bank", effort: "One-off · about 7 working days", ex: 22, save: saving("banking"), verb: "Switch to", independent: true, panel: "var(--d-banking)", panelInk: "#FFFCF5", dropInk: "#FFFCF5",
         done: bankDone,
         doneTitle: further > 0.5 ? "You've switched. Go a bit further?" : "You're with the greenest bank",
         fact: bankDone
@@ -9866,7 +9865,7 @@
           : "Banks lend out the money you keep with them. The free Current Account Switch Service moves your account in 7 working days, guaranteed, direct debits and all.",
         vsTitle: "£" + kgFmt(amount) + " for a year, kg CO₂e financed", beforeLabel: before.label.replace(/^The /, ""), before: amount * before.factor,
         afterLabel: (bankDone ? "Yours: " : "") + bankAfter.label.replace(/^The /, ""), after: amount * bankAfter.factor },
-      { key: "energy", short: "Energy", effort: "One-off · a few minutes", ex: 8, save: saving("energy"), verb: "Switch to", panel: "#D9A441", panelInk: "#2E2A22", dropInk: "#2B4128",
+      { key: "energy", short: "Energy", effort: "One-off · a few minutes", ex: 8, save: saving("energy"), verb: "Switch to", panel: "var(--d-energy)", panelInk: "#FFFCF5", dropInk: "#FFFCF5",
         done: energyDone,
         doneTitle: "You're on a green tariff",
         askHtml: base.mine && asksBillPayer(s) ? '<p class="sm mt-3">Someone else chooses your supplier, so your switch is asking them.</p>' + habitsBtn("Ask them from Actions") : "",
@@ -9876,7 +9875,7 @@
           ? "You're already on a renewable tariff, which cuts your electricity emissions by {{green_cut}}. Going further means using less: heating, insulation and, in time, a heat pump."
           : "A renewable tariff can cut electricity emissions by {{green_cut}}, with no new equipment, and your power never cuts out during the switch.",
         vsTitle: (base.mine ? "Your" : "Typical") + " electricity for a year, kg CO₂e", beforeLabel: "Standard", before: elecKwh * D.ELECTRICITY_FACTOR, afterLabel: energyDone ? "Yours: green tariff" : "Green tariff", after: elecKwh * D.GREEN_ELECTRICITY_FACTOR },
-      { key: "meals", short: "Food", effort: "Ongoing · a weekly habit", ex: 84, save: saving("meals"), verb: "Explore", panel: "#6E8B5E", panelInk: "#F6F1E6", dropInk: "#F6F1E6",
+      { key: "meals", short: "Food", effort: "Ongoing · a weekly habit", ex: 84, save: saving("meals"), verb: "Explore", panel: "var(--d-meals)", panelInk: "#FFFCF5", dropInk: "#FFFCF5",
         done: foodDone,
         doneTitle: diet === "vegan" ? "You eat plant-based. Go a bit further?" : "You're vegetarian. Go a bit further?",
         fact: foodDone
@@ -9887,7 +9886,7 @@
             ? food.what + " emits " + times(food.before, food.after) + " a vegan day" + (base.mine ? ", and it's your highest-carbon day of food" : "") + ". A veg box or a recipe app makes the swap the easy option."
             : "Swapping a few meat days for plant-based ones is the biggest food change. A veg box or a recipe app makes it the easy option.",
         vsTitle: "A day of food, kg CO₂e", beforeLabel: food.beforeLabel, before: food.before, afterLabel: food.afterLabel, after: food.after },
-      { key: "commute", short: "Commute", effort: "Ongoing · a day a week", ex: 70, save: saving("commute"), verb: "Visit", panel: "#7FA3AE", panelInk: "#14262B", dropInk: "#14262B",
+      { key: "commute", short: "Commute", effort: "Ongoing · a day a week", ex: 70, save: saving("commute"), verb: "Visit", panel: "var(--d-commute)", panelInk: "#FFFCF5", dropInk: "#FFFCF5",
         done: commuteDone,
         doneTitle: noCommute ? "No commute to switch" : allActive ? "You already walk or cycle" : "Your commute is green",
         why: base.mine ? cmWhy : "",
@@ -9900,7 +9899,7 @@
           : "Your commute repeats over 200 times a year. Swapping car days for the train or a bike, or going electric through a salary-sacrifice scheme, adds up fast.",
         vsTitle: (base.mine ? "Your " : "A ") + (Math.round(dist * 10) / 10) + " km commute, one day, kg CO₂e", beforeLabel: "Petrol car", before: dist * 2 * petrol,
         afterLabel: commuteDone && !noCommute && allActive ? "Yours: walk or cycle" : "Train", after: commuteDone && !noCommute && allActive ? 0 : dist * 2 * train },
-      { key: "flights", short: "Flights", effort: "When you travel · per trip", ex: 59, save: saving("flights"), verb: "Plan with", panel: "#B8653D", panelInk: "#FFF7EE", dropInk: "#FFF7EE",
+      { key: "flights", short: "Flights", effort: "When you travel · per trip", ex: 59, save: saving("flights"), verb: "Plan with", panel: "var(--d-flights)", panelInk: "#FFFCF5", dropInk: "#FFFCF5",
         done: flightsDone,
         doneTitle: myFlights.length ? "No flights in the last year" : "No flights to switch",
         why: base.mine && clearsOn ? "Not yet: " + recentFlights.length + (recentFlights.length === 1 ? " flight" : " flights") + " in the last 12 months. This half clears on " +
@@ -9936,14 +9935,14 @@
     return [
       {
         key: "mobilise", short: "Your MP", title: mpDone ? "You've written to your MP" : "Write to your MP", effort: "One-off · one letter", ex: 32, ey: 52,
-        panel: "#6F4E63", panelInk: "#F6F1E6", done: mpDone, big: "650", bigLabel: "MPs vote on the UK's climate laws",
+        panel: "var(--d-pets)", panelInk: "#FFFCF5", done: mpDone, big: "650", bigLabel: "MPs vote on the UK's climate laws",
         fact: "Your switches cut your own footprint. The rules everyone lives by cut everyone's, and MPs make them. A letter in your own words is one of the most direct ways to show that climate matters to voters where you live.",
         action: mpDone ? "" : currentUser ? habitsBtn("Write to your MP in Actions") : '<a class="btn btn-green mt-4" href="#/acts/mobilise">Write to your MP ' + icon("arrowRight") + "</a>",
         page: "#/acts/mobilise", status: mpDone ? "Done" : info && ticked.mpSent ? "Waiting for our copy" : "Not yet",
       },
       {
         key: "motivate", short: "Friends", title: motDone ? "Seven people are in" : "Bring seven people with you", effort: "One-off · a few messages", ex: 46, ey: 72,
-        panel: "#2B4128", panelInk: "#F6F1E6", done: motDone,
+        panel: "var(--d-flights)", panelInk: "#FFFCF5", done: motDone,
         big: "~" + (Math.round((typicalSave * 7) / 100) / 10).toString() + " t", bigLabel: "a year if seven people each made a typical person's switches",
         fact: "Change spreads through the people we know. When people you invite take the survey and make their own switches, their cuts add up on your Act 7 page." +
           (info && info.cut != null ? " So far, the people you invited have cut " + kgFmt(info.cut) + " kg a year between them." : ""),
@@ -10039,7 +10038,7 @@
       "<p>Start top left: big saving, little effort.</p></div>" +
       '<div class="sw-plot"><span class="sw-ytitle">Kg saved a year ↑</span><div class="sw-area"><div class="sw-quick"></div><div class="sw-vmid"></div><div class="sw-hmid"></div>' +
       ticks.map((f) => '<div class="sw-tick' + (f ? "" : " zero") + '" style="bottom:' + f * 100 + '%"><span class="tnum">' + kgFmt(maxSave * f) + "</span></div>").join("") +
-      '<span class="sw-q" style="left:12px;top:12px;color:#2B4128">★ Quick wins</span><span class="sw-q" style="right:4px;top:calc(50% - 26px)">Big, but a habit</span>' +
+      '<span class="sw-q sw-q-win" style="left:12px;top:12px">★ Quick wins</span><span class="sw-q" style="right:4px;top:calc(50% - 26px)">Big, but a habit</span>' +
       '<span class="sw-q" style="left:12px;top:calc(50% + 10px)">Easy extras</span><span class="sw-q" style="right:4px;top:calc(50% + 10px)">Slow burners</span>' +
       bubbles + '</div><div class="sw-xaxis"><span>Once, in minutes</span><i></i><b>More effort →</b><i></i><span>Every day, a habit</span></div></div>' +
       '<ul class="sw-legend">' + areas.map((a) => '<li><a href="/greener-switches/" data-action="jump-switch" data-cat="' + a.key + '"><span class="sw-leg-dot" style="background:' + a.panel + ";color:" + a.panelInk + '">' + svgPath(SW_ICONS[a.key], 16) + '</span><span class="display">' + a.short + '</span><span class="tnum sw-leg-kg">−' + kgFmt(a.save) + ' kg</span><span class="sw-leg-when">' + a.effort.split(" · ")[1] + "</span></a></li>").join("") +
@@ -10060,10 +10059,9 @@
           '<h2 class="display">' + esc(a.title) + "</h2><p class=\"sw-fact\">" + esc(a.done ? a.fact : a.key === "commute" && a.why ? a.why : firstSentence(a.fact)) + "</p>" + (a.askHtml || "") + (a.links.length && !a.askHtml ? '<div class="sw-offers">' +
           a.links
             .map((l) => {
-              const tone = TONES[l.tone] || TONES.leaf;
               const name = l.label === "The Man in Seat 61" ? "Seat 61" : l.label.replace(/^The /, "");
               return (
-                '<a class="sw-offer" ' + linkAttrs(a.key, l, "switches") + '><span class="sw-offer-head"><span class="display sw-mono" style="background:' + tone[0] + ";color:" + tone[1] + '">' + esc(monogramText(l.label)) + "</span>" +
+                '<a class="sw-offer" ' + linkAttrs(a.key, l, "switches") + '><span class="sw-offer-head"><span class="display sw-mono" style="background:' + a.panel + ";color:" + a.panelInk + '">' + esc(monogramText(l.label)) + "</span>" +
                 '<span class="min0"><span class="display sw-offer-name">' + esc(l.label) + "</span><span class=\"sw-domain\">" + esc(domainOf(l.url)) + "</span></span>" +
                 (l.ref ? '<span class="tag affiliate-tag ml-auto">Affiliate</span>' : "") + "</span>" +
                 '<span class="sw-tags">' + (l.tags || []).map((t) => "<span>" + esc(t) + "</span>").join("") + "</span>" +
@@ -10184,8 +10182,8 @@
     const resultHref = mine ? "#/results" : "#/example";
     const factors = [
       ["DESNZ", "UK greenhouse gas conversion factors", "#3F5B3A", "#F6F1E6"], ["Defra", "UK carbon footprint and food data", "#8FA58A", "#1F2D1C"],
-      ["ONS", "UK household statistics", "#7FA3AE", "#14262B"], ["Ofgem", "Typical home energy use", "#D9A441", "#2E2A22"],
-      ["DfT", "Travel statistics", "#B8653D", "#FFF7EE"], ["Food", "Peer-reviewed food research", "#6F4E63", "#F6F1E6"],
+      ["ONS", "UK household statistics", "#6FA5A1", "#17241A"], ["Ofgem", "Typical home energy use", "#D9A441", "#2E2A22"],
+      ["DfT", "Travel statistics", "#C97B4A", "#17241A"], ["Food", "Peer-reviewed food research", "#8A7F6A", "#17241A"],
     ].map(([tag, what, bg, ink], i) => ({ tag, what, bg, ink, left: 317 + i * 62, x: 345 + i * 62 }));
     const dots = [
       ...answers.flatMap((a, i) => [0, 1].map((j) => ({ path: "M260 " + a.y + "C350 " + a.y + " 340 300 425 300", s: 9, c: "#3F5B3A", dur: 2.6, delay: -(i * 0.43 + j * 1.3) }))),
@@ -10207,7 +10205,7 @@
     ];
     const principles = [
       ["Climate first", "We recommend what cuts the most carbon, even when there's nothing in it for us.", "rgba(63,91,58,.14)", "#3F5B3A", "M5 19c0-8 5-13 14-14 0 9-5 14-14 14ZM5 19l7-7"],
-      ["Free options too", "Free guides like The Man in Seat 61 and Fork Ranger sit alongside paid services.", "rgba(127,163,174,.22)", "#3E6672", "M4 6h16M4 12h16M4 18h10"],
+      ["Free options too", "Free guides like The Man in Seat 61 and Fork Ranger sit alongside paid services.", "rgba(111,165,161,.22)", "#2F5C58", "M4 6h16M4 12h16M4 18h10"],
       ["Figures stay ours", "No partner can change or sponsor the numbers in your results.", "rgba(217,164,65,.22)", "#8A5F12", "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z"],
       ["Money stays clean", "Banks are picked from the league table, whether or not a link pays us. Pension suggestions are never affiliate links.", "rgba(184,101,61,.18)", "#8C4A2A", "M3 10l9-6 9 6M5 10v8M19 10v8M9.5 10v8M14.5 10v8M3 20h18"],
     ];
@@ -12200,7 +12198,7 @@
     const LINKS = [
       ["Retake survey", "#/", "M20 11A8 8 0 1 0 18 16.5M20 5v6h-6", "#3F5B3A", "#F6F1E6"],
       ["View results", "#/results", HB_CHART, "rgba(63,91,58,.12)", "#3F5B3A"],
-      ["Friends", "#/friends", SW_ICONS.motivate, "rgba(127,163,174,.22)", "#2E5560"],
+      ["Friends", "#/friends", SW_ICONS.motivate, "rgba(111,165,161,.22)", "#2F5C58"],
       ["Actions", "#/habits", "M5 12.5l4.5 4.5L19 7.5", "rgba(217,164,65,.22)", "#8A5F12"],
     ];
     const quick =
