@@ -9849,6 +9849,11 @@
     );
   }
 
+  // Results come from the energy on their bills, so doing one of these only
+  // shows there once the bills drop. Says so, with the way to update them.
+  const billNote = (text, more) =>
+    '<div class="bill-note"><p><b>' + text + "</b> " + (more || "Your footprint uses the gas and electricity on your bills, so update those when they drop.") + '</p><button type="button" class="btn btn-outline btn-sm" data-action="update-step" data-step="' + Math.max(0, STEPS.findIndex((x) => x.key === "energy")) + '">Update my energy use</button></div>';
+
   // ---------- Use less, smartly: a small picture for each ----------
   // Each plays once as it comes into view, from "before" to "after", and
   // again when tapped. Then it stays still.
@@ -9882,11 +9887,13 @@
       row("shower", "Five-minute showers", "Three minutes less means about 24 litres less hot water.", "shower") +
       row("standby", "Off at the wall", "TVs, consoles and chargers use power while they wait.", "standby") +
       row("led", "Switch to LED bulbs", "The same light for about a quarter of the power, or less.", "") +
-      '</ul><p class="sm red" id="ul-msg" role="status"></p><a class="btn btn-green ul-go" href="#/habits" data-action="close-and-go">See my daily habits ' + icon("arrowRight") + "</a>" +
+      '</ul><p class="sm red" id="ul-msg" role="status"></p><a class="btn btn-green ul-go" href="#/habits" data-action="close-and-go">See my daily habits ' + icon("arrowRight") + "</a>" + billNote("Habits have their own score, and won't change your results by themselves.") +
       '<div class="sf-list">' + fold("How we worked this out", '<ul class="tc-notes"><li>' + ["heating", "wash30", "shower", "standby"].map((k) => habitSaving(k)).filter((x) => x.kg > 0).map((x) => esc(x.how)).join("</li><li>") + "</li><li>Over a year: heating mostly in the colder months, four washes a week, and a shower and standby every day.</li></ul>") + "</div>";
   }
 
   // ---------- Insulate: see the heat stay in ----------
+  const KEY_HOME_FIXES = "co2_home_fixes"; // what they've done, on this device
+  const homeFixes = () => { const x = lsGet(KEY_HOME_FIXES, []); return Array.isArray(x) ? x.filter((k) => D.HOME_FIXES.some((f) => f.key === k)) : []; };
   function insulateSheet() {
     const e = survey.energy || {}, hh = Math.max(1, e.household || 1), tenth = (12 * (e.gasKwh || 0) * D.GAS_FACTOR * 0.1) / hh;
     const heat = (cls, d) => '<path class="hs-heat ' + cls + '" d="' + d + '"/>';
@@ -9898,10 +9905,11 @@
       '<rect x="236" y="168" width="62" height="46" rx="3" fill="#cfe3e6" stroke="#fffcf5" stroke-width="6"/><path d="M267 168v46" stroke="#fffcf5" stroke-width="4"/><rect x="346" y="176" width="46" height="80" fill="#2f5d3a"/><circle cx="384" cy="218" r="3.500" fill="#ffd98a"/>' +
       '<g class="hs-fit draughts"><rect x="233" y="165" width="68" height="52" rx="4"/><path d="M346 256v-80h46v80"/></g>' +
       heat("loft", "M270 74q-10-13 0-26t0-26M320 48q-10-13 0-26t0-20M370 74q-10-13 0-26t0-26") + heat("walls", "M184 160q-13-10-26 0t-26 0M184 226q-13-10-26 0t-26 0M456 160q13-10 26 0t26 0M456 206q13-10 26 0t26 0") + heat("draughts", "M224 180q-10-7-20 0t-20 0M405 236q10-7 20 0t20 0") + "</g></svg>";
-    return '<section class="sheet-panel hs-card" id="hs-card"><div class="hs-stage" data-fit="">' + scene + '<span class="hs-chip"><b class="display tnum" data-n="0">£0</b> a year kept in</span></div>' +
+    return '<section class="sheet-panel hs-card" id="hs-card"><div class="hs-stage" data-fit="">' + scene + '<span class="hs-chip">Up to <b class="display tnum" data-n="0">£0</b> a year</span></div><p class="hs-ask display">Tick any you\'ve done</p>' +
       '<ul class="hs-list">' + D.HOME_FIXES.map((f, i) =>
-        '<li><button type="button" class="hs-fix" data-action="hs-fit" data-k="' + f.key + '" aria-pressed="false"><span class="hs-n display">' + (i + 1) + '</span><span class="min0"><b class="display">' + f.name + "</b><span>" + f.what + '</span><span class="hs-tags"><em>Saves about £' + f.save + " a year</em> · about £" + f.cost.toLocaleString("en-GB") + " " + f.costNote + ". " + f.who + ".</span></span><span class=\"hs-tick\" aria-hidden=\"true\">" + icon("check") + "</span></button></li>").join("") + "</ul>" +
+        '<li><button type="button" class="hs-fix" data-action="hs-fit" data-k="' + f.key + '" aria-pressed="' + homeFixes().includes(f.key) + '"><span class="hs-n display">' + (i + 1) + '</span><span class="min0"><b class="display">' + f.name + "</b><span>" + f.what + '</span><span class="hs-tags"><em>Saves about £' + f.save + " a year</em> · about £" + f.cost.toLocaleString("en-GB") + " " + f.costNote + ". " + f.who + ".</span></span><span class=\"hs-tick\" aria-hidden=\"true\">" + icon("check") + "</span></button></li>").join("") + "</ul>" +
       (tenth >= 5 ? '<p class="sm hs-you">For you, every tenth off your gas is about <b>' + kgFmt(tenth) + " kg CO₂e a year</b>.</p>" : "") +
+      billNote("Ticks are for you to keep track, and won't change your results.") +
       '<div class="sf-list">' + fold("Before you start", '<ul class="tc-notes"><li>Don\'t block air bricks, extractor fans, trickle vents or a boiler\'s flue: your home needs fresh air.</li><li>Fix any damp first, and get cavity walls checked. They don\'t suit every home, such as ones that get heavy driving rain.</li><li>If money\'s tight, ask your energy supplier or council about insulation grants.</li></ul>') +
       fold("How we worked this out", '<ul class="tc-notes"><li>Energy Saving Trust figures for a typical gas-heated three-bed semi with none of it done yet, at July 2026 fuel prices. Yours will differ, and doing them together can save a little less than the sum.</li></ul>') + "</div></section>";
   }
@@ -9926,7 +9934,7 @@
       '<div class="tc-ms">' + tcMeter("co2", hh > 1 ? "Your share of heating CO₂e" : "Heating CO₂e, a year", a, b, "var(--em-600)") + "</div>" +
       '<p class="tc-v display">' + Math.round((1 - b / a) * 100) + "% less CO₂e, about " + kgFmt(a - b) + " kg a year</p>" +
       '<p class="sm">' + (own ? "" : "For a typical gas-heated home, as there's no gas in your answers. ") + (live ? "Running it costs about " + (Math.abs(d) < 5 ? "the same as your boiler" : tcMoney(Math.abs(d)) + " a month " + (d < 0 ? "less" : "more")) + " at January's prices, once you've no gas supply to pay for." : "Running costs are similar to a boiler's on many tariffs.") + "</p>" +
-      '<a class="btn btn-green tc-open" href="https://www.gov.uk/apply-boiler-upgrade-scheme" target="_blank" rel="noopener">Check the £7,500 grant ' + icon("link") + "</a>" +
+      '<a class="btn btn-green tc-open" href="https://www.gov.uk/apply-boiler-upgrade-scheme" target="_blank" rel="noopener">Check the £7,500 grant ' + icon("link") + "</a>" + (own ? billNote("Got one fitted? This one does change your results.", "Put in your new use: your gas falls, often to 0, and your electricity goes up a bit.") : "") +
       '<div class="sf-list">' + fold("When to do it", '<ul class="tc-notes"><li>Plan it before your boiler breaks, so you\'re not choosing in a hurry.</li><li>Draughts and loft insulation first: a home that holds its heat needs a smaller pump.</li><li>The £7,500 is for England and Wales. Scotland has its own grant and loan, through Home Energy Scotland.</li><li>If you rent, this one\'s for your landlord.</li></ul>') +
       fold("How we worked this out", '<ul class="tc-notes"><li>' + (own ? "Your home's " : "A typical home's ") + Math.round(gas).toLocaleString("en-GB") + " kWh of gas a year, treated as all for heat and hot water. A boiler turns about 90% of it into heat.</li><li>2.8 units of heat for each unit of electricity is the middle result from 742 heat pumps in British homes (Energy Systems Catapult).</li><li>" + (e.greenTariff ? "On your green tariff." : "On today's UK grid. On a green tariff it would be about " + Math.round((1 - (elec * D.GREEN_ELECTRICITY_FACTOR) / hh / a) * 100) + "% less.") + "</li>" + (live ? "<li>Costs use Ofgem's January 2027 price cap" + (reg ? " for " + esc(reg.name) : ", averaged across Britain") + ".</li>" : "") + "</ul>") + "</div></section>";
   }
@@ -9940,8 +9948,10 @@
     const pics = [...modalRoot.querySelectorAll(".mv")], hs = document.getElementById("hs-card"), still = reducedMotion() || !("IntersectionObserver" in window);
     if (hs) {
       const all = D.HOME_FIXES.map((f) => f.key);
-      if (still) all.forEach((k) => hsFit(k, true, true));
-      else all.forEach((k, i) => hsTimers.push(setTimeout(() => hsFit(k, true), 1300 + i * 1300)));
+      // Done some already: their home as it is. Otherwise, what all three do.
+      if (homeFixes().length) hsShow(homeFixes(), true);
+      else if (still) hsShow(all, true);
+      else all.forEach((k, i) => hsTimers.push(setTimeout(() => hsShow(all.slice(0, i + 1)), 1300 + i * 1300)));
     }
     if (still) return pics.forEach((p) => p.classList.add("go"));
     if (!pics.length) return;
@@ -9952,13 +9962,11 @@
     }), { threshold: 0.7 });
     pics.forEach((p) => mvObs.observe(p));
   }
-  function hsFit(k, on, now) {
-    const card = document.getElementById("hs-card"), stage = card && card.querySelector(".hs-stage"), b = card && card.querySelector('.hs-fix[data-k="' + k + '"]');
+  // Draws the house with these fitted, and counts up what they could save.
+  function hsShow(keys, now) {
+    const card = document.getElementById("hs-card"), stage = card && card.querySelector(".hs-stage"), set = new Set(keys);
     if (!stage) return;
-    const set = new Set(stage.dataset.fit.split(" ").filter(Boolean));
-    if (on) set.add(k); else set.delete(k);
-    stage.dataset.fit = [...set].join(" ");
-    b.setAttribute("aria-pressed", on);
+    stage.dataset.fit = keys.join(" ");
     const el = stage.querySelector(".hs-chip b"), to = D.HOME_FIXES.filter((f) => set.has(f.key)).reduce((s, f) => s + f.save, 0), from = Number(el.dataset.n) || 0, id = (el._run = (el._run || 0) + 1), t0 = performance.now();
     const put = (v) => { el.dataset.n = v; el.textContent = "£" + Math.round(v); };
     if (now || reducedMotion()) return put(to);
@@ -10101,7 +10109,7 @@
     if (e.greenTariff) return html;
     if (asksBillPayer(survey)) return html + panel("Next: ask whoever chooses your supplier", energyAskBox());
     return html + '<section class="sheet-panel gt-next"><h3 class="display">Ready to switch?</h3><p class="sm">Get a quote, sign up, and your new supplier does the rest in about 5 working days. The power never goes off.</p>' + linkChips("energy", 0, "popup") +
-      '<button type="button" class="btn btn-outline btn-sm mt-3" data-action="tariff-already">' + icon("check") + "I've switched</button></section>";
+      '<button type="button" class="btn btn-outline btn-sm mt-3" data-action="tariff-already">' + icon("check") + "I've switched</button><p class=\"xs muted mt-2\">This one updates your results straight away.</p></section>";
   }
 
   // Cheese and dairy: kilo for kilo against meat, what dropping cheese, milk
@@ -14758,7 +14766,15 @@
     "tariff-open": () => openTariffSheet(),
     "tariff-back": () => { Object.assign(ui, { tariffEdit: false, tariffMsg: "" }); paintTariff("#tc-h"); },
     "mv-play": (el) => { el.classList.add("rw"); el.classList.remove("go"); setTimeout(() => { el.classList.remove("rw"); el.classList.add("go"); }, 450); },
-    "hs-fit": (el) => { hsTimers.forEach(clearTimeout); hsTimers = []; hsFit(el.dataset.k, el.getAttribute("aria-pressed") !== "true"); },
+    "hs-fit": (el) => {
+      hsTimers.forEach(clearTimeout);
+      hsTimers = [];
+      const on = el.getAttribute("aria-pressed") !== "true", k = el.dataset.k, done = homeFixes().filter((x) => x !== k).concat(on ? k : []);
+      lsSet(KEY_HOME_FIXES, done);
+      el.setAttribute("aria-pressed", on);
+      haptic("success");
+      hsShow(done.length ? done : D.HOME_FIXES.map((f) => f.key));
+    },
     // Adds or takes off one daily habit, where they are.
     "habit-add": (el) => {
       const k = el.dataset.k, was = lsGet(KEY_DH_SETUP, null) || {}, picks = (was.picks || []).slice(), on = picks.includes(k), msg = document.getElementById("ul-msg");

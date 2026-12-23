@@ -750,3 +750,6 @@ thing to do next (`tariffCard`, `useLessSheet`, `insulateSheet`,
 `heatPumpSheet` in `app.js`). Insulation costs and savings are `HOME_FIXES`, and
 the heat pump's efficiency is `HEAT_PUMP`, in `data.js`, with their sources.
 Recheck the insulation figures and the heat pump grant once a year.
+
+Only answers change results. A tick or a habit that doesn't change an answer must
+say so (`billNote`), with a way to update the answer that would.

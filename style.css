@@ -10857,3 +10857,8 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 }
 .hp-warm, .hp-boiler, .hp-pump, .hp-air, .hp-caps span, .tc-dirty, .tc-clean, .tc-sun { will-change: opacity, transform; }
 .hp-b { will-change: transform, opacity; }
+.bill-note { display: grid; gap: 10px; justify-items: start; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: rgba(63, 91, 58, 0.09); font-size: 14px; line-height: 1.5; }
+.bill-note b { display: block; }
+.hs-ask { margin-top: 16px; font-size: 17px; font-weight: 600; }
+.hs-ask + .hs-list { margin-top: 8px; }
+@media (prefers-color-scheme: dark) { .bill-note { background: rgba(196, 229, 125, 0.09); } }
