@@ -58,7 +58,8 @@ untouched.
 Survey answers are saved to Supabase (`survey_responses`, one JSON row per
 user) and cached in the browser's localStorage (`ecoimpact_*` keys), so they
 follow you between devices. Habits, streaks, goals and monthly snapshots stay on the
-device, as they did in the Base44 version. Existing Prototype 1 accounts
+device, as they did in the Base44 version. So do the guess, the plan, the goal
+for the year, the weekly step, Today's Five and the tracks. Existing Prototype 1 accounts
 sign in unchanged; only their survey starts fresh.
 
 ## Files
@@ -69,6 +70,8 @@ sign in unchanged; only their survey starts fresh.
   Results are shown per year (12× Base44's monthly figures); the energy and
   water questions still ask for monthly amounts, as bills show them.
 - `app.js`: calculations, hash routing, rendering, and Supabase auth and sync.
+- `footprint.js`: the footprint itself, a print in sand drawn with WebGL (see
+  "The footprint, your plan and Today's Five").
 - `style.css`: styles (neutral greys with an emerald accent, matching
   Base44).
 - `vendor/supabase.js`: the Supabase client.
@@ -753,3 +756,33 @@ Recheck the insulation figures and the heat pump grant once a year.
 
 Only answers change results. A tick or a habit that doesn't change an answer must
 say so (`billNote`), with a way to update the answer that would.
+
+## The footprint, your plan and Today's Five
+
+**The footprint.** `footprint.js` draws five toes (meals, commute, flights, home
+with water and pets, money) and a sole, with areas that follow the tonnes and a
+ring on a toe for every half tonne. There is one live print for the whole site:
+pages are redrawn from scratch, so `mountFootprint()` puts it back into the new
+page's `[data-fp]` slot after each `render()`, and `fpView()` says what it shows
+there. It forms in the survey (toe by toe, as each step is reached), sits beside
+the total on Results, and shrinks inside today's outline on Actions. Without
+WebGL the same shapes are drawn as SVG. Colours are the `--fp-*` tokens in
+`style.css`. `build-pages.cjs` leaves it out of the snapshots.
+
+**Guess first.** A skippable question before the survey, compared with the
+answer on Results. Shown once, to people who haven't answered anything.
+
+**Your plan.** Acts 1 to 4 can be ticked in and out at the top of Actions. The
+plan sets the order there, the next step and "Your plan" on Results, and the
+goal for the year is measured against it.
+
+**One small step a week.** `WEEK_STEPS` in `app.js`: a new one each Monday,
+matched to the survey answers (`on`).
+
+**Today's Five.** `#/five`, and a section on Actions. Five questions a day, the
+same for everyone (seeded by the date). Every figure comes from `data.js` through
+`fiveItems()`, so a change on the Inputs page carries through; a pair in
+`FIVE_PAIRS` that a new figure turns round is left out by itself.
+
+**Tracks.** `TRACKS` in `app.js`: animals for the everyday things, beside the
+badges for the acts.

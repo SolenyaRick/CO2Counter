@@ -55,7 +55,12 @@ function serve() {
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await page.waitForTimeout(4500);
-    const snapshot = await page.evaluate(() => document.getElementById("app").innerHTML);
+    // The live footprint is drawn by the app, to the size of the screen: leave
+    // its slot empty in the snapshot.
+    const snapshot = await page.evaluate(() => {
+      document.querySelectorAll("#app .fp").forEach((el) => el.remove());
+      return document.getElementById("app").innerHTML;
+    });
     if (!snapshot || snapshot.length < 500) throw new Error("Empty snapshot for " + pg.route);
     const url = `${SITE}/${pg.dir}/`;
     let html = template

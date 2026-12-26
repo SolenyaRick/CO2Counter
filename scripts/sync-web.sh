@@ -9,7 +9,7 @@ set -e
 cd "$(dirname "$0")/.."
 rm -rf www
 mkdir -p www
-cp index.html app.js data.js airports.js places.js style.css manifest.json www/
+cp index.html app.js footprint.js data.js airports.js places.js style.css manifest.json www/
 cp -r about greener-switches how-we-calculate budget example privacy terms www/
 cp -r vendor www/vendor
 cp -r icons www/icons
