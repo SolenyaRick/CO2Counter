@@ -5147,13 +5147,14 @@
   // with the same light. `shapes` are SVG, drawn black; `over` sits on top.
   let sandN = 0;
   const sandPic = (box, shapes, over, soft) => {
-    const id = "sand-" + ++sandN;
-    return '<svg class="sand-pic" viewBox="0 0 ' + box[0] + " " + box[1] + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><filter id="' + id + '" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+    // The shape always fits whole; the sand runs on past it to fill the card.
+    const id = "sand-" + ++sandN, X = box[0], Y = box[1], region = 'x="' + -X * 0.9 + '" y="' + -Y * 0.5 + '" width="' + X * 2.8 + '" height="' + Y * 2 + '"';
+    return '<svg class="sand-pic" viewBox="0 0 ' + box[0] + " " + box[1] + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><filter id="' + id + '" filterUnits="userSpaceOnUse" ' + region + ' color-interpolation-filters="sRGB">' +
       '<feTurbulence type="fractalNoise" baseFrequency="0.02 0.024" numOctaves="4" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 .5 0 0 0" result="g"/>' +
       '<feGaussianBlur in="SourceAlpha" stdDeviation="' + (soft || 4) + '" result="b"/><feComposite in="g" in2="b" operator="arithmetic" k1="0" k2=".13" k3="' + (soft ? "-.36" : "-.5") + '" k4=".62" result="h"/>' +
       '<feDiffuseLighting in="h" surfaceScale="17" diffuseConstant="1.13" class="sand-light" result="l"><feDistantLight azimuth="228" elevation="62"/></feDiffuseLighting>' +
       '<feFlood class="sand-flood" result="f"/><feComposite in="l" in2="f" operator="arithmetic" k1="0" k2=".56" k3=".44" k4="0"/></filter></defs>' +
-      '<g filter="url(#' + id + ')"><rect width="' + box[0] + '" height="' + box[1] + '" fill="none"/>' + shapes + "</g>" + (over || "") + "</svg>";
+      '<g filter="url(#' + id + ')"><rect ' + region + ' fill="none"/>' + shapes + "</g>" + (over || "") + "</svg>";
   };
   // A whole foot in one colour, in a 100 by 170 box.
   let footPath = "";
