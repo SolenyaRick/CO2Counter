@@ -1789,7 +1789,7 @@
       '<section class="glass picture-it pi-wrap pi-v2" id="picture-it" aria-labelledby="pi-h">' + piDefsSvg() +
       '<div class="pi-head"><div class="min0"><h2 id="pi-h" class="card-title">Picture it</h2><p class="sm muted">Your footprint now, and after the 7 Acts</p></div>' +
       '<div class="pi-acts"><button type="button" class="pi-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Watch it shrink</button>' +
-      '<button type="button" class="icon-btn pi-share" data-action="pi-share" aria-label="Share your before and after">' + icon("share") + "</button></div></div>" +
+      (SHARE_ALSO.beforeAfter ? '<button type="button" class="icon-btn pi-share" data-action="pi-share" aria-label="Share your before and after">' + icon("share") + "</button>" : "") + "</div></div>" +
       '<div class="pi-tabs" role="tablist" aria-label="Compare with">' + PI_REAL.map(tab).join("") +       piViews().filter((x) => x.mascot).map(tab).join("") + "</div>" +
       '<div class="pi-panel" role="tabpanel" aria-label="' + esc(v.short) + '">' + piPanel(v, ba) + "</div></section>"
     );
@@ -5237,49 +5237,69 @@
     ][top];
   }
 
-  // The print as a picture to share: drawn on this device, nothing uploaded.
-  async function openPrintCard() {
-    if (!survey || !survey.completedAt || !fpStage) return;
-    const fp = footprint(survey), t = toesOf(fp), W = 1080, H = 1350, DISP = "'Bricolage Grotesque', system-ui, sans-serif", BODY = "Karla, system-ui, sans-serif";
+  // ---------- the footprint as a picture ----------
+  // Drawn on this device, nothing uploaded. Fixed colours, so it looks the
+  // same whatever theme the phone is in; the toes are in FP_PARTS order.
+  const FP_PIC = {
+    light: { sand: "#e9dfc9", shade: "#8f7a56", light: "#fffaf0", line: "#4a3f2c", sole: "#4f6e49", deep: "#34502f", toes: ["#94c04e", "#6f9a5a", "#c4713d", "#d79d33", "#6b5a3c"], ink: "#2e2a22", soft: "#5c5140", halo: "rgba(255,250,240,.92)" },
+    dark: { sand: "#3d3628", shade: "#14110b", light: "#8d7f63", line: "#e8dcc2", sole: "#5d8055", deep: "#3d5a37", toes: ["#b5da6c", "#8fb07a", "#d0804e", "#d9a441", "#a8977a"], ink: "#f1ede4", soft: "#cfc6b2", halo: "rgba(23,19,12,.72)" },
+  };
+  // Yours against a typical UK resident, like for like: money has no UK
+  // average, so neither total counts it.
+  function ukSideBySide() {
+    const fp = footprint(survey), uk = footprint(D.UK_TYPICAL_SURVEY), c = ukComparison(fp);
+    const missing = blankParts(survey).filter((k) => k !== "banking" && !(categoryYearly(k, survey) > 0.5)).map((k) => (k === "meals" ? "meals" : "travel")).join(" and ");
+    // From the figures as they're shown, so the sum works.
+    const gap = Math.abs(Math.round(c.mine / 100) - Math.round(c.uk / 100)) / 10;
+    return { mine: c.mine / 1000, uk: c.uk / 1000, ukToes: toesOf(uk),
+      line: missing ? "My " + missing + " still to add" : c.pct < 5 ? "About the same as average" : gap.toFixed(1) + " t " + (c.above ? "above" : "below") + " average" };
+  }
+  async function drawPrint(fmt, mode, vs) {
+    const fp = footprint(survey), t = toesOf(fp), W = 1080, story = fmt === "story", H = story ? 1920 : 1350, T = FP_PIC[mode], cmp = vs ? ukSideBySide() : null;
     try { await document.fonts.load("600 80px 'Bricolage Grotesque'"); await document.fonts.load("600 40px Karla"); } catch (e) {}
-    const ord = window.CO2_PRINT.bySize(t), c = fpStage.picture(W, H, { x: 120, y: 470, w: W - 240, h: 640 }, t, ord), x = c.getContext("2d"), ink = cssVar("--fg"), soft = cssVar("--muted-fg");
-    x.fillStyle = ink;
-    x.font = "600 " + 168 + "px " + DISP;
-    x.fillText((fp.totalYearly / 1000).toFixed(1), 80, 250);
-    const w = x.measureText((fp.totalYearly / 1000).toFixed(1)).width;
-    x.font = "600 40px " + BODY;
-    x.fillText("tonnes of CO₂e a year", 80 + w + 24, 246);
-    x.fillStyle = soft;
-    x.fillText("My carbon footprint", 80, 104);
-    x.fillStyle = ink;
-    x.font = "600 60px " + DISP;
-    x.fillText(fpKind(t, survey)[0], 80, 350);
-    ord.forEach((i, col) => {
-      const p = FP_PARTS[i], X = 80 + (col * (W - 160)) / 5;
-      x.fillStyle = cssVar("--fp-" + p.k);
-      x.fillRect(X, 1166, (W - 160) / 5 - 16, 8);
-      x.fillStyle = soft;
-      x.font = "600 30px " + BODY;
-      x.fillText(CAT_SHORT[p.k], X, 1216);
-      x.fillStyle = ink;
-      x.font = "600 40px " + DISP;
-      x.fillText(fpTonnes(t[i]), X, 1262);
+    if (!fpStage) fpStage = window.CO2_PRINT.stage({ theme: fpTheme });
+    // A story keeps clear of the app's own buttons at the top and bottom.
+    const top = story ? 190 : 0, end = H - (story ? 220 : 0), X = 80, R = W - 160;
+    const ord = window.CO2_PRINT.bySize(t), y0 = top + (cmp ? 490 : 440), y1 = end - (cmp ? 344 : 240);
+    const c = fpStage.picture(W, H, t, { box: { x: 120, y: y0, w: W - 240, h: y1 - y0 }, order: ord, theme: T, total: cmp ? cmp.mine : undefined, over: cmp ? { t: cmp.ukToes, total: cmp.uk, line: T.ink, halo: T.halo } : null });
+    const x = c.getContext("2d"), say = (s, a, b, size, col, disp, o) => dhsText(x, s, a, b, size, 600, disp ? DHS_DISP : DHS_BODY, col, o);
+    if (cmp) {
+      say("My carbon footprint and the UK average", X, top + 104, 38, T.soft);
+      const half = R / 2;
+      [[cmp.mine, "Mine"], [cmp.uk, "UK average"]].forEach(([v, name], i) => {
+        const at = X + i * half, w = say(v.toFixed(1), at, top + 248, 150, T.ink, true);
+        say("t", at + w + 12, top + 248, 58, T.ink, true);
+        // The key: a filled dot for the print, a dashed one for the outline.
+        x.beginPath();
+        x.arc(at + 15, top + 298, 14, 0, Math.PI * 2);
+        if (i) { x.strokeStyle = T.ink; x.lineWidth = 4; x.setLineDash([8, 7]); x.stroke(); x.setLineDash([]); } else { x.fillStyle = T.sole; x.fill(); }
+        say(name, at + 44, top + 310, 36, T.ink);
+      });
+      say(cmp.line, X, top + 412, 56, T.ink, true, { max: R });
+    } else {
+      const n = (fp.totalYearly / 1000).toFixed(1);
+      say("My carbon footprint", X, top + 104, 40, T.soft);
+      const w = say(n, X, top + 250, 168, T.ink, true);
+      say("tonnes of CO₂e a year", X + w + 24, top + 246, 40, T.ink);
+      say(fpKind(t, survey)[0], X, top + 350, 60, T.ink, true);
+    }
+    const y = end - (cmp ? 288 : 184), col = R / 5;
+    ord.forEach((i, k) => {
+      const p = FP_PARTS[i], at = X + k * col;
+      x.fillStyle = T.toes[i];
+      x.fillRect(at, y, col - 16, 8);
+      say(CAT_SHORT[p.k], at, y + 50, 30, T.soft);
+      say(fpTonnes(t[i]), at, y + 96, 40, T.ink, true);
+      if (cmp) say(cmp.ukToes[i] < 0.005 ? "UK –" : "UK " + fpTonnes(cmp.ukToes[i]), at, y + 138, 28, T.soft);
     });
-    x.fillStyle = soft;
-    x.font = "600 30px " + BODY;
-    x.fillText("Find yours, free, at co2counter.co.uk", 80, 1320);
-    const url = c.toDataURL("image/png"), link = inviteLink();
-    const file = await new Promise((res) => c.toBlob((b) => res(b ? new File([b], "my-co2-footprint.png", { type: "image/png" }) : null), "image/png"));
-    ui.shareCard = { file, link };
-    const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-    modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-body">' +
-      '<div class="sheet-head"><div class="min0"><h2 id="sheet-title" class="display">Your footprint</h2><p class="sheet-habit">Share it, or press and hold the picture to save it</p></div>' +
-      '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" +
-      '<img class="share-card-img" src="' + url + '" alt="My carbon footprint: ' + (fp.totalYearly / 1000).toFixed(1) + ' tonnes a year, drawn as a print in sand" width="1080" height="1350" />' +
-      '<div class="chip-row mt-3">' + (canShare ? '<button type="button" class="btn btn-green btn-sm" data-action="share-card-send">' + icon("image") + " Share picture</button>" : "") +
-      '<a class="btn ' + (canShare ? "btn-outline" : "btn-green") + ' btn-sm" href="' + url + '" download="my-co2-footprint.png">' + icon("download") + " Download</a>" +
-      '<button type="button" class="btn btn-outline btn-sm" data-action="share-copy-text">' + icon("copy") + " Copy link</button></div></div></div></div>";
-    document.body.classList.add("modal-open");
+    if (cmp) say("Money isn't in either total, as it has no UK average.", X, end - 82, 28, T.soft, false, { max: R });
+    say("Find yours, free, at co2counter.co.uk", X, end - (cmp ? 38 : 30), 30, cmp ? T.ink : T.soft);
+    return c;
+  }
+  function printShareText(vs) {
+    const cmp = vs ? ukSideBySide() : null;
+    return [cmp ? "My carbon footprint is " + cmp.mine.toFixed(1) + " tonnes of CO₂e a year, not counting money. The UK average is " + cmp.uk.toFixed(1) + "."
+      : "My carbon footprint is " + (footprint(survey).totalYearly / 1000).toFixed(1) + " tonnes of CO₂e a year.", "Find yours, free:", inviteLink()].join("\n");
   }
 
   // ---------- guess first ----------
@@ -5416,7 +5436,7 @@
     { n: 3, t: "Swap beef for beans in one meal", d: "Chilli, bolognese and burritos barely notice.", on: (s) => mealCounts(s).beef > 0 },
     { n: 4, t: "Check your tyre pressures", d: "Soft tyres burn more fuel. The right numbers are inside the door frame.", on: (s) => ownedCars(s).length > 0 },
     { n: 6, t: "Check you're registered to vote", d: "It takes about five minutes.", url: "https://www.gov.uk/register-to-vote", go: "Check on GOV.UK" },
-    { n: 7, t: "Send Today's Five to a friend", d: "See who knows their footprints better.", href: "#/five", go: "Play it first" },
+    { n: 7, t: "Play Today's Five with someone", d: "Take turns, and see who knows their footprints better.", href: "#/five", go: "Play it now" },
     { n: 3, t: "Freeze three portions of leftovers", d: "Next week's lunches, already made." },
     { n: 2, t: "Wash everything at 30°C this week", d: "Keep hotter washes for bedding and illness." },
     { n: 5, t: "Update one answer that was a guess", d: "Better numbers make a truer print.", action: "whats-changed", go: "Update my answers" },
@@ -5589,7 +5609,7 @@
       const say = ["Every one a surprise. You'll see these differently tomorrow.", "A tricky set. Five new ones tomorrow.", "Not bad at all. Five new ones tomorrow.", "Good instincts. Five new ones tomorrow.", "Nearly perfect. Five new ones tomorrow.", "Perfect. You know your footprints."][rec.score];
       return head("Done for today.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + rec.score + "</b> out of 5</p>" + fiveMarks(rec.marks || "") + "<p>" + say + "</p>" +
         bestHtml(fiveBest(fiveDeal(true)), "Today's biggest habit") +
-        '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-share">' + icon("share") + 'Share my score</button><button type="button" class="btn t5-alt" data-action="five-more">Play five more</button></div>' + (ui.fiveMsg ? '<p class="xs" role="status">' + esc(ui.fiveMsg) + "</p>" : "") + "</div>";
+        '<div class="t5-b">' + (SHARE_ALSO.five ? '<button type="button" class="btn t5-main" data-action="five-share">' + icon("share") + "Share my score</button>" : "") + '<button type="button" class="btn ' + (SHARE_ALSO.five ? "t5-alt" : "t5-main") + '" data-action="five-more">Play five more</button></div>' + (ui.fiveMsg ? '<p class="xs" role="status">' + esc(ui.fiveMsg) + "</p>" : "") + "</div>";
     }
     if (!ui.five) ui.five = { daily: true, day: today, q: fiveDeal(true), i: 0, hit: "", pick: null };
     const g = ui.five;
@@ -6987,7 +7007,7 @@
       }
       side += '<section class="a4-card a4-week"><h2 class="display">Ideas that work</h2><ul class="act-ideas">' +
         '<li><b>Start a group.</b> Make one on the <a href="#/friends">Friends</a> page for your team, family or housemates, and compare progress together.</li>' +
-        "<li><b>Share your result.</b> Your footprint is a good conversation starter. The share message includes it.</li>" +
+        "<li><b>Share your footprint.</b> It's a good conversation starter. The Share button is beside it on <a href=\"#/results\">Results</a>, on its own or over the UK average.</li>" +
         "<li><b>Bring it to work.</b> Staff networks and green teams are a natural fit, and many employers run sustainability weeks.</li>" +
         "<li><b>Do it together.</b> Taking the survey side by side takes five minutes and makes it easy to start.</li></ul></section>";
     }
@@ -8027,7 +8047,7 @@
 
     const order = [1, 2, 3, 4, 5, 6, 7];
     const badges =
-      '<section class="hb3-badges" aria-labelledby="hb3-bh"><div class="hb3-bhead"><h2 id="hb3-bh" class="display">Badges</h2><span>' + (made + (made === 7 ? 1 : 0)) + ' of 8</span><button type="button" class="hb3-bshare" data-action="acts-share">' + icon("share") + "Share</button></div><ul>" +
+      '<section class="hb3-badges" aria-labelledby="hb3-bh"><div class="hb3-bhead"><h2 id="hb3-bh" class="display">Badges</h2><span>' + (made + (made === 7 ? 1 : 0)) + ' of 8</span><button type="button" class="hb3-bshare" data-action="acts-share">' + icon("share") + "Share passport</button></div><ul>" +
       order.map((n) => { const a = acts.find((x) => x.n === n); return '<li class="' + (a.done ? "got" : "") + '"><span>' + svgPath(a.icon, 22) + "</span><b>" + esc(HB_BADGE[n]) + "</b><small>" + (a.done ? "Unlocked" : "Act " + n) + "</small></li>"; }).join("") +
       '<li class="' + (made === 7 ? "got" : "") + '"><span>' + svgPath(HB_STAR, 22) + "</span><b>Seven strong</b><small>" + (made === 7 ? "Unlocked" : "All 7") + "</small></li></ul></section>";
 
@@ -8498,7 +8518,14 @@
     return ["CO2 Counter 🌱 My 7 Acts passport", "", acts.map((a) => ACT_EMOJI[a.n]).join(""), acts.map((a) => (a.done ? "🟩" : a.pending ? "🟨" : "⬜")).join(""), "",
       made + " of 7 · " + HB_LEVELS[lv][1] + " " + (LEVEL_EMOJI[HB_LEVELS[lv][1]] || "") + (done.length ? "\n✅ " + done.join(" · ") : ""), inviteLink()].join("\n");
   }
-  const shareNowText = () => (ui.dhShareWhat === "acts" ? actsShareText() : dhShareText(ui.dhShare || "week"));
+  // What can be shared, for now: the footprint and the passport. The other
+  // pictures (daily habits, your before and after, a Today's Five score) are
+  // kept, and switched back on here.
+  const SHARE_ALSO = { habits: false, beforeAfter: false, five: false };
+  const canSharePrint = () => !!(survey && survey.completedAt && window.CO2_PRINT);
+  const shareWhats = () => [canSharePrint() && ["print", "Footprint"], ["acts", "Passport"], SHARE_ALSO.habits && ["habits", "Daily habits"]].filter(Boolean);
+  const shareWhat = () => { const l = shareWhats(); return (l.find(([k]) => k === ui.dhShareWhat) || l[0])[0]; };
+  const shareNowText = () => ({ print: () => printShareText(!!ui.shareUk), acts: actsShareText, habits: () => dhShareText(ui.dhShare || "week") })[shareWhat()]();
 
   // ---------- The same two, drawn as a picture ----------
   // Fixed colours: the picture looks the same whatever theme the phone is in.
@@ -8844,16 +8871,16 @@
   // The sheet: what to share, the picture itself, then how to send it.
   let dhsRun = 0;
   function dhShareSheet() {
-    const what = ui.dhShareWhat === "acts" ? "acts" : "habits", kind = ui.dhShare || "week", fmt = ui.shareFmt || "post", theme = ui.dhsTheme || "dark";
+    const what = shareWhat(), whats = shareWhats(), kind = ui.dhShare || "week", fmt = ui.shareFmt || "post", theme = ui.dhsTheme || (what === "print" ? "light" : "dark");
     const seg = (action, val, label, opts) => '<div class="seg" role="group" aria-label="' + label + '">' + opts.map(([v, l]) => '<button type="button" data-action="' + action + '" data-v="' + v + '" aria-pressed="' + (v === val) + '"' + (v === val ? ' class="on"' : "") + ">" + l + "</button>").join("") + "</div>";
     const old = modalRoot.querySelector(".dhs-sheet"), was = old && old.querySelector(".dhs-stage img");
     const at = old && document.activeElement && old.contains(document.activeElement) ? document.activeElement.dataset : null;
-    const body = '<div class="sheet-head"><div class="min0"><h2 id="dhs-h" class="display">Share your progress</h2></div>' +
+    const body = '<div class="sheet-head"><div class="min0"><h2 id="dhs-h" class="display">' + (whats.length > 1 ? "Share" : "Share your passport") + '</h2></div>' +
       '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" +
-      '<div class="dhs-what">' + seg("dh-share-what", what, "What to share", [["habits", "Daily habits"], ["acts", "7 Acts passport"]]) + "</div>" +
+      (whats.length > 1 ? '<div class="dhs-what">' + seg("dh-share-what", what, "What to share", whats) + "</div>" : "") +
       '<div class="dhs-stage is-' + fmt + '" aria-busy="true"><img alt=""' + (was && was.getAttribute("src") ? ' src="' + was.src + '" class="old"' : "") + " /></div>" +
-      '<div class="dhs-opts">' + (what === "habits" ? seg("dh-share-kind", kind, "Which days", [["week", "Week"], ["month", "Month"]]) : "") +
-      seg("dh-share-fmt", fmt, "Shape", [["post", "Post"], ["story", "Story"]]) + seg("dh-share-theme", theme, "Background", [["dark", "Dark"], ["light", "Light"]]) + "</div>" +
+      '<div class="dhs-opts">' + (what === "print" ? seg("share-uk", ui.shareUk ? "uk" : "me", "Compare", [["me", "Just mine"], ["uk", "With the UK average"]]) : "") + (what === "habits" ? seg("dh-share-kind", kind, "Which days", [["week", "Week"], ["month", "Month"]]) : "") +
+      seg("dh-share-fmt", fmt, "Shape", [["post", "Post"], ["story", "Story"]]) + seg("dh-share-theme", theme, "Background", what === "print" ? [["light", "Light"], ["dark", "Dark"]] : [["dark", "Dark"], ["light", "Light"]]) + "</div>" +
       '<div class="dhs-acts"></div>';
     if (old) old.querySelector(".sheet-body").innerHTML = body;
     else modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop pl-bd" data-action="close-modal"><div class="sheet pl-sheet dhs-sheet" role="dialog" aria-modal="true" aria-labelledby="dhs-h"><div class="sheet-body">' + body + "</div></div></div>";
@@ -8862,11 +8889,11 @@
     dhsDraw(what, kind, fmt, theme, ++dhsRun);
   }
   async function dhsDraw(what, kind, fmt, theme, run) {
-    const name = "co2counter-" + (what === "acts" ? "passport" : "habits-" + kind) + ".png";
+    const name = what === "print" ? "my-co2-footprint.png" : "co2counter-" + (what === "acts" ? "passport" : "habits-" + kind) + ".png";
     let url = "", file = null;
     ui.dhsCard = null;
     try {
-      const c = what === "acts" ? await drawPassport(fmt, theme) : await drawHabits(kind, fmt, theme);
+      const c = what === "print" ? await drawPrint(fmt, theme, !!ui.shareUk) : what === "acts" ? await drawPassport(fmt, theme) : await drawHabits(kind, fmt, theme);
       url = c.toDataURL("image/png");
       file = await new Promise((res) => c.toBlob((b) => res(b ? new File([b], name, { type: "image/png" }) : null), "image/png"));
     } catch (e) {}
@@ -8883,7 +8910,7 @@
     const img = stage.querySelector("img");
     img.src = url;
     img.className = "in";
-    img.alt = shareNowText().split("\n").filter((l) => /[a-z]/i.test(l) && !/^https/.test(l)).join(". ");
+    img.alt = shareNowText().split("\n").filter((l) => /[a-z]/i.test(l) && !/^https/.test(l)).map((l) => l.replace(/[.:]$/, "")).join(". ");
     // The Share button sends it straight from a tap (Safari insists).
     let can = false;
     try { can = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
@@ -9002,10 +9029,10 @@
     return '<div class="dh-tools-row' + (dhSetup() ? "" : " one") + '">' +
       (dhSetup() ? '<button type="button" class="dh-tool" data-action="hq-edit">' + svgPath(DH_ICON.swap, 16) + "Change habits</button>" : "") +
       '<button type="button" class="dh-tool" data-action="plan-open">' + icon("bell") + "Plan &amp; remind" + (n ? '<span class="dh-tool-n tnum">' + n + "</span>" : "") + "</button>" +
-      '<button type="button" class="dh-tool dh-more" data-action="dh-more" aria-expanded="' + more + '" aria-controls="dh-more-row" aria-label="More: shower timer and sharing">' + svgPath("M5 12h.01M12 12h.01M19 12h.01", 20) + "</button></div>" +
+      '<button type="button" class="dh-tool dh-more" data-action="dh-more" aria-expanded="' + more + '" aria-controls="dh-more-row" aria-label="More: shower timer">' + svgPath("M5 12h.01M12 12h.01M19 12h.01", 20) + "</button></div>" +
       '<div class="dh-tools-row more" id="dh-more-row"' + (more ? "" : " hidden") + ">" +
       '<button type="button" class="dh-tool" data-action="shower-timer">' + svgPath(SW_ICONS.water, 16) + "Shower timer</button>" +
-      (Object.keys(dailyLog()).length ? '<button type="button" class="dh-tool" data-action="dh-share">' + icon("share") + "Share</button>" : "") + "</div>" +
+      (SHARE_ALSO.habits && Object.keys(dailyLog()).length ? '<button type="button" class="dh-tool" data-action="dh-share">' + icon("share") + "Share</button>" : "") + "</div>" +
       (hcNow && hcNow.kg >= 20 ? '<a class="dh-tool dh-count" href="#/results" data-action="hc-go">' + icon("check") + "Count in my footprint · −" + kgFmt(hcNow.kg) + " kg</a>" : "");
   }
   function dailyCardHtml(still) {
@@ -11045,7 +11072,7 @@
       (MASCOTS ?
       section(
         "Fun comparisons",
-        "<p>To make tonnes easier to picture, Picture it and the share card also compare your footprint with some less everyday things. By weight: Liz Truss's lettuce (the Daily Star's iceberg, about 0.5 kg), and typical adults of some unusual animals, from a 100 g axolotl to a 1.3-tonne narwhal, plus an Argentinosaurus (an estimated 70 tonnes). " +
+        "<p>To make tonnes easier to picture, Picture it also compares your footprint with some less everyday things. By weight: Liz Truss's lettuce (the Daily Star's iceberg, about 0.5 kg), and typical adults of some unusual animals, from a 100 g axolotl to a 1.3-tonne narwhal, plus an Argentinosaurus (an estimated 70 tonnes). " +
           "As a gas: CO₂ weighs about 1.87 kg a cubic metre (at 15°C at sea level), so a tonne fills a cube about 8 m tall, which we measure in published heights: Danny DeVito (1.47 m), Abraham Lincoln (1.93 m), a London double-decker bus (4.38 m) and a giraffe (about 5.5 m). They're for fun and scale, not precision.</p>"
       )
       : "") +
@@ -11125,7 +11152,7 @@
             [false, "Public services and infrastructure, like the NHS, schools and roads"],
           ])) +
       card("How we compare you with it",
-        "<p>We put your footprint, the same number as on your results page, against the budget, so the figures match everywhere: on results, in Picture it and on your share card. As you make changes, you can watch the gap close.</p>" +
+        "<p>We put your footprint, the same number as on your results page, against the budget, so the figures match everywhere: on your results, in Picture it and on the picture you share. As you make changes, you can watch the gap close.</p>" +
           "<p>It's a close match rather than an exact one. Your footprint includes your bank and pension, which the budget leaves out, and it doesn't include shopping yet, which the budget counts. For many people the two roughly balance out." +
           (fp ? " Counted strictly the budget's way (without your bank and pension, plus a typical " + t(D.ASSUMED_SHOPPING.totalKg) + " t of shopping) you'd be at " + t(budgetBasis(fp).life) + " t, " + xb(budgetBasis(fp).life) + " the budget." : "") + "</p>" +
           "<p>Public services and infrastructure (about " + t(D.SHARED_FOOTPRINT.totalKg) + " t a person between them) are left out of both, as the budget leaves them out too. They're shown on the results page as your shared footprint.</p>") +
@@ -16284,11 +16311,15 @@
       render();
     },
     "share-card": () => openShareCard(),
-    "invite-share": async () => {
-      if (actsBeforeAfter()) return openShareCard();
+    // An invite is just the link: friends see the site's own preview card.
+    "invite-share": async (el) => {
+      if (SHARE_ALSO.beforeAfter && actsBeforeAfter()) return openShareCard();
       try {
-        if (navigator.share) await navigator.share({ url: inviteLink() });
-        else { await navigator.clipboard.writeText(inviteLink()); ui.shareMsg = "Invite link copied. Paste it into a message."; render(); }
+        if (navigator.share) return void (await navigator.share({ url: inviteLink() }));
+        await navigator.clipboard.writeText(inviteLink());
+        const sub = el.querySelector(".lg-sub");
+        if (sub) sub.textContent = "Invite link copied";
+        else el.innerHTML = icon("check") + " Invite link copied";
       } catch (e) {}
     },
     "where-view": (el) => {
@@ -16375,7 +16406,8 @@
       try { await navigator.clipboard.writeText(text); ui.fiveMsg = "Copied. Paste it anywhere."; } catch (e) { ui.fiveMsg = "Couldn't copy it on this browser."; }
       paintFive('[data-action="five-share"]');
     },
-    "share-footprint": () => openPrintCard(),
+    "share-footprint": () => { ui.dhShareWhat = "print"; dhShareSheet(); },
+    "share-uk": (el) => { ui.shareUk = el.dataset.v === "uk"; dhShareSheet(); haptic("light"); },
     "checkin-later": () => {
       lsSet(KEY_CHECKIN_SNOOZE, Date.now() + 7 * 86400000);
       render();

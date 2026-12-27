@@ -9025,6 +9025,7 @@ html[data-nav="fade"]::view-transition-new(root) { animation: vt-rise-in 0.28s c
 .dhs-stage img.old { opacity: 0.55; object-fit: cover; }
 .dhs-opts { margin-top: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .dhs-opts .seg button { font-size: 14px; }
+.dhs-opts .seg[aria-label="Compare"] { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
 .dhs-acts { min-height: 46px; }
 .dhs-sheet .seg button { transition: background-color 0.18s ease-out, color 0.18s ease-out, scale 0.12s ease-out; }
 .dhs-sheet .seg button:active, .dhs-acts .btn:active { scale: 0.97; }
