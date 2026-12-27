@@ -23,9 +23,10 @@
   // y points up. Toes sit along the top of the sole, the big toe's place on
   // the left. `ord` says which value has which place (ord[0] is the big toe);
   // the toes come back in the order of the values, wherever they sit.
-  function layout(t, ord) {
+  // `total` sizes the sole when it isn't simply the toes added up.
+  function layout(t, ord, total) {
     ord = ord || AS_GIVEN;
-    const T = sum(t), B = Math.max(0.1, 0.145 * Math.sqrt(T));
+    const T = total == null ? sum(t) : total, B = Math.max(0.1, 0.145 * Math.sqrt(T));
     const r = t.map((x) => Math.max(0.022, 0.08 * Math.sqrt(Math.max(0, x))));
     const W = r.reduce((s, x) => s + 1.76 * x, 0) + (N - 1) * GAP, toes = [];
     let x = -W / 2 - 0.04 * B;
@@ -52,6 +53,17 @@
       toes: a.toes.map((o, i) => Object.assign({}, o, { x: m(o.x, b.toes[i].x), y: m(o.y, b.toes[i].y) })),
       left: m(a.left, Math.min(a.left, b.left)), right: m(a.right, Math.max(a.right, b.right)),
       top: m(a.top, Math.max(a.top, b.top)), bottom: m(a.bottom, Math.min(a.bottom, b.bottom)),
+    });
+  }
+
+  // Two footprints, one over the other: every toe shares its centre with the
+  // other's, and the smaller sole stands inside the larger. a and b are
+  // { t, total }.
+  function pair(a, b, ord) {
+    const over = layout(a.t.map((x, i) => Math.max(x, b.t[i])), ord, Math.max(a.total, b.total));
+    return [a, b].map((v) => {
+      const L = layout(v.t, ord, v.total);
+      return Object.assign({}, over, { B: L.B, T: L.T, oy: -1.03 * (over.B - L.B), toes: L.toes.map((o, i) => Object.assign({}, o, { x: over.toes[i].x, y: over.toes[i].y })) });
     });
   }
 
@@ -119,7 +131,7 @@ void main(){
  float rho=length((p-tt.xy)/tt.zw),rr=tc.a*rho*rho*2.;
  float aa=max(1e-4,tc.a*4.*rho/min(tt.z,tt.w)*px);
  float g=abs(fract(rr+.5)-.5);
- col=mix(col,uHi,(1.-smoothstep(aa*.45,aa*1.35,g))*step(rho,.97)*step(.5,rr+.25)*.5*dimm);
+ col=mix(col,uHi,(1.-smoothstep(aa*.45,aa*1.35,g))*step(rho,.97)*step(.5,rr+.25)*.5*dimm*(1.-smoothstep(4.,8.,tc.a)*smoothstep(.1,.32,aa)));
  if(uGhost>.01){float dg=sole(p,uGB);for(int i=0;i<5;i++)dg=min(dg,toe(p,uG[i]));
   col=mix(col,uLine,(1.-smoothstep(px*.6,px*1.7,abs(dg)))*uGhost*.8);}
  gl_FragColor=vec4(col,1.);
@@ -171,7 +183,7 @@ void main(){
     canvas.addEventListener("webglcontextrestored", () => { glp = program(canvas); draw(); });
 
     function geo() {
-      const L = nest(S.t, S.g, S.gh, ord);
+      const L = view.L || nest(S.t, S.g, S.gh, ord);
       if (moved < 1) {
         const from = nest(S.t, S.g, S.gh, was), e = 1 - Math.pow(1 - moved, 3);
         L.toes.forEach((o, i) => { const p = from.toes[i], far = o.x - p.x; o.x = p.x + far * e; o.y = p.y + (o.y - p.y) * e + (Math.abs(far) > 0.02 ? Math.sin(Math.PI * e) * (far > 0 ? 0.09 : 0.03) : 0); });
@@ -299,21 +311,38 @@ void main(){
         kick();
       },
       // A still of any footprint at any size, as a 2D canvas to write on.
-      picture(W, H, box, t, order) {
-        const kept = { w, h, view, S: [S.t, S.g, S.gh], focus, ord, moved }, out = document.createElement("canvas");
+      // o: { box, order, theme, total, over: { t, total, line, halo } }. `over`
+      // is a second footprint, drawn over the first as a dashed outline.
+      picture(W, H, t, o) {
+        const kept = { w, h, view, theme, S: [S.t, S.g, S.gh], focus, ord, moved }, out = document.createElement("canvas");
+        const two = o.over ? pair({ t, total: o.total != null ? o.total : sum(t) }, o.over, o.order) : null;
         out.width = W; out.height = H;
-        theme = opts.theme();
-        w = W; h = H; ratio = 1; focus = -1; ord = order || AS_GIVEN; moved = 1; view = { box, min: 1.3 }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
+        theme = o.theme || opts.theme();
+        w = W; h = H; ratio = 1; focus = -1; ord = o.order || AS_GIVEN; moved = 1; view = { box: o.box, min: 1.3, L: two && two[0] }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
         draw();
-        const x = out.getContext("2d");
+        const x = out.getContext("2d"), G = geo();
+        const at = (L, i, run) => {
+          x.save();
+          x.translate(G.cx, G.cy);
+          x.beginPath();
+          if (i < 0) { const m = new Path2D(), k = L.B * G.u; m.addPath(new Path2D(SOLE), { a: k, b: 0, c: 0, d: k, e: 0, f: -L.oy * G.u }); run(m); }
+          else { const e = L.toes[i], m = new Path2D(); m.ellipse(e.x * G.u, -e.y * G.u, e.rx * G.u, e.ry * G.u, 0, 0, Math.PI * 2); run(m); }
+          x.restore();
+        };
         if (glp) x.drawImage(canvas, 0, 0);
         else {
-          const G = geo();
           x.fillStyle = theme.sand; x.fillRect(0, 0, W, H);
-          x.save(); x.translate(G.cx, G.cy); x.scale(G.L.B * G.u, G.L.B * G.u); x.fillStyle = theme.sole; x.fill(new Path2D(SOLE)); x.restore();
-          G.L.toes.forEach((o, i) => { x.fillStyle = theme.toes[i]; x.beginPath(); x.ellipse(G.cx + o.x * G.u, G.cy - o.y * G.u, o.rx * G.u, o.ry * G.u, 0, 0, Math.PI * 2); x.fill(); });
+          for (let i = -1; i < N; i++) { x.fillStyle = i < 0 ? theme.sole : theme.toes[i]; at(G.L, i, (m) => x.fill(m)); }
         }
-        w = kept.w; h = kept.h; view = kept.view; S.t = kept.S[0]; S.g = kept.S[1]; S.gh = kept.S[2]; focus = kept.focus; ord = kept.ord; moved = kept.moved; ratio = 0;
+        if (two) for (let i = -1; i < N; i++) {
+          if (i >= 0 && o.over.t[i] < 0.005) continue;
+          // A pale line under the dashes keeps them clear on sand and on colour.
+          x.lineJoin = x.lineCap = "round";
+          x.strokeStyle = o.over.halo; x.lineWidth = 11; x.setLineDash([]); at(two[1], i, (m) => x.stroke(m));
+          x.strokeStyle = o.over.line; x.lineWidth = 5; x.setLineDash([15, 12]); at(two[1], i, (m) => x.stroke(m));
+          x.setLineDash([]);
+        }
+        w = kept.w; h = kept.h; view = kept.view; theme = kept.theme; S.t = kept.S[0]; S.g = kept.S[1]; S.gh = kept.S[2]; focus = kept.focus; ord = kept.ord; moved = kept.moved; ratio = 0;
         draw();
         return out;
       },
@@ -322,5 +351,5 @@ void main(){
     };
   }
 
-  window.CO2_PRINT = { SOLE, layout, nest, svg, stage, bySize };
+  window.CO2_PRINT = { SOLE, layout, nest, pair, svg, stage, bySize };
 })();

@@ -783,6 +783,14 @@ page and the level page on a phone share the parts of the Actions page:
 shape into the same sand (a vote, a bolt, seven people walking, one toe with
 today's outline round it).
 
+**Sharing.** One sheet (`dhShareSheet()`) for the two things people can share,
+for now: the footprint (`drawPrint()`, from Results) and the 7 Acts passport
+(`drawPassport()`, from the badges). The footprint can go out on its own or with
+the UK average over it as a dashed outline. Money has no UK average, so that
+picture leaves it out of both totals and says so. The daily habits picture, the
+before and after and the Today's Five score are still in the code, switched off
+in `SHARE_ALSO`. Inviting friends is separate: it sends the link.
+
 **Guess first.** A skippable question before the survey, compared with the
 answer on Results. Shown once, to people who haven't answered anything.
 
