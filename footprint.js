@@ -16,31 +16,37 @@
   const sum = (t) => t.reduce((a, b) => a + b, 0);
   const reduced = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: true };
 
-  // y points up. Toes sit along the top of the sole, first (biggest toe's
-  // place) on the left.
-  function layout(t) {
+  const AS_GIVEN = [0, 1, 2, 3, 4];
+  // The toes' places from the biggest down, so the biggest is the big toe.
+  const bySize = (t) => AS_GIVEN.slice().sort((a, b) => t[b] - t[a] || a - b);
+
+  // y points up. Toes sit along the top of the sole, the big toe's place on
+  // the left. `ord` says which value has which place (ord[0] is the big toe);
+  // the toes come back in the order of the values, wherever they sit.
+  function layout(t, ord) {
+    ord = ord || AS_GIVEN;
     const T = sum(t), B = Math.max(0.1, 0.145 * Math.sqrt(T));
     const r = t.map((x) => Math.max(0.022, 0.08 * Math.sqrt(Math.max(0, x))));
-    const W = r.reduce((s, x) => s + 1.76 * x, 0) + (N - 1) * GAP;
+    const W = r.reduce((s, x) => s + 1.76 * x, 0) + (N - 1) * GAP, toes = [];
     let x = -W / 2 - 0.04 * B;
-    const toes = r.map((q, i) => {
-      const rx = 0.88 * q, ry = 1.14 * q, cx = x + rx;
+    ord.forEach((i) => {
+      const rx = 0.88 * r[i], ry = 1.14 * r[i], cx = x + rx;
       x += 2 * rx + GAP;
       const u = Math.max(-1, Math.min(1, cx / (B * 1.12)));
       const top = B * (0.8 * Math.sqrt(1 - 0.74 * u * u) - 0.2 * u);
-      return { x: cx, y: top + 0.03 + 0.06 * B + ry, rx, ry, t: t[i] };
+      toes[i] = { x: cx, y: top + 0.03 + 0.06 * B + ry, rx, ry, t: t[i] };
     });
+    const a = toes[ord[0]], z = toes[ord[N - 1]];
     return {
       B, toes, T, oy: 0, bottom: -2.83 * B,
       top: Math.max(...toes.map((o) => o.y + o.ry)),
-      left: Math.min(-B, toes[0].x - toes[0].rx),
-      right: Math.max(B, toes[N - 1].x + toes[N - 1].rx),
+      left: Math.min(-B, a.x - a.rx), right: Math.max(B, z.x + z.rx),
     };
   }
   // Inside an outline (k = 1): every part keeps the place it has in `ref`
   // and shrinks where it stands, so you can see what each change took off.
-  function nest(t, ref, k) {
-    const a = layout(t), b = layout(ref), m = (p, q) => p + (q - p) * k;
+  function nest(t, ref, k, ord) {
+    const a = layout(t, ord), b = layout(ref, ord), m = (p, q) => p + (q - p) * k;
     return Object.assign({}, a, {
       oy: k * -1.03 * (b.B - a.B),
       toes: a.toes.map((o, i) => Object.assign({}, o, { x: m(o.x, b.toes[i].x), y: m(o.y, b.toes[i].y) })),
@@ -50,10 +56,11 @@
   }
 
   // A flat print. o.unit: pixels per layout unit; o.colors: five toe colours;
-  // o.sole: the sole's colour; o.outline: draw dashed outlines instead.
+  // o.sole: the sole's colour; o.outline: draw dashed outlines instead;
+  // o.order: the toes' places (see layout).
   function svg(t, o) {
     o = o || {};
-    const L = layout(t), k = o.unit || 100, pad = 3;
+    const L = layout(t, o.order), k = o.unit || 100, pad = 3;
     const w = (L.right - L.left) * k + 2 * pad, h = (L.top - L.bottom) * k + 2 * pad;
     const cx = -L.left * k + pad, cy = L.top * k + pad;
     const paint = (c) => (o.outline ? 'fill="none" stroke="' + o.outline + '" stroke-width="1.5" stroke-dasharray="5 4"' : 'fill="' + c + '"');
@@ -156,13 +163,20 @@ void main(){
     node.innerHTML = '<canvas class="fp-c" aria-hidden="true"></canvas><svg class="fp-o" aria-hidden="true"><g class="fp-v"></g><g class="fp-l"></g></svg><ol class="fp-labels"></ol>';
     const canvas = node.querySelector("canvas"), over = node.querySelector(".fp-o"), vec = node.querySelector(".fp-v"), lines = node.querySelector(".fp-l"), list = node.querySelector(".fp-labels");
     let glp = null, tried = false, theme = null, view = {}, slot = null, w = 0, h = 0, raf = 0, last = 0, focus = -1, ratio = 0;
+    // Which value has which place. A new order walks the toes across.
+    let ord = AS_GIVEN, was = AS_GIVEN, moved = 1;
     const S = { t: [0, 0, 0, 0, 0], g: [0, 0, 0, 0, 0], gh: 0 }, goal = { t: [0, 0, 0, 0, 0], g: [0, 0, 0, 0, 0], gh: 0 };
     let vel = [0, 0, 0, 0, 0];
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); glp = null; draw(); });
     canvas.addEventListener("webglcontextrestored", () => { glp = program(canvas); draw(); });
 
     function geo() {
-      const L = nest(S.t, S.g, S.gh), b = view.box, turn = view.turn || 0, c = Math.cos(turn), s = Math.sin(turn);
+      const L = nest(S.t, S.g, S.gh, ord);
+      if (moved < 1) {
+        const from = nest(S.t, S.g, S.gh, was), e = 1 - Math.pow(1 - moved, 3);
+        L.toes.forEach((o, i) => { const p = from.toes[i], far = o.x - p.x; o.x = p.x + far * e; o.y = p.y + (o.y - p.y) * e + (Math.abs(far) > 0.02 ? Math.sin(Math.PI * e) * (far > 0 ? 0.09 : 0.03) : 0); });
+      }
+      const b = view.box, turn = view.turn || 0, c = Math.cos(turn), s = Math.sin(turn);
       const FW = L.right - L.left, FH = L.top - L.bottom, side = !!view.side;
       const bw = side ? b.h : b.w, bh = side ? b.w : b.h;
       // Small footprints look small: up to about 5 tonnes the scale is fixed.
@@ -181,7 +195,7 @@ void main(){
         const gl = glp.gl, U = glp.U, W = Math.round(w * dpr), H = Math.round(h * dpr);
         if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
         gl.viewport(0, 0, W, H);
-        const g = layout(S.g), flat = (L) => new Float32Array([].concat(...L.toes.map((o) => [o.x, o.y, o.rx, o.ry])));
+        const g = layout(S.g, ord), flat = (L) => new Float32Array([].concat(...L.toes.map((o) => [o.x, o.y, o.rx, o.ry])));
         gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uC, G.cx * dpr, (h - G.cy) * dpr); gl.uniform1f(U.uU, G.u * dpr); gl.uniform2f(U.uR, G.c, G.s);
         gl.uniform1f(U.uB, G.L.B); gl.uniform1f(U.uOY, G.L.oy); gl.uniform1f(U.uGB, g.B); gl.uniform1f(U.uGhost, S.gh); gl.uniform1f(U.uFocus, focus);
         gl.uniform3f(U.uL, -0.55, 0.6, 0.62);
@@ -197,16 +211,16 @@ void main(){
           F.toes.map((o, i) => '<ellipse cx="' + (o.x * G.u).toFixed(1) + '" cy="' + (-o.y * G.u).toFixed(1) + '" rx="' + (o.rx * G.u).toFixed(1) + '" ry="' + (o.ry * G.u).toFixed(1) + '" ' + paint(i) + "/>").join("");
         vec.innerHTML = '<g transform="translate(' + G.cx.toFixed(1) + " " + G.cy.toFixed(1) + ") rotate(" + deg.toFixed(2) + ')">' +
           foot(L, L.oy, (i) => 'fill="' + (i < 0 ? theme.sole : theme.toes[i]) + '"') +
-          (S.gh > 0.01 ? foot(layout(S.g), 0, () => 'fill="none" stroke="' + theme.line + '" stroke-width="1.5" stroke-dasharray="5 4" opacity="' + (S.gh * 0.8).toFixed(2) + '"') : "") + "</g>";
+          (S.gh > 0.01 ? foot(layout(S.g, ord), 0, () => 'fill="none" stroke="' + theme.line + '" stroke-width="1.5" stroke-dasharray="5 4" opacity="' + (S.gh * 0.8).toFixed(2) + '"') : "") + "</g>";
       }
       // A line from each label down to its own toe.
       if (view.labels) {
         const y0 = view.labelsH;
         lines.innerHTML = G.L.toes.map((o, i) => {
-          const tip = G.at(o.x, o.y + o.ry * 0.86), x = (i + 0.5) * ((w - 2 * view.padX) / N) + view.padX;
+          const tip = G.at(o.x, o.y + o.ry * 0.86), x = (ord.indexOf(i) + 0.5) * ((w - 2 * view.padX) / N) + view.padX;
           return '<path class="' + (focus === i ? "on" : S.t[i] < 0.005 ? "off" : "") + '" d="M' + x.toFixed(1) + " " + (y0 + 2).toFixed(1) + "V" + (y0 + 10).toFixed(1) + "L" + tip[0].toFixed(1) + " " + (tip[1] - 2).toFixed(1) + '"/><circle class="' + (S.t[i] < 0.005 ? "off" : "") + '" cx="' + tip[0].toFixed(1) + '" cy="' + tip[1].toFixed(1) + '" r="2.5"/>';
         }).join("");
-        list.querySelectorAll("b").forEach((el, i) => { const s = view.fmt(S.t[i]); if (el.textContent !== s) el.textContent = s; });
+        list.querySelectorAll("b").forEach((el, k) => { const s = view.fmt(S.t[ord[k]]); if (el.textContent !== s) el.textContent = s; });
       }
       if (view.onFrame) view.onFrame(S.t, sum(S.t));
     }
@@ -224,6 +238,7 @@ void main(){
       }
       S.gh += (goal.gh - S.gh) * (calm ? 1 : 1 - Math.exp(-dt * 9));
       if (Math.abs(goal.gh - S.gh) > 0.01) busy = true; else S.gh = goal.gh;
+      if (moved < 1) { moved = calm ? 1 : Math.min(1, moved + dt / 0.6); if (moved < 1) busy = true; }
       draw();
       if (busy) kick();
     }
@@ -243,30 +258,34 @@ void main(){
     }
     const ro = "ResizeObserver" in window ? new ResizeObserver(() => { if (node.isConnected) { measure(); draw(); } }) : null;
     if (ro) ro.observe(node);
-    const setFocus = (i) => { if (focus !== i) { focus = i; draw(); } };
-    list.addEventListener("pointerover", (e) => { const li = e.target.closest("li"); if (li) setFocus([...list.children].indexOf(li)); });
+    // One toe stands out: the one a page is about, or the label you're on.
+    const setFocus = (i) => { const to = i >= 0 ? i : view.focus != null ? view.focus : -1; if (focus !== to) { focus = to; draw(); } };
+    const toeOf = (e) => { const li = e.target.closest("li"); return li ? ord[[...list.children].indexOf(li)] : -1; };
+    list.addEventListener("pointerover", (e) => setFocus(toeOf(e)));
     list.addEventListener("pointerleave", () => setFocus(-1));
-    list.addEventListener("focusin", (e) => { const li = e.target.closest("li"); if (li) setFocus([...list.children].indexOf(li)); });
+    list.addEventListener("focusin", (e) => setFocus(toeOf(e)));
     list.addEventListener("focusout", () => setFocus(-1));
 
-    let labelKey = "";
+    let labelKey = "[]";
     return {
       node,
       get slot() { return slot; },
-      // v: { t, ghost, labels: [{ name, href }], fmt, side, turn, pad, min, onFrame }
+      // v: { t, ghost, order, focus, labels: [{ name, href }], fmt, side, turn, pad, min, onFrame }
       mount(el, v) {
-        const moved = slot !== el || node.parentNode !== el;
+        const fresh = slot !== el || node.parentNode !== el, next = v.order || AS_GIVEN;
         slot = el;
         view = Object.assign({ fmt: (x) => x.toFixed(1) }, v);
         node.classList.toggle("side", !!v.side);
-        const key = JSON.stringify(v.labels || "");
+        focus = view.focus != null ? view.focus : -1;
+        if (next.join() !== ord.join()) { was = ord; ord = next.slice(); moved = sum(S.t) < 0.01 || v.snap ? 1 : 0; }
+        const key = JSON.stringify([v.labels || "", ord]);
         if (key !== labelKey) {
           labelKey = key;
-          list.innerHTML = (v.labels || []).map((l) => "<li>" + (l.href ? '<a href="' + l.href + '">' : "<span>") + "<small>" + l.name + "</small><b></b>" + (l.href ? "</a>" : "</span>") + "</li>").join("");
+          list.innerHTML = (v.labels ? ord.map((i) => v.labels[i]) : []).map((l) => "<li>" + (l.href ? '<a href="' + l.href + '">' : "<span>") + "<small>" + l.name + "</small><b></b>" + (l.href ? "</a>" : "</span>") + "</li>").join("");
         }
         list.hidden = !v.labels;
         lines.innerHTML = "";
-        if (moved) el.appendChild(node);
+        if (fresh) el.appendChild(node);
         theme = opts.theme();
         this.set(v);
         measure();
@@ -280,11 +299,11 @@ void main(){
         kick();
       },
       // A still of any footprint at any size, as a 2D canvas to write on.
-      picture(W, H, box, t) {
-        const was = { w, h, view, S: [S.t, S.g, S.gh], focus }, out = document.createElement("canvas");
+      picture(W, H, box, t, order) {
+        const kept = { w, h, view, S: [S.t, S.g, S.gh], focus, ord, moved }, out = document.createElement("canvas");
         out.width = W; out.height = H;
         theme = opts.theme();
-        w = W; h = H; ratio = 1; focus = -1; view = { box, min: 1.3 }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
+        w = W; h = H; ratio = 1; focus = -1; ord = order || AS_GIVEN; moved = 1; view = { box, min: 1.3 }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
         draw();
         const x = out.getContext("2d");
         if (glp) x.drawImage(canvas, 0, 0);
@@ -294,7 +313,7 @@ void main(){
           x.save(); x.translate(G.cx, G.cy); x.scale(G.L.B * G.u, G.L.B * G.u); x.fillStyle = theme.sole; x.fill(new Path2D(SOLE)); x.restore();
           G.L.toes.forEach((o, i) => { x.fillStyle = theme.toes[i]; x.beginPath(); x.ellipse(G.cx + o.x * G.u, G.cy - o.y * G.u, o.rx * G.u, o.ry * G.u, 0, 0, Math.PI * 2); x.fill(); });
         }
-        w = was.w; h = was.h; view = was.view; S.t = was.S[0]; S.g = was.S[1]; S.gh = was.S[2]; focus = was.focus; ratio = 0;
+        w = kept.w; h = kept.h; view = kept.view; S.t = kept.S[0]; S.g = kept.S[1]; S.gh = kept.S[2]; focus = kept.focus; ord = kept.ord; moved = kept.moved; ratio = 0;
         draw();
         return out;
       },
@@ -303,5 +322,5 @@ void main(){
     };
   }
 
-  window.CO2_PRINT = { SOLE, layout, nest, svg, stage };
+  window.CO2_PRINT = { SOLE, layout, nest, svg, stage, bySize };
 })();

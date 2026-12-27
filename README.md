@@ -769,6 +769,20 @@ the total on Results, and shrinks inside today's outline on Actions. Without
 WebGL the same shapes are drawn as SVG. Colours are the `--fp-*` tokens in
 `style.css`. `build-pages.cjs` leaves it out of the snapshots.
 
+Toes run from biggest to smallest, by today's figures, so the big toe is always
+the biggest source. The survey is the exception: there they stay in step order,
+so they don't swap places while someone answers, and they walk to their places
+on Results. `order` (from `CO2_PRINT.bySize()`) sets it; a plan or a switch
+never changes it.
+
+**The pages behind Actions.** A category (`renderExplainer`), an act
+(`renderActPage`), Greener switches, the green tariff page, the bill payer's
+page and the level page on a phone share the parts of the Actions page:
+`subHero()` for the top, with the print or a `sandCard()` beside the words,
+`.a4-way` and `.a4-link` rows, and one honey card. `sandPic()` presses any SVG
+shape into the same sand (a vote, a bolt, seven people walking, one toe with
+today's outline round it).
+
 **Guess first.** A skippable question before the survey, compared with the
 answer on Results. Shown once, to people who haven't answered anything.
 
@@ -780,9 +794,15 @@ goal for the year is measured against it.
 matched to the survey answers (`on`).
 
 **Today's Five.** `#/five`, and a section on Actions. Five questions a day, the
-same for everyone (seeded by the date). Every figure comes from `data.js` through
-`fiveItems()`, so a change on the Inputs page carries through; a pair in
-`FIVE_PAIRS` that a new figure turns round is left out by itself.
+same for everyone (seeded by the date), each one a reason to do a good habit:
+which is bigger, a year of the habit or something heavy (`FIVE_WHICH`); how long
+or how far the habit would last on the same footprint (`FIVE_SPAN`); how many
+times heavier the other way is (`FIVE_TIMES`); and which of two habits saves
+more in a year (`FIVE_SAVE`). Each answer links to its act. Every figure comes
+from `data.js` through `fiveItems()`, so a change on the Inputs page carries
+through; a pair that a new figure turns round, or brings too close to call, is
+left out by itself. To add one, add an item to `fiveItems()` and a pair to its
+list.
 
 **Tracks.** `TRACKS` in `app.js`: animals for the everyday things, beside the
 badges for the acts.
