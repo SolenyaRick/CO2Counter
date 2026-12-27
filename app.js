@@ -5091,17 +5091,20 @@
   function fpView(id) {
     const labels = (link) => FP_PARTS.map((p) => ({ name: CAT_SHORT[p.k], href: link ? catHref(p.k) : "" }));
     if (id === "guess") return { t: guessToes(ui.guess), labels: null, pad: [20, 20, 20, 20] };
+    // A dash where there's no figure: a step not reached yet, or money, which
+    // has no UK average.
+    const dash = (x) => (x < 0.005 ? "–" : fpTonnes(x));
     const lying = { side: true, turn: -Math.PI / 2 - 0.05, min: 1.5, pad: [10, 14, 34, 14] };
     if (id === "plan" || id === "plan-side") {
       const p = planNow();
       return Object.assign({ t: p.after, ghost: p.now }, id === "plan" ? { labels: labels(false), fmt: fpTonnes } : lying);
     }
     if (id === "typical-side") return Object.assign({ t: toesOf(footprint(D.UK_TYPICAL_SURVEY)) }, lying);
-    if (id === "typical") return { t: toesOf(footprint(D.UK_TYPICAL_SURVEY)), labels: labels(false), fmt: fpTonnes };
-    if (id === "results") return { t: fpResult.t, labels: labels(fpResult.links), fmt: fpTonnes };
+    if (id === "typical") return { t: toesOf(footprint(D.UK_TYPICAL_SURVEY)), labels: labels(false), fmt: dash };
+    if (id === "results") return { t: fpResult.t, labels: labels(fpResult.links), fmt: fpResult.links ? fpTonnes : dash };
     const t = surveyToes();
     if (id === "survey-side") return { t, side: true, turn: -Math.PI / 2 - 0.06, min: 1.5 };
-    return { t, labels: labels(false), fmt: (x) => (x < 0.005 ? "–" : fpTonnes(x)) };
+    return { t, labels: labels(false), fmt: dash };
   }
   function mountFootprint() {
     const slot = app.querySelector("[data-fp]");

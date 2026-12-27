@@ -11000,7 +11000,6 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 .hb3 .a4-list.first .hb-acc:not([open]) > .hb3-tile .hb-chev { display: none; }
 .hb3 .a4-list.first .hb-acc:not([open]) .a4-go { grid-area: go; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 12px; background: var(--green); color: #f6f1e6; font-size: 16px; font-weight: 600; }
 .a4-go .icon { width: 18px; height: 18px; }
-@media (max-width: 1099px) and (min-width: 900px) { .a4 .a3-side { flex-basis: 300px; } }
 @media (max-width: 560px) { .hb3 .a4-list .hb-acc:not([open]) > .hb3-tile { gap: 12px; } }
 
 /* cards around the acts */
