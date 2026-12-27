@@ -795,9 +795,14 @@ in `SHARE_ALSO`. Inviting friends is separate: it sends the link.
 **Guess first.** A skippable question before the survey, compared with the
 answer on Results. Shown once, to people who haven't answered anything.
 
-**Your plan.** Acts 1 to 4 can be ticked in and out at the top of Actions. The
-plan sets the order there, the next step and "Your plan" on Results, and the
-goal for the year is measured against it.
+**Trying the acts.** The top of Actions starts from today's footprint. Tapping an
+act still to do takes its saving off the print, the number and the bar
+(`planNow()` works it out, `paintTry()` shows it without redrawing the page, so
+the buttons stay put). "Try them all" switches them on one after another. Acts 6
+and 7 don't change your own total, so they press a vote and seven small
+footprints into the sand instead. What's tapped is kept in `co2_try_acts` on the
+device; it only affects this panel and the note under the year's goal. The
+order of the acts, the next step and Results always go by the biggest saving.
 
 **One small step a week.** `WEEK_STEPS` in `app.js`: a new one each Monday,
 matched to the survey answers (`on`).
