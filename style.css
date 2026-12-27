@@ -4976,7 +4976,7 @@ span.todo-guide { cursor: pointer; }
 }
 
 /* Fun comparisons and the before/after card */
-.share-card-img { display: block; width: 100%; max-width: 420px; margin: 4px auto 0; border-radius: 20px; box-shadow: 0 12px 30px rgba(46, 42, 34, 0.18); -webkit-touch-callout: default; }
+.share-card-img { display: block; width: auto; height: auto; max-width: min(100%, 420px); max-height: 60vh; margin: 4px auto 0; border-radius: 20px; box-shadow: 0 12px 30px rgba(46, 42, 34, 0.18); -webkit-touch-callout: default; }
 
 /* Fade between survey questions */
 @keyframes q-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -5045,6 +5045,7 @@ span.todo-guide { cursor: pointer; }
 .pi-cap { margin: 0; font-size: 15px; line-height: 1.45; }
 .share-opts { gap: 8px; margin: 2px 0 10px; }
 .share-card-img.story { max-width: 300px; }
+@media (min-width: 641px) { .sheet.share-sheet { max-width: 540px; } .share-sheet .share-card-img ~ .chip-row { justify-content: center; } }
 .sm-chips { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .pi-track { transition: none; } }
 @media (max-width: 640px) {
@@ -11186,6 +11187,7 @@ button.tf-node.on.done { box-shadow: 0 0 0 2px #F4EFE4, 0 0 0 4px var(--green-de
 /* Pictures in sand, for pages with no print of their own */
 .fp-card.pic { min-height: 400px; }
 .sand-pic { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fp-card .sand-pic, .sw-pic .sand-pic { overflow: visible; }
 .sand-light { lighting-color: var(--fp-sand); }
 .sand-flood { flood-color: var(--fp-sand); }
 .sand-ink { fill: var(--fp-meals); opacity: 0.86; mix-blend-mode: multiply; }
