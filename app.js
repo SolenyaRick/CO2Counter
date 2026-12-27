@@ -5241,8 +5241,8 @@
   // Drawn on this device, nothing uploaded. Fixed colours, so it looks the
   // same whatever theme the phone is in; the toes are in FP_PARTS order.
   const FP_PIC = {
-    light: { sand: "#e9dfc9", shade: "#8f7a56", light: "#fffaf0", line: "#4a3f2c", sole: "#4f6e49", deep: "#34502f", toes: ["#94c04e", "#6f9a5a", "#c4713d", "#d79d33", "#6b5a3c"], ink: "#2e2a22", soft: "#5c5140", halo: "rgba(255,250,240,.92)" },
-    dark: { sand: "#3d3628", shade: "#14110b", light: "#8d7f63", line: "#e8dcc2", sole: "#5d8055", deep: "#3d5a37", toes: ["#b5da6c", "#8fb07a", "#d0804e", "#d9a441", "#a8977a"], ink: "#f1ede4", soft: "#cfc6b2", halo: "rgba(23,19,12,.72)" },
+    light: { sand: "#e9dfc9", shade: "#8f7a56", light: "#fffaf0", line: "#4a3f2c", sole: "#4f6e49", deep: "#34502f", toes: ["#94c04e", "#6f9a5a", "#c4713d", "#d79d33", "#6b5a3c"], ink: "#2e2a22", soft: "#5c5140", over: "rgba(92,74,42,.62)", onPrint: "rgba(255,250,240,.72)" },
+    dark: { sand: "#3d3628", shade: "#14110b", light: "#8d7f63", line: "#e8dcc2", sole: "#5d8055", deep: "#3d5a37", toes: ["#b5da6c", "#8fb07a", "#d0804e", "#d9a441", "#a8977a"], ink: "#f1ede4", soft: "#cfc6b2", over: "rgba(232,220,194,.6)", onPrint: "rgba(255,250,240,.7)" },
   };
   // Yours against a typical UK resident, like for like: money has no UK
   // average, so neither total counts it.
@@ -5252,7 +5252,7 @@
     // From the figures as they're shown, so the sum works.
     const gap = Math.abs(Math.round(c.mine / 100) - Math.round(c.uk / 100)) / 10;
     return { mine: c.mine / 1000, uk: c.uk / 1000, ukToes: toesOf(uk),
-      line: missing ? "My " + missing + " still to add" : c.pct < 5 ? "About the same as average" : gap.toFixed(1) + " t " + (c.above ? "above" : "below") + " average" };
+      line: missing ? "My " + missing + " still to add" : c.pct < 5 ? "About the same as the UK average" : gap.toFixed(1) + " t " + (c.above ? "above" : "below") + " the UK average" };
   }
   async function drawPrint(fmt, mode, vs) {
     const fp = footprint(survey), t = toesOf(fp), W = 1080, story = fmt === "story", H = story ? 1920 : 1350, T = FP_PIC[mode], cmp = vs ? ukSideBySide() : null;
@@ -5260,40 +5260,33 @@
     if (!fpStage) fpStage = window.CO2_PRINT.stage({ theme: fpTheme });
     // A story keeps clear of the app's own buttons at the top and bottom.
     const top = story ? 190 : 0, end = H - (story ? 220 : 0), X = 80, R = W - 160;
-    const ord = window.CO2_PRINT.bySize(t), y0 = top + (cmp ? 490 : 440), y1 = end - (cmp ? 344 : 240);
-    const c = fpStage.picture(W, H, t, { box: { x: 120, y: y0, w: W - 240, h: y1 - y0 }, order: ord, theme: T, total: cmp ? cmp.mine : undefined, over: cmp ? { t: cmp.ukToes, total: cmp.uk, line: T.ink, halo: T.halo } : null });
+    const ord = window.CO2_PRINT.bySize(t), y0 = top + 440, y1 = end - (cmp ? 290 : 240);
+    const c = fpStage.picture(W, H, t, { box: { x: 120, y: y0, w: W - 240, h: y1 - y0 }, order: ord, theme: T, total: cmp ? cmp.mine : undefined, over: cmp ? { t: cmp.ukToes, total: cmp.uk, line: T.over, onPrint: T.onPrint } : null });
     const x = c.getContext("2d"), say = (s, a, b, size, col, disp, o) => dhsText(x, s, a, b, size, 600, disp ? DHS_DISP : DHS_BODY, col, o);
+    const n = (cmp ? cmp.mine : fp.totalYearly / 1000).toFixed(1);
+    say("My carbon footprint", X, top + 104, 40, T.soft);
+    const w = say(n, X, top + 250, 168, T.ink, true);
+    say("tonnes of CO₂e a year", X + w + 24, top + (cmp ? 200 : 246), 40, T.ink);
+    if (cmp) say("not counting money", X + w + 24, top + 246, 34, T.soft);
+    say(cmp ? cmp.line : fpKind(t, survey)[0], X, top + 350, 60, T.ink, true, { max: R });
     if (cmp) {
-      say("My carbon footprint and the UK average", X, top + 104, 38, T.soft);
-      const half = R / 2;
-      [[cmp.mine, "Mine"], [cmp.uk, "UK average"]].forEach(([v, name], i) => {
-        const at = X + i * half, w = say(v.toFixed(1), at, top + 248, 150, T.ink, true);
-        say("t", at + w + 12, top + 248, 58, T.ink, true);
-        // The key: a filled dot for the print, a dashed one for the outline.
-        x.beginPath();
-        x.arc(at + 15, top + 298, 14, 0, Math.PI * 2);
-        if (i) { x.strokeStyle = T.ink; x.lineWidth = 4; x.setLineDash([8, 7]); x.stroke(); x.setLineDash([]); } else { x.fillStyle = T.sole; x.fill(); }
-        say(name, at + 44, top + 310, 36, T.ink);
-      });
-      say(cmp.line, X, top + 412, 56, T.ink, true, { max: R });
-    } else {
-      const n = (fp.totalYearly / 1000).toFixed(1);
-      say("My carbon footprint", X, top + 104, 40, T.soft);
-      const w = say(n, X, top + 250, 168, T.ink, true);
-      say("tonnes of CO₂e a year", X + w + 24, top + 246, 40, T.ink);
-      say(fpKind(t, survey)[0], X, top + 350, 60, T.ink, true);
+      // One label, with a fine line to the edge of the average print.
+      const [hx, hy] = c.over.heel, lx = Math.max(c.over.right + 70, hx + 110);
+      c.over.both((q) => { q.lineWidth = 2.5; q.beginPath(); q.moveTo(hx, hy); q.lineTo(lx - 18, hy); q.stroke(); q.beginPath(); q.arc(hx, hy, 6, 0, Math.PI * 2); q.fill(); });
+      say("UK average", lx, hy - 4, 32, T.soft);
+      say(cmp.uk.toFixed(1) + " t", lx, hy + 40, 44, T.ink, true);
     }
-    const y = end - (cmp ? 288 : 184), col = R / 5;
+    const y = end - (cmp ? 226 : 184), col = R / 5;
     ord.forEach((i, k) => {
       const p = FP_PARTS[i], at = X + k * col;
       x.fillStyle = T.toes[i];
-      x.fillRect(at, y, col - 16, 8);
+      roundRect(x, at, y, col - 16, 8, 4);
+      x.fill();
       say(CAT_SHORT[p.k], at, y + 50, 30, T.soft);
       say(fpTonnes(t[i]), at, y + 96, 40, T.ink, true);
-      if (cmp) say(cmp.ukToes[i] < 0.005 ? "UK –" : "UK " + fpTonnes(cmp.ukToes[i]), at, y + 138, 28, T.soft);
+      if (cmp && cmp.ukToes[i] >= 0.005) say("UK " + cmp.ukToes[i].toFixed(1), at, y + 136, 28, T.soft);
     });
-    if (cmp) say("Money isn't in either total, as it has no UK average.", X, end - 82, 28, T.soft, false, { max: R });
-    say("Find yours, free, at co2counter.co.uk", X, end - (cmp ? 38 : 30), 30, cmp ? T.ink : T.soft);
+    say("Find yours, free, at co2counter.co.uk", X, end - 30, 30, T.soft);
     return c;
   }
   function printShareText(vs) {
