@@ -712,6 +712,7 @@
   let saveTimer = null;
   function surveyChanged() {
     // A new survey replaces the saved one only when it's finished.
+    touchFootprint();
     if (ui.newSurvey) return;
     lsSet(KEY_SURVEY, survey);
     clearTimeout(saveTimer);
@@ -2073,7 +2074,7 @@
   const pathDepth = (p) => (ROOT_TABS.includes(p) ? 1 : 2);
   const onPhoneScreen = () => window.matchMedia("(max-width: 640px)").matches;
   const reducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "Actions", "/check-in": "Actions", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/green-tariff": "Green tariff", "/inputs": "Inputs", "/analytics": "Analytics" };
+  const NAV_TITLES = { "/results": "Results", "/friends": "Friends", "/habits": "Actions", "/check-in": "Actions", "/switches": "Greener switches", "/about": "About", "/how-we-calculate": "How we calculate", "/budget": "The 1.5°C budget", "/privacy": "Privacy", "/terms": "Terms", "/example": "Example result", "/confirm/energy": "Confirm", "/five": "Today's Five", "/green-tariff": "Green tariff", "/inputs": "Inputs", "/analytics": "Analytics" };
   function navMeta(path) {
     const parts = path.split("/").filter(Boolean);
     let title = NAV_TITLES[path] || "", parent = null;
@@ -2082,6 +2083,7 @@
     if (parts[0] === "explainer" && D.EXPLAINERS[parts[1]]) { title = D.EXPLAINERS[parts[1]].title; parent = "/results"; }
     if (parts[0] === "acts") { title = ACT_PAGES[parts[1]] ? "Act " + ACT_PAGES[parts[1]] + " of 7" : "The 7 Acts"; parent = "/habits"; }
     if (path === "/habits/level") { title = "Your level"; parent = "/habits"; }
+    if (path === "/five") parent = "/habits";
     if (path === "/switches" || path === "/example") parent = path === "/switches" ? "/habits" : "/results";
     return { title, parent };
   }
@@ -2359,7 +2361,7 @@
           '<span class="upd-chev" aria-hidden="true">' + icon("chevronRight") + "</span></button></li>"
         );
       }).join("") +
-      "</ul></section></div>"
+      "</ul></section>" + fiveTeaser() + "</div>"
     );
   }
 
@@ -2829,6 +2831,7 @@
   function renderSurvey() {
     if (ui.newSurvey && ui.reviewing) return renderReview();
     if (survey.completedAt && !ui.editing) return renderSurveyDone();
+    if (guessDue()) return renderGuess();
     const step = STEPS[ui.step];
     if (!survey.completedAt && !ui.newSurvey) countSurveyStep(step.key);
     const n = STEPS.length;
@@ -2838,7 +2841,6 @@
     // Render the step first: it sets how many questions it has (ui.qCount).
     const body = step.render();
     const qMore = ui.q < (ui.qCount || 1) - 1;
-    const pct = Math.round(((ui.step + (ui.q + 1) / (ui.qCount || 1)) / n) * 100);
     const tabs = STEPS.map((s, i) => {
       const on = i === ui.step;
       const done = !on && (!!survey.completedAt || !!(ui.stepsDone && ui.stepsDone[s.key]));
@@ -2862,13 +2864,12 @@
       '<div class="container survey-v2" data-fs-key="' + qKey + '" data-fs-from="' + (ui.step / n).toFixed(4) + '" data-fs-to="' + ((ui.step + 1) / n).toFixed(4) +
       '" data-fs-pill="Step ' + (ui.step + 1) + " of " + n + " · " + kgFmt(kg) + '" data-fs-unit="kg">' + newBanner +
       '<nav class="section-tabs" aria-label="Survey steps">' + tabs + "</nav>" +
-      '<header class="glass step-hero' + (qAnimate ? " rise" : "") + '"><span class="cat-watermark" aria-hidden="true">' + step.icon + "</span>" +
+      // The print forms toe by toe as you answer: beside the questions on a
+      // computer, lying along the step's header on a phone.
+      '<div class="sv-cols"><div class="sv-main"><header class="glass step-hero' + (qAnimate ? " rise" : "") + (wideScreen.matches ? "" : " sand") + '">' + (wideScreen.matches ? "" : '<div class="fp-slot" data-fp="survey-side"></div>') +
       '<div class="step-hero-main"><span class="eyebrow">Step ' + (ui.step + 1) + " of " + n + "</span>" +
       '<h1 class="cat-title display">' + esc(step.title) + '</h1><p class="cat-why">' + esc(STEP_INTRO[step.key] || step.subtitle) + "</p></div>" +
-      '<div class="cat-hero-side"><div class="cat-figs"><div class="step-kg display tnum">' + kgFmt(kg) + '</div><div class="muted">kg CO₂e a year from this step</div></div>' +
-      '<figure class="cat-share"><svg viewBox="0 0 42 42" role="img" aria-label="Step ' + (ui.step + 1) + " of " + n + '"><circle cx="21" cy="21" r="20" fill="rgba(63,91,58,.12)"></circle>' +
-      '<circle cx="21" cy="21" r="10" fill="none" stroke="var(--green)" stroke-width="20" pathLength="100" stroke-dasharray="' + pct + ' 100" transform="rotate(-90 21 21)"></circle></svg>' +
-      "<figcaption><span>" + (ui.step + 1) + " of " + n + " steps</span></figcaption></figure></div></header>" +
+      '<div class="cat-hero-side"><div class="cat-figs"><div class="step-kg display tnum">' + kgFmt(kg) + '</div><div class="muted">kg CO₂e a year from this step</div></div></div></header>' +
       '<div class="step-body">' + body + "</div>" +
       '<div class="step-nav-v2">' +
       (ui.q > 0
@@ -2878,6 +2879,10 @@
         : ui.newSurvey || ui.editing ? '<a class="btn btn-outline" href="#/results">Back to results</a>' : "<span></span>") +
       '<button type="button" class="btn btn-green" data-action="next-step">' +
       (qMore ? "Next question" : last ? (ui.editing ? "Save and see results" : "See my results") : "Next: " + esc(STEP_TAB[next.key])) + " " + icon("chevronRight") + '<kbd class="enter-hint" title="Or press Enter" aria-hidden="true">↵</kbd></button>' +
+      "</div></div>" +
+      (wideScreen.matches
+        ? '<aside class="sv-side" aria-label="Your footprint so far">' + fpCard("survey", "sv-print", '<span class="fp-k">Your footprint so far</span><p class="fp-n"><b class="display tnum" data-sofar>' + surveyToes().reduce((a, b) => a + b, 0).toFixed(1) + "</b><span>tonnes a year</span></p>", '<p class="fp-note">Each ring on a toe is half a tonne.</p>') + "</aside>"
+        : "") +
       "</div></div>"
     );
   }
@@ -4874,10 +4879,14 @@
     const animate = !!ui.vizEnter;
     if (!ui.exampleMode) syncAiSnapshot();
     const t1 = (kg) => (kg / 1000).toFixed(1);
+    // Anything that would round to 0.0 t is said in kilos.
+    const amt = (kg) => (kg > 0 && kg < 50 ? kgFmt(kg) + " kg" : t1(kg) + " t");
+    const pc = (b, share) => (share < 1 && b.yearly > 0 ? "<1" : share);
     const snapshots = getSnapshots();
     let acts = [];
     try { acts = habitActs().acts; } catch (e) {}
-    const plan = acts.filter((a) => a.n <= 4 && !a.done && a.save >= 0.5);
+    const chosen = ui.exampleMode ? null : planNow(acts);
+    const plan = !chosen ? [] : chosen.on.length ? chosen.on : chosen.list;
     const planKg = plan.reduce((t, a) => t + a.save, 0);
     const next = nextAct(acts);
     const biggest = next && next.save >= 0.5 ? next.cat || { 1: "banking", 2: "energy", 3: "meals", 4: "commute" }[next.n] : null;
@@ -4912,18 +4921,13 @@
         '<button type="button" class="link-btn checkin-later" data-action="checkin-later">Remind me later</button></div></div></div></div>';
     }
 
-    // Top row: the canopy hero, and (on a computer) what's in the number.
+    // Top row: the canopy hero, and beside it the footprint itself.
     const shop = D.ASSUMED_SHOPPING.totalKg, shared = D.SHARED_FOOTPRINT.totalKg;
-    const inside =
-      '<aside class="r3-card r3-inside" id="r3-inside"><h2 class="r3-h3 display">What\'s in this number</h2>' +
-      '<p class="sm">Everything you told us in the survey: food, travel, flights, home, pets and money.</p>' +
-      '<div class="r3-kv"><span>' + (ui.exampleMode ? "Their footprint" : "Your footprint") + '</span><b class="tnum">' + t1(now) + " t</b></div>" +
-      '<div class="r3-note"><div class="r3-kv"><b>Not counted: shopping</b><b class="tnum">about ' + t1(shop) + " t</b></div>" +
-      '<p class="xs">A typical UK figure for clothes, household goods, electronics and hobbies. The survey doesn\'t ask about it yet.</p></div>' +
-      '<div class="r3-note"><div class="r3-kv"><b>Not counted: shared UK footprint</b><b class="tnum">' + t1(shared) + " t</b></div>" +
-      '<p class="xs">Your share of public services (' + t1(D.SHARED_FOOTPRINT.publicServicesKg) + " t) and roads, rail and buildings (" + t1(D.SHARED_FOOTPRINT.infrastructureKg) +
-      " t). It's the same for everyone in the UK. Counting both, the total is about " + t1(now + shop + shared) + " t.</p></div>" +
-      '<a class="link-btn xs" href="/how-we-calculate/">How we calculate</a></aside>';
+    const toes = toesOf(fp), kind = fpKind(toes, survey);
+    fpResult = { t: toes, links: !ui.exampleMode };
+    const print = fpCard("results", "r3-print",
+      '<h2 class="r3-h2 display">' + esc(ui.exampleMode ? "The footprint itself" : kind[0]) + '</h2><p class="sm">' + esc(ui.exampleMode ? "Drawn to scale, with a toe for each part of life." : kind[1]) + "</p>" + (missing ? "" : guessLine(now)),
+      '<p class="fp-note">Drawn to scale. Each ring on a toe is half a tonne.</p>' + (ui.exampleMode ? "" : '<button type="button" class="btn btn-outline btn-sm" data-action="share-footprint">' + icon("share") + "Share</button>"));
     html +=
       '<div class="r3-row r3-top">' +
       '<section class="r3-hero" aria-labelledby="r3-total"><span class="r3-k">' + (ui.exampleMode ? "A typical UK footprint" : "Your yearly footprint") + "</span>" +
@@ -4931,9 +4935,8 @@
       '<p class="r3-lead">' + esc(ui.exampleMode ? "That's about " + t1(now) + " tonnes a year." : cmpLine) + "</p>" +
       '<div class="r3-cmp">' + bar(ui.exampleMode ? "This person" : "You, not counting money", cmp.mine, "you") + bar("Typical UK resident", cmp.uk, "uk") +
       bar("1.5°C target by 2030", budget, "budget wide") + "</div>" +
-      splitStrip(fp.breakdown.map((b) => ({ l: CAT_SHORT[b.key] || b.label, kg: b.yearly, c: EARTH[b.key] || "#9a8f7a" })), now, 4) +
-      '<div class="r3-hero-acts">' + (ui.exampleMode || !survey ? "" : '<button type="button" class="r3-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Picture your year</button>') +
-      '<a class="r3-more" href="#r3-inside" data-action="r3-inside">What\'s included in this number?</a></div></section>' + inside + "</div>";
+      (ui.exampleMode || !survey ? "" : '<div class="r3-hero-acts"><button type="button" class="r3-play" data-action="pi-story"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>Picture your year</button></div>') +
+      "</section>" + print + "</div>";
 
     // Where it comes from (free for everyone): bars with the typical UK
     // figure as a slim bar under each, or a pie of how it splits.
@@ -4958,10 +4961,10 @@
         '<span class="r3-name"><b>' + esc(name) + '</b><small>Not filled in yet</small></span><span class="r3-val"><span class="r3-add">Add</span></span><span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></button></li>"
       :
       '<li style="--i:' + i + '"><a class="r3-cat" href="' + catHref(b.key) + '" aria-label="' + esc(b.label) + ", " + kgFmt(b.yearly) + " kg a year" + (u != null ? ", typical UK " + kgFmt(u) + " kg" : "") + '. Open how to cut it">' + ic(b.key) +
-      '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + share + "% of your footprint</small></span>" +
+      '<span class="r3-name"><b>' + esc(name) + '</b><small class="wide">' + esc(String(pc(b, share))) + "% of your footprint</small></span>" +
       '<span class="r3-bars"><span class="r3-track"><i style="width:' + Math.max(1.5, (b.yearly / max) * 100).toFixed(1) + "%;background:" + VC(b.key) + '"></i></span>' +
-      (u != null ? '<span class="r3-uk" title="Typical UK resident: ' + t1(u) + ' t"><i style="width:' + Math.max(1, (u / max) * 100).toFixed(1) + '%"></i><small class="tnum">' + t1(u) + " t</small></span>" : '<span class="r3-uk none"><small>No UK figure</small></span>') + "</span>" +
-      '<span class="r3-val"><b class="tnum">' + t1(b.yearly) + " t</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
+      (u != null ? '<span class="r3-uk" title="Typical UK resident: ' + amt(u) + '"><i style="width:' + Math.max(1, (u / max) * 100).toFixed(1) + '%"></i><small class="tnum">' + amt(u) + "</small></span>" : '<span class="r3-uk none"><small>No UK figure</small></span>') + "</span>" +
+      '<span class="r3-val"><b class="tnum">' + amt(b.yearly) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") +
       '<small class="wide r3-diff' + dcls + '">' + esc(diff) + "</small></span>" +
       '<span class="r3-chev" aria-hidden="true">' + icon("chevronRight") + "</span></a></li>").join("");
     let acc = 0;
@@ -4977,7 +4980,7 @@
       '<div class="r3-pie"><figure class="r3-donut"><svg viewBox="0 0 100 100" role="img" aria-label="How your footprint splits"><circle class="r3-ring" cx="50" cy="50" r="38"></circle><g transform="rotate(-90 50 50)">' + segs + "</g></svg>" +
       '<figcaption><b class="display tnum">' + t1(now) + ' t</b><span>a year</span></figcaption></figure>' +
       '<ul class="r3-key">' + info.map(({ b, i, share, diff, dcls, name }) =>
-        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + VC(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + (isBlank(b.key) ? "–" : share + "%") + '</b><span class="tnum r3-key-t">' + (isBlank(b.key) ? "" : t1(b.yearly) + " t") + "</span></a></li>").join("") +
+        '<li style="--i:' + i + '"><a href="' + catHref(b.key) + '"><i style="background:' + VC(b.key) + '"></i><span class="r3-key-n"><b>' + esc(name) + "</b>" + (b.key === biggest ? '<small class="r3-best">Biggest saving</small>' : "") + '<small class="r3-diff' + dcls + '">' + esc(diff) + '</small></span><b class="tnum r3-key-p">' + (isBlank(b.key) ? "–" : esc(String(pc(b, share))) + "%") + '</b><span class="tnum r3-key-t">' + (isBlank(b.key) ? "" : amt(b.yearly)) + "</span></a></li>").join("") +
       "</ul></div>";
     const view = ui.whereView || lsGet(KEY_WHERE_VIEW, "bars");
     const where =
@@ -5041,8 +5044,466 @@
       (currentUser ? "" : '<section class="r3-keep"><div class="min0"><h2 class="r3-h3 display">Keep your results</h2><p class="sm">Your answers are saved on this device. Create a free account to keep them on every device, see how you change over time and compare with friends.</p></div>' +
         '<div class="r3-keep-b"><button type="button" class="btn btn-outline" data-action="start-signup">Create a free account</button><button type="button" class="link-btn xs" data-action="start-signin">I already have one</button></div></section>') +
       '<div class="btn-row mt-6"><button type="button" class="btn btn-outline" data-action="edit-survey">' + icon("refresh") + " Edit my answers</button></div>" +
+      fiveTeaser() +
+      '<p class="xs muted footnote">Not counted: shopping (about ' + t1(shop) + " t for a typical UK resident) and your share of public services, roads and buildings (" + t1(shared) + ' t, the same for everyone).</p>' +
       '<p class="xs muted footnote">Estimates, to guide you to your biggest wins. Figures updated ' + esc(shortDate(figuresUpdated())) + '. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p></div>';
     return html;
+  }
+
+  // ==================== The footprint ====================
+  // A print in sand with a toe for each part of life, drawn by footprint.js
+  // to scale. It forms in the survey, sits beside your total on Results and
+  // shrinks on Actions as you plan. One live print serves every page: pages
+  // are redrawn from scratch, so it's kept and put back into the new page's
+  // slot ([data-fp]) after each redraw (mountFootprint).
+  const FP_PARTS = [
+    { k: "meals", keys: ["meals"] },
+    { k: "commute", keys: ["commute"] },
+    { k: "flights", keys: ["flights"] },
+    { k: "energy", keys: ["energy", "water", "pets"] },
+    { k: "banking", keys: ["banking"] },
+  ];
+  // Five toes in tonnes, from a footprint's breakdown.
+  const toesOf = (fp) => FP_PARTS.map((p) => fp.breakdown.reduce((t, b) => t + (p.keys.includes(b.key) ? b.yearly : 0), 0) / 1000);
+  const fpTonnes = (t) => (t > 0 && t < 0.05 ? "<0.1" : t.toFixed(1)) + " t";
+  // In the survey a toe appears when you reach its step, so the print forms
+  // as you go: the typical figures a step starts with don't count until then.
+  function surveyToes() {
+    const all = toesOf(footprint(survey));
+    if (survey.completedAt || ui.newSurvey) return all;
+    const blank = normaliseSurvey(null);
+    const met = (st, i) => i <= ui.step || (ui.stepsDone && ui.stepsDone[st.key]) || STEP_FIELDS[st.key].some((f) => JSON.stringify(survey[f] || null) !== JSON.stringify(blank[f] || null));
+    return all.map((t, i) => (STEPS.some((st, j) => FP_PARTS[i].keys.includes(st.key) && met(st, j)) ? t : 0));
+  }
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const fpTheme = () => ({
+    sand: cssVar("--fp-sand"), shade: cssVar("--fp-shade"), light: cssVar("--fp-light"), line: cssVar("--fp-line"), sole: cssVar("--fp-sole"), deep: cssVar("--fp-deep"),
+    toes: FP_PARTS.map((p) => cssVar("--fp-" + p.k)),
+  });
+  const wideScreen = window.matchMedia("(min-width: 900px)");
+  let fpStage = null;
+  // Results also draws the example, so what it shows is noted as it's drawn.
+  let fpResult = { t: [0, 0, 0, 0, 0], links: false };
+  // The sand card a print sits in: words above and below it, on the sand.
+  const fpCard = (id, cls, head, foot) =>
+    '<div class="fp-card ' + cls + '"><div class="fp-slot" data-fp="' + id + '"></div>' + (head ? '<div class="fp-head">' + head + "</div>" : "") + (foot ? '<div class="fp-foot">' + foot + "</div>" : "") + "</div>";
+  // What the print shows on each page.
+  function fpView(id) {
+    const labels = (link) => FP_PARTS.map((p) => ({ name: CAT_SHORT[p.k], href: link ? catHref(p.k) : "" }));
+    if (id === "guess") return { t: guessToes(ui.guess), labels: null, pad: [20, 20, 20, 20] };
+    const lying = { side: true, turn: -Math.PI / 2 - 0.05, min: 1.5, pad: [10, 14, 34, 14] };
+    if (id === "plan" || id === "plan-side") {
+      const p = planNow();
+      return Object.assign({ t: p.after, ghost: p.now }, id === "plan" ? { labels: labels(false), fmt: fpTonnes } : lying);
+    }
+    if (id === "typical-side") return Object.assign({ t: toesOf(footprint(D.UK_TYPICAL_SURVEY)) }, lying);
+    if (id === "typical") return { t: toesOf(footprint(D.UK_TYPICAL_SURVEY)), labels: labels(false), fmt: fpTonnes };
+    if (id === "results") return { t: fpResult.t, labels: labels(fpResult.links), fmt: fpTonnes };
+    const t = surveyToes();
+    if (id === "survey-side") return { t, side: true, turn: -Math.PI / 2 - 0.06, min: 1.5 };
+    return { t, labels: labels(false), fmt: (x) => (x < 0.005 ? "–" : fpTonnes(x)) };
+  }
+  function mountFootprint() {
+    const slot = app.querySelector("[data-fp]");
+    if (!slot || !window.CO2_PRINT) { if (fpStage) fpStage.detach(); return; }
+    if (!fpStage) fpStage = window.CO2_PRINT.stage({ theme: fpTheme });
+    const card = slot.parentNode, head = card.querySelector(".fp-head"), foot = card.querySelector(".fp-foot"), v = fpView(slot.dataset.fp);
+    const top = head ? head.offsetTop + head.offsetHeight : 0;
+    fpStage.node.style.setProperty("--fp-top", (top || 12) + "px");
+    if (!v.pad) v.pad = v.side ? [6, 6, 6, Math.round(slot.offsetWidth * 0.5)] : [top + 12, 16, (foot ? foot.offsetHeight : 0) + 14, 16];
+    fpStage.mount(slot, v);
+  }
+  // Answers typed into a box change the print straight away, before the page
+  // is redrawn.
+  let fpTouchT = 0;
+  function touchFootprint() {
+    if (fpTouchT) return;
+    fpTouchT = requestAnimationFrame(() => {
+      fpTouchT = 0;
+      const slot = app.querySelector('.survey-v2 [data-fp^="survey"]');
+      if (!slot || !fpStage || !survey) return;
+      const t = surveyToes(), kg = app.querySelector(".step-kg"), so = app.querySelector("[data-sofar]");
+      fpStage.set({ t });
+      if (kg) kg.textContent = kgFmt(stepKg(STEPS[ui.step].key, survey));
+      if (so) so.textContent = t.reduce((a, b) => a + b, 0).toFixed(1);
+    });
+  }
+  if (wideScreen.addEventListener) {
+    wideScreen.addEventListener("change", () => render());
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => fpStage && fpStage.retheme());
+  }
+
+  // What kind of footprint it is, from its heaviest toe.
+  function fpKind(t, s) {
+    const N = t.reduce((a, b) => a + b, 0), top = t.indexOf(Math.max(...t));
+    if (N <= 3.2) return ["A light stepper", "You barely mark the sand. Your best move now is bringing other people with you."];
+    if (t[top] / N < 0.29) return ["An even treader", "No toe stands out, so small changes in several places will suit you best."];
+    return [
+      ["A hearty eater", dietType(s) === "vegan" || dietType(s) === "veggie" ? "Food is your heaviest toe, and it's already a light one." : "Food is your heaviest toe. A few plant-based days would show up fast."],
+      ["A daily traveller", "It's the ordinary miles that add up. One changed day a week shows quickly."],
+      ["A globetrotter", "Your flights toe leads. One trip by train instead would change the shape of it."],
+      ["A homebody", "Home is where your heat is. Warmth that leaks less costs less too."],
+      ["A quiet investor", "Your money travels further than you do. One switch could be your biggest cut."],
+    ][top];
+  }
+
+  // The print as a picture to share: drawn on this device, nothing uploaded.
+  async function openPrintCard() {
+    if (!survey || !survey.completedAt || !fpStage) return;
+    const fp = footprint(survey), t = toesOf(fp), W = 1080, H = 1350, DISP = "'Bricolage Grotesque', system-ui, sans-serif", BODY = "Karla, system-ui, sans-serif";
+    try { await document.fonts.load("600 80px 'Bricolage Grotesque'"); await document.fonts.load("600 40px Karla"); } catch (e) {}
+    const c = fpStage.picture(W, H, { x: 120, y: 470, w: W - 240, h: 640 }, t), x = c.getContext("2d"), ink = cssVar("--fg"), soft = cssVar("--muted-fg");
+    x.fillStyle = ink;
+    x.font = "600 " + 168 + "px " + DISP;
+    x.fillText((fp.totalYearly / 1000).toFixed(1), 80, 250);
+    const w = x.measureText((fp.totalYearly / 1000).toFixed(1)).width;
+    x.font = "600 40px " + BODY;
+    x.fillText("tonnes of CO₂e a year", 80 + w + 24, 246);
+    x.fillStyle = soft;
+    x.fillText("My carbon footprint", 80, 104);
+    x.fillStyle = ink;
+    x.font = "600 60px " + DISP;
+    x.fillText(fpKind(t, survey)[0], 80, 350);
+    FP_PARTS.forEach((p, i) => {
+      const X = 80 + (i * (W - 160)) / 5;
+      x.fillStyle = cssVar("--fp-" + p.k);
+      x.fillRect(X, 1166, (W - 160) / 5 - 16, 8);
+      x.fillStyle = soft;
+      x.font = "600 30px " + BODY;
+      x.fillText(CAT_SHORT[p.k], X, 1216);
+      x.fillStyle = ink;
+      x.font = "600 40px " + DISP;
+      x.fillText(fpTonnes(t[i]), X, 1262);
+    });
+    x.fillStyle = soft;
+    x.font = "600 30px " + BODY;
+    x.fillText("Find yours, free, at co2counter.co.uk", 80, 1320);
+    const url = c.toDataURL("image/png"), link = inviteLink();
+    const file = await new Promise((res) => c.toBlob((b) => res(b ? new File([b], "my-co2-footprint.png", { type: "image/png" }) : null), "image/png"));
+    ui.shareCard = { file, link };
+    const canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    modalRoot.innerHTML = '<div class="modal-backdrop sheet-backdrop" data-action="close-modal"><div class="sheet share-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div class="sheet-body">' +
+      '<div class="sheet-head"><div class="min0"><h2 id="sheet-title" class="display">Your footprint</h2><p class="sheet-habit">Share it, or press and hold the picture to save it</p></div>' +
+      '<button type="button" class="sheet-close modal-close" data-action="close-modal" aria-label="Close">' + icon("x") + "</button></div>" +
+      '<img class="share-card-img" src="' + url + '" alt="My carbon footprint: ' + (fp.totalYearly / 1000).toFixed(1) + ' tonnes a year, drawn as a print in sand" width="1080" height="1350" />' +
+      '<div class="chip-row mt-3">' + (canShare ? '<button type="button" class="btn btn-green btn-sm" data-action="share-card-send">' + icon("image") + " Share picture</button>" : "") +
+      '<a class="btn ' + (canShare ? "btn-outline" : "btn-green") + ' btn-sm" href="' + url + '" download="my-co2-footprint.png">' + icon("download") + " Download</a>" +
+      '<button type="button" class="btn btn-outline btn-sm" data-action="share-copy-text">' + icon("copy") + " Copy link</button></div></div></div></div>";
+    document.body.classList.add("modal-open");
+  }
+
+  // ---------- guess first ----------
+  // Before the first question: how big do you think it is? Skippable, kept
+  // on this device, and compared with the answer on Results.
+  const KEY_GUESS = "co2_guess"; // { t: tonnes } | { skip: 1 }
+  const guessDue = () => !survey.completedAt && !ui.newSurvey && !ui.editing && ui.step === 0 && !ui.q && !lsGet(KEY_GUESS, null) && JSON.stringify(survey) === JSON.stringify(normaliseSurvey(null));
+  // A guess takes the typical UK shape, scaled.
+  function guessToes(g) {
+    const uk = toesOf(footprint(D.UK_TYPICAL_SURVEY)), money = 0.5, sum = uk.reduce((a, b) => a + b, 0) + money;
+    return uk.map((x, i) => ((i === 4 ? money : x) * g) / sum);
+  }
+  function renderGuess() {
+    if (ui.guess == null) ui.guess = 8;
+    const ny = flightKg({ from: "LHR", to: "JFK", cabin: "economy", returnTrip: true }) / 1000;
+    return '<div class="container survey-v2 sv-guess"><section class="sv-g-main" aria-labelledby="sv-g-h"><span class="eyebrow">Before you start</span>' +
+      '<h1 id="sv-g-h" class="display">How big do you think your footprint is?</h1>' +
+      "<p>Have a guess at a whole year. We'll show you how close you were at the end.</p>" +
+      '<div class="sv-g-n"><b class="display tnum" data-guess>' + ui.guess.toFixed(1) + '</b><span>tonnes of CO₂e a year</span></div>' +
+      '<input type="range" class="fp-range" min="1" max="16" step="0.5" value="' + ui.guess + '" data-guess-range aria-label="Your guess, in tonnes a year" style="--p:' + (((ui.guess - 1) / 15) * 100).toFixed(1) + '%" />' +
+      '<p class="xs muted">For scale: a return flight from London to New York is about ' + ny.toFixed(1) + " t.</p>" +
+      '<div class="sv-g-b"><button type="button" class="btn btn-green" data-action="guess-set">That\'s my guess ' + icon("arrowRight") + '</button><button type="button" class="link-btn" data-action="guess-skip">Skip</button></div></section>' +
+      fpCard("guess", "sv-g-print", "", "") + "</div>";
+  }
+  document.addEventListener("input", (e) => {
+    const r = e.target;
+    if (r.dataset.guessRange != null) {
+      ui.guess = Number(r.value);
+      r.style.setProperty("--p", (((ui.guess - 1) / 15) * 100).toFixed(1) + "%");
+      const n = app.querySelector("[data-guess]");
+      if (n) n.textContent = ui.guess.toFixed(1);
+      if (fpStage) fpStage.set({ t: guessToes(ui.guess) });
+    } else if (r.dataset.goalRange != null) {
+      lsSet(KEY_YEAR_GOAL, { t: Number(r.value), y: goalYear() });
+      paintGoal();
+    }
+  });
+  function guessLine(now) {
+    const g = lsGet(KEY_GUESS, null);
+    if (!g || !(g.t > 0) || ui.exampleMode) return "";
+    const n = now / 1000, d = Math.abs(n - g.t);
+    return '<p class="fp-guess">You guessed <b class="tnum">' + g.t.toFixed(1) + " t</b>. " + (d <= 0.5 ? "Very close." : "It came out " + d.toFixed(1) + " t " + (n > g.t ? "higher" : "lower") + ".") + "</p>";
+  }
+
+  // ---------- your plan ----------
+  // Which of acts 1 to 4 you're planning. Everything is in until you take it
+  // out, so the plan starts as "all of it".
+  const KEY_PLAN_OUT = "co2_plan_out"; // [3, 4]: act numbers left out
+  const KEY_YEAR_GOAL = "co2_year_goal"; // { t: 4.5, y: 2027 }
+  const planOut = () => { const x = lsGet(KEY_PLAN_OUT, []); return Array.isArray(x) ? x : []; };
+  const goalYear = () => { const d = new Date(); return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear(); };
+  const planActs = (acts) => acts.filter((a) => a.n <= 4 && !a.done && a.save >= 0.5).sort((x, y) => y.save - x.save);
+  // Toes now and with the plan, in tonnes.
+  function planNow(acts) {
+    const now = toesOf(footprint(survey)), after = now.slice(), out = planOut();
+    let list = [];
+    try { list = planActs(acts || habitActs().acts); } catch (e) {}
+    list.filter((a) => !out.includes(a.n)).forEach((a) => {
+      const cuts = a.cuts || { [a.cat]: a.save };
+      Object.keys(cuts).forEach((k) => { const i = FP_PARTS.findIndex((p) => p.keys.includes(k)); if (i >= 0) after[i] = Math.max(0, after[i] - cuts[k] / 1000); });
+    });
+    const add = (t) => t.reduce((a, b) => a + b, 0);
+    return { now, after, list, on: list.filter((a) => !out.includes(a.n)), nowT: add(now), afterT: add(after) };
+  }
+  // Rounded so the note always agrees with the figures beside it.
+  function goalNote(p, goal) {
+    const r = (x) => Math.round(x * 10) / 10, need = r(r(p.nowT) - goal), gap = r(r(p.afterT) - goal);
+    if (need <= 0) return "You're already there. Drag it lower if you'd like to go further.";
+    return gap <= 0 ? "Your plan gets you there: " + need.toFixed(1) + " t to cut." : "Your plan covers " + r(p.nowT - p.afterT).toFixed(1) + " t of the " + need.toFixed(1) + " t to cut.";
+  }
+  function goalHtml(p) {
+    const g = lsGet(KEY_YEAR_GOAL, null), mine = g && g.y === goalYear(), max = Math.max(3, Math.ceil(p.nowT)), min = 1;
+    const v = Math.min(max, mine ? g.t : Math.round(p.nowT * 0.75 * 10) / 10);
+    return '<div class="a4-goal' + (mine ? " set" : "") + '"><label for="a4-goal-r"><span>Your goal for the end of ' + goalYear() + '</span><b class="display tnum" data-goal-v>' + v.toFixed(1) + " t</b></label>" +
+      '<input type="range" id="a4-goal-r" class="fp-range" min="' + min + '" max="' + max + '" step="0.1" value="' + v + '" data-goal-range style="--p:' + (((v - min) / (max - min)) * 100).toFixed(1) + '%" />' +
+      "<p data-goal-note>" + (mine ? goalNote(p, v) : "Drag to choose where you'd like to be.") + "</p></div>";
+  }
+  // Dragging the goal changes only the words beside it, so the slider keeps
+  // the finger.
+  function paintGoal() {
+    const box = app.querySelector(".hb-page");
+    if (!box || !box.querySelector(".a4-hero")) return;
+    const p = planNow(), set = (sel, text) => { const el = box.querySelector(sel); if (el) el.textContent = text; };
+    const r = box.querySelector("[data-goal-range]"), g = lsGet(KEY_YEAR_GOAL, null);
+    if (r) {
+      const v = Number(r.value);
+      r.style.setProperty("--p", (((v - r.min) / (r.max - r.min)) * 100).toFixed(1) + "%");
+      set("[data-goal-v]", v.toFixed(1) + " t");
+      if (g) { set("[data-goal-note]", goalNote(p, v)); r.closest(".a4-goal").classList.add("set"); }
+    }
+  }
+  const planLine = (p) => {
+    const n = p.on.length;
+    return !n ? "tonnes a year. Tick an act to see what it takes off." : "tonnes a year, with " + (n === p.list.length && n > 1 ? "all " + n + " acts" : n === 1 ? "1 act" : n + " acts") + " below";
+  };
+
+  const goalCard = (p) => (p.nowT > 1.2 ? '<section class="a4-card a4-goalcard">' + goalHtml(p) + "</section>" : "");
+  // The top of Actions: the plan on the left, the print shrinking inside
+  // today's outline on the right.
+  function a4Hero(o) {
+    const { made, lv, ready, acts } = o, phone = onPhoneScreen();
+    const level = '<div class="a4-level"><span>' + (phone ? '<a href="#/habits/level">' : "") + HB_LEVELS[lv][1] + ", level " + (lv + 1) + (phone ? icon("chevronRight") + "</a>" : "") + '</span><span class="a3-seg" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < made ? "on" : "") + '" style="--i:' + i + '"></i>').join("") + "</span><span><b>" + made + " of 7</b> acts done</span></div>";
+    const h1 = '<h1 class="display">Your actions</h1>';
+    if (!ready) {
+      const started = JSON.stringify(survey) !== JSON.stringify(normaliseSurvey(null));
+      return '<section class="a4-hero"><div class="a4-hero-l">' + h1 + '<p class="a4-lede">Take the survey and your own print appears here. Then you can see what each of the 7 Acts takes off it, and acts 1 to 5 tick themselves.</p>' +
+        '<a class="btn a4-cta" href="#/" data-action="start-survey">' + (started ? "Finish the survey" : "Take the 5-minute survey") + " " + icon("arrowRight") + "</a></div>" +
+        fpCard(wideScreen.matches ? "typical" : "typical-side", "a4-print", "", '<p class="fp-note">A typical UK resident\'s footprint. Yours is waiting.</p>') + "</section>";
+    }
+    const p = planNow(acts), out = planOut();
+    const body = p.list.length
+      ? '<p class="a4-num"><span class="a4-was tnum">' + p.nowT.toFixed(1) + ' t<span class="sr-only"> now</span></span>' + icon("arrowRight") + '<b class="display tnum" data-after>' + p.afterT.toFixed(1) + '</b><span class="a4-unit" data-after-l>' + planLine(p) + "</span></p>" +
+        '<ul class="a4-plan" aria-label="Your plan">' + p.list.map((a) => '<li><button type="button" role="checkbox" aria-checked="' + !out.includes(a.n) + '" data-action="plan-toggle" data-n="' + a.n + '" style="--c:' + HB_COL[a.n] + '"><i aria-hidden="true">' + icon("check") + "</i><span>" + esc(phone ? ACT_SHORT[a.n] : a.name) + '</span><b class="tnum">−' + (a.save >= 100 ? (a.save / 1000).toFixed(1) + " t" : kgFmt(a.save) + " kg") + "</b></button></li>").join("") + "</ul>" + (phone ? "" : goalHtml(p))
+      : '<p class="a4-num"><b class="display tnum">' + p.nowT.toFixed(1) + '</b><span class="a4-unit">tonnes a year</span></p><p class="a4-lede">' + (made === 7 ? "All seven acts done. Keep measuring to keep it small." : "The four acts that cut your own footprint are done. What's left is helping other people do the same.") + "</p>";
+    return '<section class="a4-hero"><div class="a4-hero-l">' + level + h1 + body + "</div>" +
+      fpCard(wideScreen.matches ? "plan" : "plan-side", "a4-print", "", '<p class="fp-note">' + (p.list.length ? '<i class="fp-dash" aria-hidden="true"></i>The outline is your footprint today.' : "Each ring on a toe is half a tonne.") + "</p>") + "</section>";
+  }
+
+  // ---------- one small step a week ----------
+  // Something for this week, matched to your answers. A new one every
+  // Monday; kept on this device.
+  const KEY_WEEK_STEP = "co2_week_step"; // { "2026-12-21": { i: 3, skip: 1, done: 1 } }
+  const WEEK_STEPS = [
+    { n: 1, t: "Look your bank up in the league table", d: "Two minutes. You'll see how it compares with " + (D.BANKS.length - 1) + " others.", on: (s) => !!(s.banking && s.banking.bank) && !(byKey(D.BANKS, s.banking.bank) || {}).green, act: 1, go: "See the league table" },
+    { n: 3, t: "Cook one new plant-based dinner", d: "Pick something you'd happily eat again next week.", on: (s) => dietType(s) !== "vegan", href: "#/explainer/meals", go: "Where to start" },
+    { n: 4, t: "Walk or cycle one trip you'd normally drive", d: "The two-mile ones are the easiest win.", on: (s) => ownedCars(s).length > 0 },
+    { n: 2, t: "Draught-proof one door or window", d: "Hold a hand near the frame on a windy day to find the worst one." },
+    { n: 7, t: "Ask one person to guess your footprint", d: "Then ask them to guess theirs.", href: "#/friends", go: "Invite them" },
+    { n: 3, t: "Set up an “eat first” shelf", d: "One shelf in the fridge for whatever needs using up.", on: (s) => (s.meals || {}).foodWaste !== "none" },
+    { n: 6, t: "Ask your councillor one question", d: "Bus routes, cycle lanes or cold homes: pick the one you know best.", url: "https://www.writetothem.com", go: "Find your councillor" },
+    { n: 2, t: "Find your yearly kWh on a bill", d: "Then add it to your survey for a sharper print.", action: "quick-edit", step: 3, go: "Update my home answers" },
+    { n: 4, t: "Price one train to somewhere you'd usually fly", d: "Compare door to door, with the trip to the airport.", on: (s) => (s.flights || []).length > 0, url: "https://www.seat61.com", go: "Look up a route" },
+    { n: 1, t: "Ask work which pension fund is the default", d: "One question can start a change for everyone there.", on: (s) => !!(s.banking && s.banking.pensionPot) },
+    { n: 3, t: "Swap beef for beans in one meal", d: "Chilli, bolognese and burritos barely notice.", on: (s) => mealCounts(s).beef > 0 },
+    { n: 4, t: "Check your tyre pressures", d: "Soft tyres burn more fuel. The right numbers are inside the door frame.", on: (s) => ownedCars(s).length > 0 },
+    { n: 6, t: "Check you're registered to vote", d: "It takes about five minutes.", url: "https://www.gov.uk/register-to-vote", go: "Check on GOV.UK" },
+    { n: 7, t: "Send Today's Five to a friend", d: "See who knows their footprints better.", href: "#/five", go: "Play it first" },
+    { n: 3, t: "Freeze three portions of leftovers", d: "Next week's lunches, already made." },
+    { n: 2, t: "Wash everything at 30°C this week", d: "Keep hotter washes for bedding and illness." },
+    { n: 5, t: "Update one answer that was a guess", d: "Better numbers make a truer print.", action: "whats-changed", go: "Update my answers" },
+    { n: 7, t: "Have someone round and switch something together", d: "A bank, a supplier or a recipe." },
+  ];
+  const weekKey = (d) => localDay(weekStartOf(d || new Date()));
+  const weekSteps = () => { const x = lsGet(KEY_WEEK_STEP, {}); return x && typeof x === "object" && !Array.isArray(x) ? x : {}; };
+  function weekStep() {
+    const all = weekSteps(), w = weekKey(), rec = all[w] || {}, s = survey;
+    const fits = (i) => { try { return !!WEEK_STEPS[i] && (!WEEK_STEPS[i].on || !!WEEK_STEPS[i].on(s)); } catch (e) { return false; } };
+    if (rec.done || (rec.i != null && fits(rec.i))) return { w, i: rec.i || 0, done: !!rec.done };
+    const doneBefore = Object.values(all).filter((x) => x.done).map((x) => x.i);
+    const list = WEEK_STEPS.map((_, i) => i).filter(fits), open = list.filter((i) => !doneBefore.includes(i)), use = open.length ? open : list;
+    return { w, i: use[(rec.skip || 0) % use.length], done: false };
+  }
+  function weekRun() {
+    const all = weekSteps();
+    let d = weekStartOf(new Date()), n = 0;
+    if (!(all[localDay(d)] || {}).done) d = dayAdd(d, -7);
+    while ((all[localDay(d)] || {}).done && n < 200) { n++; d = dayAdd(d, -7); }
+    return n;
+  }
+  function weekStepHtml() {
+    const st = weekStep(), x = WEEK_STEPS[st.i], run = weekRun(), phone = onPhoneScreen();
+    const go = !x.go ? "" : x.act ? '<button type="button" class="link-btn" data-action="' + (phone ? "hb-open" : "hb-go") + '" data-n="' + x.act + '">' + x.go + "</button>"
+      : x.action ? '<button type="button" class="link-btn" data-action="' + x.action + '"' + (x.step != null ? ' data-step="' + x.step + '"' : "") + ">" + x.go + "</button>"
+      : '<a class="link-btn" href="' + (x.href || x.url) + '"' + (x.url ? ' target="_blank" rel="noopener"' : "") + ">" + x.go + (x.url ? icon("link") : "") + "</a>";
+    return '<section class="a4-card a4-week' + (st.done ? " done" : "") + '" aria-labelledby="a4-week-h" style="--c:' + HB_COL[x.n] + '"><div class="a4-week-top"><h2 id="a4-week-h">This week\'s small step</h2>' + (run ? "<span>" + run + (run === 1 ? " week" : " weeks") + " in a row</span>" : "") + "</div>" +
+      '<h3 class="display">' + esc(x.t) + "</h3><p>" + (st.done ? "Done. There's a new one on Monday." : esc(x.d)) + "</p>" +
+      '<div class="a4-week-b">' + (st.done ? '<span class="a4-ok">' + icon("check") + "Done this week</span>" : '<button type="button" class="btn btn-green btn-sm" data-action="week-done">' + icon("check") + "Done it</button>" + '<button type="button" class="btn btn-outline btn-sm" data-action="week-skip">Another one</button>') + (st.done ? "" : go) + "</div></section>";
+  }
+
+  // ---------- Today's Five ----------
+  // Five questions a day, the same five for everyone: which has the bigger
+  // footprint? Every figure is worked out from the factors the survey uses,
+  // so the answers always agree with the rest of the site.
+  const KEY_FIVE = "co2_five"; // { last: "2026-12-26", score, marks: "11010", days, run, top }
+  const FIVE_ICON = {
+    plane: "M60 32c0-3-3-5-8-5H40L26 6h-6l7 21H15l-6-7H4l4 12-4 12h5l6-7h12l-7 21h6l14-21h12c5 0 8-2 8-5z", car: "M8 37l5-13c1-3 3-5 7-5h24c4 0 6 2 7 5l5 13c2 1 3 3 3 5v9h-6a6 6 0 0 1-12 0H23a6 6 0 0 1-12 0H5v-9c0-2 1-4 3-5zM17 35h30l-4-10H21z",
+    train: "M18 5h28c5 0 8 3 8 8v28c0 5-3 8-8 8l6 9h-7l-4-6H23l-4 6h-7l6-9c-5 0-8-3-8-8V13c0-5 3-8 8-8zM16 13v14h32V13zM21 34a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM43 34a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", bus: "M14 8h36c4 0 6 3 6 7v34h-4v7h-9v-7H21v7h-9v-7H8V15c0-4 2-7 6-7zM14 16v15h36V16zM18 37a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM46 37a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z",
+    flame: "M34 4c2 12 16 18 16 34a18 18 0 0 1-36 0c0-8 4-13 8-17 0 5 2 8 5 9 3-8 1-17 7-26z", bolt: "M36 4L12 36h16l-4 24 28-34H35z", coin: "M32 5a27 27 0 1 0 0 54 27 27 0 0 0 0-54zM23 47v-5h4v-7h-4v-4h4v-4c0-7 4-11 11-11 3 0 5 1 7 2l-2 5c-1-1-3-1-4-1-4 0-6 1-6 6v3h7v4h-7v7h11v5z",
+    meat: "M13 41C6 24 21 9 38 11c15 2 21 15 15 28S21 60 13 41zM37 21a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13z", leaf: "M55 7C27 7 9 20 9 39c0 5 2 9 5 12 6-17 18-25 28-29-12 9-22 19-26 36h5c2-5 3-6 5-7 25 2 31-20 29-44z",
+    paw: "M32 30c8 0 17 9 17 18 0 6-4 9-9 9-3 0-5-1-8-1s-5 1-8 1c-5 0-9-3-9-9 0-9 9-18 17-18zM12 22a5 7 0 1 0 0 14 5 7 0 0 0 0-14zM52 22a5 7 0 1 0 0 14 5 7 0 0 0 0-14zM23 7a6 8 0 1 0 0 16 6 8 0 0 0 0-16zM41 7a6 8 0 1 0 0 16 6 8 0 0 0 0-16z",
+    drop: "M32 4c9 13 18 22 18 34a18 18 0 0 1-36 0C14 26 23 17 32 4z", phone: "M20 4h24c3 0 5 2 5 5v46c0 3-2 5-5 5H20c-3 0-5-2-5-5V9c0-3 2-5 5-5zM20 12v36h24V12zM29 52v3h6v-3z",
+  };
+  // [name, kg CO2e, picture]
+  function fiveItems() {
+    const fl = (to, cabin) => flightKg({ from: "LHR", to, cabin: cabin || "economy", returnTrip: true });
+    const mi = (k, n) => factorOf(D.TRAVEL_MODES, k) * D.KM_PER_MILE * n, bank = (k, gbp) => byKey(D.BANKS, k).factor * gbp;
+    const day = (k) => byKey(D.MEAL_OPTIONS, k).factor, U = D.UK_PROFILE;
+    return {
+      ny: ["A return flight from London to New York, in economy", fl("JFK"), "plane"], nyb: ["A return flight from London to New York, in business", fl("JFK", "business"), "plane"], syd: ["A return flight from London to Sydney, in economy", fl("SYD"), "plane"],
+      bcn: ["A return flight from London to Barcelona", fl("BCN"), "plane"], edi: ["A return flight from London to Edinburgh", fl("EDI"), "plane"], edt: ["A return train from London to Edinburgh", factorOf(D.TRAVEL_MODES, "train") * 632 * 2, "train"],
+      p1000: ["1,000 miles in a petrol car", mi("car_petrol", 1000), "car"], e1000: ["1,000 miles in an electric car", mi("ev", 1000), "car"], p100: ["100 miles in a petrol car", mi("car_petrol", 100), "car"],
+      t1000: ["1,000 miles by train", mi("train", 1000), "train"], u1000: ["1,000 miles on the Tube", mi("tube", 1000), "train"], b1000: ["1,000 miles by local bus", mi("bus", 1000), "bus"], c1000: ["1,000 miles by coach", mi("coach", 1000), "bus"], m1000: ["1,000 miles by motorcycle", mi("motorcycle", 1000), "car"],
+      gas: ["A year of gas for a typical home", U.gasKwh * D.GAS_FACTOR, "flame"], el: ["A year of electricity for a typical home", U.electricityKwh * D.ELECTRICITY_FACTOR, "bolt"], elg: ["A year of electricity for a typical home, on a green tariff", U.electricityKwh * D.GREEN_ELECTRICITY_FACTOR, "bolt"],
+      wat: ["A year of mains water for one person", ((U.waterLitres * 365) / 1000) * D.WATER_FACTOR, "drop"], ph: ["Charging a phone every night for a year", D.EVERYDAY_COMPARISONS.phoneKwh * 365 * D.ELECTRICITY_FACTOR, "phone"],
+      hi: ["£10,000 for a year with Barclays", bank("barclays", 10000), "coin"], lo: ["£10,000 for a year with Triodos", bank("triodos", 10000), "coin"], mid: ["£10,000 for a year with Nationwide", bank("nationwide", 10000), "coin"], hi1: ["£1,000 for a year with Barclays", bank("barclays", 1000), "coin"],
+      beefd: ["One day of eating with beef", day("beef"), "meat"], lambd: ["One day of eating with lamb", day("lamb"), "meat"], porkd: ["One day of eating with pork", day("pork"), "meat"], vegand: ["One day of eating vegan", day("vegan"), "leaf"],
+      beef: ["A kilo of beef", D.MEAT_PER_KG.beef, "meat"], lamb: ["A kilo of lamb", D.MEAT_PER_KG.lamb, "meat"], pork: ["A kilo of pork", D.MEAT_PER_KG.pork, "meat"], chk: ["A kilo of chicken", D.MEAT_PER_KG.chicken, "meat"],
+      vgy: ["A year of eating vegan", day("vegan") * 365, "leaf"], vey: ["A year of eating vegetarian", day("veggie") * 365, "leaf"], chy: ["A year of eating with chicken every day", day("chicken") * 365, "meat"],
+      dog: ["A dog, for a year", D.DOG_YEARLY, "paw"], cat: ["A cat, for a year", D.CAT_YEARLY, "paw"], horse: ["A horse, for a year", D.HORSE_YEARLY, "paw"],
+    };
+  }
+  // Pairs worth a sentence, heavier one first. One that a change of factor
+  // has turned round is left out.
+  const FIVE_PAIRS = [
+    ["hi", "ny", "Savings can weigh more than a long-haul holiday. That's why Act 1 is money."], ["gas", "el", "Heat is the heavy part of a home."], ["edi", "edt", "City centre to city centre, the train takes about four and a half hours."], ["nyb", "gas", "A bigger seat takes a bigger share of the plane."],
+    ["dog", "cat", "Mostly it's what they eat."], ["beef", "p100", "One kilo of beef weighs more than a hundred miles on the road."], ["hi", "lo", "The same ten thousand pounds, in a different bank."], ["p1000", "e1000", "Even on today's grid, an electric car is about a fifth of the weight."],
+    ["beefd", "vegand", "One beef day weighs about as much as twelve vegan ones."], ["syd", "gas", "Few single choices are bigger than a flight to the other side of the world."], ["el", "ph", "Chargers are tiny. Heat, food, travel and money are where it counts."], ["ny", "dog", "One long flight, or two years of a dog."],
+    ["p1000", "t1000", "The same miles, at about a fifth of the weight."], ["chy", "vgy", "Nobody has to go all the way: a few days a week closes a lot of the gap."], ["b1000", "c1000", "Coaches run fuller and stop less."], ["gas", "bcn", "A winter of heating outweighs a weekend away, though a whole home shares it."],
+    ["lambd", "porkd", "Pigs burp far less methane than sheep and cows."], ["hi1", "p100", "Even a thousand pounds adds up over a year."], ["wat", "ph", "Neither is where the weight is."],
+  ];
+  const fiveSeed = (str) => {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  };
+  function fiveDeal(daily) {
+    const I = fiveItems(), ks = Object.keys(I), today = localDay(new Date()), rnd = fiveSeed(daily ? "five-" + today : "more-" + Math.random());
+    const q = (a, b) => I[a][1] / I[b][1], good = FIVE_PAIRS.filter(([a, b]) => q(a, b) >= 1.2), out = [], used = new Set();
+    const put = (a, b, l) => { used.add(a); used.add(b); out.push(rnd() < 0.5 ? { x: a, y: b, l } : { x: b, y: a, l }); };
+    const n = Math.round((new Date(today + "T12:00") - new Date("2026-01-01T12:00")) / 864e5);
+    for (let j = 0, k = daily ? n * 2 : Math.floor(rnd() * good.length); j < good.length && out.length < 2; j++) { const p = good[(k + j) % good.length]; if (!used.has(p[0]) && !used.has(p[1])) put(p[0], p[1], p[2]); }
+    for (let g = 0; g < 4000 && out.length < 5; g++) {
+      const a = ks[Math.floor(rnd() * ks.length)], b = ks[Math.floor(rnd() * ks.length)];
+      if (a === b || used.has(a) || used.has(b) || q(a, b) < 1.35 || q(a, b) > 8 || (I[a][2] === I[b][2] && rnd() < 0.6)) continue;
+      const p = good.find((x) => x[0] === a && x[1] === b);
+      put(a, b, p ? p[2] : "");
+    }
+    return out;
+  }
+  const fiveRec = () => { const x = lsGet(KEY_FIVE, {}); return x && typeof x === "object" ? x : {}; };
+  const kgWords = (kg) => (kg >= 1000 ? (kg / 1000).toFixed(1) + " t" : kg >= 10 ? kgFmt(kg) + " kg" : kg.toFixed(1) + " kg");
+  const fiveMarks = (m) => '<span class="t5-marks" role="img" aria-label="' + [...m].filter((c) => c === "1").length + ' right">' + [...m].map((c) => '<i class="' + (c === "1" ? "hit" : "miss") + '"></i>').join("") + "</span>";
+  function fiveHtml(page) {
+    const rec = fiveRec(), today = localDay(new Date()), H = page ? "h1" : "h2";
+    if (ui.five && ui.five.daily && ui.five.day !== today) ui.five = null;
+    const played = rec.last === today, run = rec.last === today || rec.last === localDay(dayAdd(new Date(), -1)) ? rec.run || 0 : 0;
+    const head = (sub) => '<div class="t5-head"><' + H + ' id="t5-h" class="display">Today\'s Five</' + H + "><p>" + sub + "</p>" + (run ? '<span class="t5-run"><b class="tnum">' + run + "</b> " + (run === 1 ? "day" : "days") + " in a row</span>" : "") + "</div>";
+    if (!ui.five && played) {
+      const say = ["Every one a surprise. You'll see these differently tomorrow.", "A tricky set. Five new ones tomorrow.", "Not bad at all. Five new ones tomorrow.", "Good instincts. Five new ones tomorrow.", "Nearly perfect. Five new ones tomorrow.", "Perfect. You know your footprints."][rec.score];
+      return head("Done for today.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + rec.score + "</b> out of 5</p>" + fiveMarks(rec.marks || "") + "<p>" + say + "</p>" +
+        '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-share">' + icon("share") + 'Share my score</button><button type="button" class="btn t5-alt" data-action="five-more">Play five more</button></div>' + (ui.fiveMsg ? '<p class="xs" role="status">' + esc(ui.fiveMsg) + "</p>" : "") + "</div>";
+    }
+    if (!ui.five) ui.five = { daily: true, day: today, q: fiveDeal(true), i: 0, hit: "", pick: null };
+    const g = ui.five;
+    if (g.i >= 5) return head("Practice round.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + [...g.hit].filter((c) => c === "1").length + "</b> out of 5</p>" + fiveMarks(g.hit) + "<p>Practice rounds don't count towards your run.</p>" + '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-more">Play five more</button></div></div>';
+    const I = fiveItems(), q = g.q[g.i], c = [I[q.x], I[q.y]], done = g.pick != null, max = Math.max(c[0][1], c[1][1]), ratio = max / Math.min(c[0][1], c[1][1]);
+    const right = done && c[g.pick][1] === max;
+    return head(g.daily ? "Which has the bigger footprint? Five questions, new every day." : "Which has the bigger footprint? A practice round.") +
+      '<div class="t5-play"><p class="t5-step"><span class="t5-marks" aria-hidden="true">' + [0, 1, 2, 3, 4].map((i) => '<i class="' + (i < g.hit.length ? (g.hit[i] === "1" ? "hit" : "miss") : i === g.i ? "now" : "") + '"></i>').join("") + "</span>Question " + (g.i + 1) + " of 5</p>" +
+      '<div class="t5-vs' + (done ? " done" : "") + '">' + c.map(([name, v, ic], i) => {
+        const z = 30 + 70 * Math.sqrt(v / max);
+        return '<button type="button" data-action="five-pick" data-i="' + i + '"' + (done ? ' aria-disabled="true"' : "") + ' class="t5-card' + (done ? (v === max ? " heavy" : " light") : "") + (done && g.pick === i ? " mine" : "") + '"><span class="t5-art" aria-hidden="true">' +
+          (done && window.CO2_PRINT ? '<svg viewBox="-110 -90 220 385" style="height:' + z.toFixed(0) + '%"><path d="' + window.CO2_PRINT.SOLE + '" transform="scale(100)"/></svg>' : '<svg viewBox="0 0 64 64"><path fill-rule="evenodd" d="' + FIVE_ICON[ic] + '"/></svg>') +
+          '</span><b class="display">' + esc(name) + "</b><small>" + (done ? '<span class="tnum">' + kgWords(v) + "</span>" + (v === max ? ", the heavier one" : "") : "This one") + "</small></button>";
+      }).join("") + "</div>" +
+      (done ? '<div class="t5-after" role="status"><p><b>' + (right ? "Yes." : "Not this time.") + "</b> The heavier one is " + (ratio < 1.95 ? Math.round((ratio - 1) * 100) + "% more." : (ratio < 2.05 ? "twice" : (ratio < 9.5 ? ratio.toFixed(1).replace(".0", "") : kgFmt(ratio)) + " times") + " the other.") + (q.l ? " " + q.l : "") + '</p><button type="button" class="btn t5-main" data-action="five-next">' + (g.i === 4 ? "See my score" : "Next") + " " + icon("arrowRight") + "</button></div>" : "") + "</div>";
+  }
+  const fiveSection = (page) => '<section class="t5' + (page ? " page" : "") + '" aria-labelledby="t5-h" data-five="' + (page ? 1 : 0) + '">' + fiveHtml(page) + "</section>";
+  function paintFive(focus) {
+    const box = app.querySelector("[data-five]");
+    if (!box) return;
+    box.innerHTML = glyphify(fiveHtml(box.dataset.five === "1"));
+    const el = focus && box.querySelector(focus);
+    if (el) el.focus({ preventScroll: true });
+  }
+  function renderFive() {
+    return '<div class="container five-page">' + fiveSection(true) + '<p class="xs muted">All worked out from the same official and published figures as the survey. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p>' +
+      '<div class="chip-row">' + (survey && survey.completedAt ? '<a class="btn btn-outline" href="#/habits">Back to Actions</a>' : '<a class="btn btn-green" href="#/" data-action="start-survey">Find your own footprint ' + icon("arrowRight") + "</a>") + "</div></div>";
+  }
+  // A one-line way in, for Results and the Survey tab.
+  function fiveTeaser() {
+    const rec = fiveRec(), played = rec.last === localDay(new Date());
+    return '<a class="t5-tease" href="#/five"><span class="t5-tease-n display" aria-hidden="true">5</span><span class="min0"><b class="display">Today\'s Five</b><small>' + (played ? "You got " + rec.score + " out of 5. New ones tomorrow." : "Which has the bigger footprint? Five quick questions, new every day.") + "</small></span>" + icon("chevronRight") + "</a>";
+  }
+
+  // ---------- badges and tracks ----------
+  // Badges are for the acts. Tracks are for the everyday things: British
+  // animals whose prints turn up beside yours. Kept on this device.
+  const KEY_TRACKS = "co2_tracks"; // { robin: "2026-12-26", ... }
+  const trkE = (x, y, a, b, r) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + a + '" ry="' + b + '"' + (r ? ' transform="rotate(' + r + " " + x + " " + y + ')"' : "") + "/>";
+  const trkL = (w, ...l) => '<path d="' + l.map((p) => "M" + p[0] + " " + p[1] + "L" + p[2] + " " + p[3]).join("") + '" fill="none" stroke="currentColor" stroke-width="' + w + '" stroke-linecap="round"/>';
+  const habitDays = (re) => Object.values(dailyLog()).filter((d) => d.some((k) => re.test(k))).length;
+  const TRACKS = [
+    ["robin", "Robin", "Finish the survey", () => !!(survey && survey.completedAt), trkL(6, [50, 60, 50, 16], [50, 60, 27, 28], [50, 60, 73, 28], [50, 60, 50, 90])],
+    ["hare", "Brown hare", "Tick your first daily habit", () => habitDays(/./) >= 1, trkE(31, 30, 9, 21, -4) + trkE(69, 30, 9, 21, 4) + trkE(47, 66, 7, 10) + trkE(53, 88, 7, 10)],
+    ["badger", "Badger", "Finish a weekly step", () => Object.values(weekSteps()).some((x) => x.done), trkE(50, 68, 27, 14) + trkE(20, 46, 6, 7) + trkE(35, 39, 6, 7) + trkE(50, 36, 6, 7) + trkE(65, 39, 6, 7) + trkE(80, 46, 6, 7) + trkE(17, 25, 2, 8) + trkE(34, 17, 2, 9) + trkE(50, 14, 2, 9) + trkE(66, 17, 2, 9) + trkE(83, 25, 2, 8)],
+    ["otter", "Otter", "Play Today's Five on three days", () => (fiveRec().days || 0) >= 3, '<path d="M50 80C28 78 14 62 16 48C22 34 38 20 50 18C62 20 78 34 84 48C86 62 72 78 50 80Z" opacity=".32"/>' + trkE(50, 66, 17, 13) + trkE(20, 50, 7, 8, -40) + trkE(33, 30, 7, 9, -18) + trkE(50, 22, 7, 9) + trkE(67, 30, 7, 9, 18) + trkE(80, 50, 7, 8, 40)],
+    ["mallard", "Mallard", "Get five out of five", () => (fiveRec().top || 0) >= 5, '<path d="M50 88L16 26Q34 36 50 14Q66 36 84 26Z"/>'],
+    ["hedgehog", "Hedgehog", "Tick a food habit on three days", () => habitDays(/^a3:/) >= 3, trkE(50, 63, 15, 13) + trkE(20, 45, 4.5, 8, -55) + trkE(33, 27, 4.5, 9, -24) + trkE(50, 20, 4.5, 9) + trkE(67, 27, 4.5, 9, 24) + trkE(80, 45, 4.5, 8, 55)],
+    ["deer", "Roe deer", "Tick a travel habit on three days", () => habitDays(/^a4:/) >= 3, '<path d="M46 12C31 26 26 56 31 84C39 92 46 86 47 74Z"/><path d="M54 12C69 26 74 56 69 84C61 92 54 86 53 74Z"/>'],
+    ["squirrel", "Red squirrel", "Tick a home habit on five days", () => habitDays(/^a2:/) >= 5, trkE(24, 42, 8, 13) + trkE(76, 42, 8, 13) + [14, 21, 28, 35].map((x) => trkE(x, 21, 2.6, 5) + trkE(100 - x, 21, 2.6, 5)).join("") + trkE(41, 80, 6, 8) + trkE(59, 80, 6, 8) + [36, 41, 46].map((x) => trkE(x, 66, 2, 4) + trkE(100 - x, 66, 2, 4)).join("")],
+    ["fox", "Red fox", "Keep a habit going for seven days", () => dailyStats().streak >= 7, trkE(50, 69, 13, 11) + trkE(31, 50, 7, 11, -14) + trkE(69, 50, 7, 11, 14) + trkE(41, 30, 7, 11, -4) + trkE(59, 30, 7, 11, 4) + trkE(40, 13, 1.6, 4) + trkE(60, 13, 1.6, 4)],
+    ["heron", "Grey heron", "Finish four weekly steps", () => Object.values(weekSteps()).filter((x) => x.done).length >= 4, trkL(5, [50, 58, 50, 8], [50, 58, 20, 20], [50, 58, 80, 20], [50, 58, 58, 95])],
+    ["wildcat", "Wildcat", "Set a goal for the year", () => !!lsGet(KEY_YEAR_GOAL, null), '<path d="M34 74C34 60 43 56 50 56C57 56 66 60 66 74C66 82 58 80 50 80C42 80 34 82 34 74Z"/>' + trkE(27, 51, 8, 10, -22) + trkE(41, 32, 8, 10, -6) + trkE(59, 32, 8, 10, 6) + trkE(73, 51, 8, 10, 22)],
+    ["beaver", "Beaver", "Have a friend finish the survey", () => !!(ui.actsInfo && ui.actsInfo.finished > 0), '<path d="M50 94C40 92 36 80 36 70L8 34L28 44L32 10L46 38L50 4L54 38L68 10L72 44L92 34L64 70C64 80 60 92 50 94Z" opacity=".32"/>' + trkE(50, 78, 13, 14) + trkE(20, 42, 4.5, 11, -50) + trkE(33, 24, 4.5, 13, -20) + trkE(50, 17, 4.5, 13) + trkE(67, 24, 4.5, 13, 20) + trkE(80, 42, 4.5, 11, 50)],
+  ];
+  function tracksFound() {
+    const got = lsGet(KEY_TRACKS, null) || {}, first = !Object.keys(got).length;
+    let changed = false;
+    TRACKS.forEach(([id, , , ok]) => {
+      let yes = false;
+      if (!got[id]) try { yes = ok(); } catch (e) {}
+      if (!yes) return;
+      got[id] = localDay(new Date());
+      changed = true;
+      if (!first) (ui.newTracks = ui.newTracks || {})[id] = 1;
+    });
+    if (changed) lsSet(KEY_TRACKS, got);
+    return got;
+  }
+  function tracksHtml() {
+    const got = tracksFound(), n = TRACKS.filter((t) => got[t[0]]).length;
+    return '<section class="a4-tracks" aria-labelledby="a4-tr-h"><div class="hb3-bhead"><h2 id="a4-tr-h" class="display">Tracks</h2><span class="tnum">' + n + " of " + TRACKS.length + "</span><p>Animals that turn up beside your print as you keep going.</p></div><ul>" +
+      TRACKS.map(([id, name, how, , art]) => '<li class="' + (got[id] ? "got" : "") + '"><svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">' + art + "</svg><b>" + name + "</b><small>" + (ui.newTracks && ui.newTracks[id] ? "New" : got[id] ? '<span class="sr-only">Found: </span>' + how : how) + "</small></li>").join("") + "</ul></section>";
   }
 
   // ==================== Explainer page ====================
@@ -6402,7 +6863,7 @@
         : { n: 2, name: "Move your energy", what: "to a 100% renewable supplier, and electrify", icon: SW_ICONS.energy, cat: "energy", ...(ready ? auto(area("energy")) : auto()) },
       { n: 3, name: "More plant-based food", what: "seasonal and local where you can", icon: SW_ICONS.meals, cat: "meals", ...(ready ? auto(area("meals")) : auto()) },
       { n: 4, name: "More green travel", what: "walk, cycle, take the train, fly less", icon: HB_TRAIN, cat: travel.length && travel[0].done ? "flights" : "commute",
-        done: travelDone, save: travelDone ? 0 : travelSave,
+        done: travelDone, save: travelDone ? 0 : travelSave, cuts: ready ? { commute: travel[0].done ? 0 : travel[0].save, flights: travel[1].done ? 0 : travel[1].save } : null,
         sub: !ready ? "Finish your survey to see" : travelDone ? "Done · green commute and no flights" :
           [travel[0].done ? "Commute done" : "Commute not yet" + (travel[0].why ? " (" + travel[0].why.replace(/^Not yet: /, "").split(".")[0] + ")" : ""), travel[1].done ? "no flights" : "flights not yet"].join(" · ") + (travelSave >= 0.5 ? " · could save " + kgFmt(travelSave) + " kg a year" : "") },
       { n: 5, name: "Monitor your CO₂ footprint", what: "and cut where you can", icon: HB_CHART, href: "#/acts/monitor", done: !!ready, sub: ready ? "Done · you've measured it with CO2 Counter" : "Take the survey to tick this one" },
@@ -6430,10 +6891,10 @@
     7: "Friends copy friends. Seven of you doing the 7 Acts is seven times the cut.",
   };
   const HB_STEPS = {
-    1: [["Pick a bank", "The Current Account Switch Service moves everything for you in 7 working days."], ["Open an account and switch", ""], ["Update your survey to bank it", ""]],
-    2: [["Pick a supplier", "Switching online takes about 10 minutes. Your new supplier does the rest."], ["Switch online", ""], ["Update your survey to bank it", ""]],
-    3: [["Try a box or a recipe kit", "Start with one meal a week."], ["Swap a few meals a week", ""], ["Update your survey to bank it", ""]],
-    4: [["Pick a trip you make often", "Start with one trip, not all of them."], ["Try it by train, bus or bike", ""], ["Update your survey to bank it", ""]],
+    1: [["Pick a bank", "The Current Account Switch Service moves everything for you in 7 working days."], ["Open an account and switch", ""], ["Update your survey to tick it off", ""]],
+    2: [["Pick a supplier", "Switching online takes about 10 minutes. Your new supplier does the rest."], ["Switch online", ""], ["Update your survey to tick it off", ""]],
+    3: [["Try a box or a recipe kit", "Start with one meal a week."], ["Swap a few meals a week", ""], ["Update your survey to tick it off", ""]],
+    4: [["Pick a trip you make often", "Start with one trip, not all of them."], ["Try it by train, bus or bike", ""], ["Update your survey to tick it off", ""]],
     5: [["Retake the survey", "About 5 minutes, every few months."], ["See what changed", ""], ["Come back next season", ""]],
     6: [["Find your MP", "About 5 minutes with the letter we start for you."], ["Send the letter", ""], ["It ticks itself when our copy arrives", ""]],
     7: [["Share your invite link", "One link, sent to anyone."], ["Friends take the survey", ""], ["Ticks itself when seven have", ""]],
@@ -7305,7 +7766,7 @@
         : a.n === 6 && a.manual ? HB_STEPS[6].slice(0, 2).concat([["Tick it off here", ""]])
         : HB_STEPS[a.n];
     const steps = (a) =>
-      '<div class="hb3-quest"><span class="hb3-k">Your quest</span><ol>' +
+      '<div class="hb3-quest"><span class="hb3-k">How to do it</span><ol>' +
       stepsOf(a).map((s, i) => {
         // Measuring never finishes: once it's done, coming back is what's next.
         const next = a.n === 5 && i === 2, got = a.done && !next;
@@ -7373,27 +7834,28 @@
     const shows = (a) => ready && !a.done && a.save >= 0.5;
     const subOf = (a) => (shows(a) ? String(a.sub).replace(/ · could save [\d,]+ kg a year$/, "") : a.sub);
     const chip = (a) =>
-      a.done ? '<span class="hb3-chip done">' + icon(hbVerified(a) ? "shield" : "check") + (hbVerified(a) ? "Verified" : "Banked") + "</span>"
+      a.done ? '<span class="hb3-chip done">' + icon(hbVerified(a) ? "shield" : "check") + (hbVerified(a) ? "Verified" : "Done") + "</span>"
         : a.pending ? '<span class="hb3-chip wait">' + icon("clock") + "Waiting</span>"
-        : shows(a) ? '<span class="hb3-chip kg"><b class="tnum">−' + kgFmt(a.save) + "</b> kg</span>"
-        : a.n === 7 && ui.actsInfo ? '<span class="hb3-chip">' + Math.min(7, ui.actsInfo.finished || 0) + " of 7</span>"
+        : shows(a) ? '<span class="hb3-chip kg"><b class="tnum">−' + kgFmt(a.save) + "</b> <span>kg<i> a year</i></span></span>"
+        : a.n === 6 ? '<span class="hb3-chip">1 letter</span>'
+        : a.n === 7 ? '<span class="hb3-chip">' + (ui.actsInfo ? Math.min(7, ui.actsInfo.finished || 0) + " of 7 joined" : "Invite 7") + "</span>"
         : '<span class="hb3-chip">' + (ready || a.n > 5 ? "Ready" : "Survey first") + "</span>";
     // What it's worth, as a plain figure in the header, like the one on Results.
     const reward = (a) =>
-      a.done ? '<span class="hb3-worth"><span class="hb3-got">' + icon(hbVerified(a) ? "shield" : "check") + (hbVerified(a) ? "Verified" : "Banked") + "</span></span>"
+      a.done ? '<span class="hb3-worth"><span class="hb3-got">' + icon(hbVerified(a) ? "shield" : "check") + (hbVerified(a) ? "Verified" : "Done") + "</span></span>"
         : shows(a) ? '<span class="hb3-worth"><b class="display tnum">−' + kgFmt(a.save) + "</b> <small>kg a year</small></span>" : "";
     // The badge sits on the act's icon once it's banked.
     const node = (a) =>
       '<span class="hb-node ' + state(a) + '" aria-hidden="true">' + svgPath(a.icon, 22) +
       (a.done ? '<span class="hb3-pin" title="' + esc(HB_BADGE[a.n]) + '">' + icon("check") + "</span>" : a.pending ? '<span class="hb3-pin wait">' + icon("clock") + "</span>" : "") + "</span>";
-    const row = (a, i) => {
+    const row = (a, i, first) => {
       const cls = "hb-row hb-card hb3-tile " + state(a) + (a.done ? " done" : a.pending ? " pending" : "");
       return (
         '<li class="hb-item" id="hb-act-' + a.n + '" style="--i:' + i + ";--c:" + HB_COL[a.n] + '">' +
         '<details class="hb-acc" data-n="' + a.n + '"' + (ui.hbOpen[a.n] ? " open" : "") + '><summary class="' + cls + '"' + (a.cat ? ' data-cat="' + a.cat + '"' : "") + ">" +
-        node(a) + '<span class="hb3-actn">Act ' + a.n + ' <span class="hb3-q">· Quest</span></span>' +
-        '<span class="min0 hb-body"><span class="display hb-name">' + esc(a.name) + '</span><span class="hb-sub">' + esc(subOf(a)) + "</span></span>" +
-        chip(a) + reward(a) + '<span class="sr-only">' + (a.done ? "done" : a.pending ? "waiting" : "not done yet") + "</span>" +
+        node(a) + '<span class="hb3-actn">Act ' + a.n + "</span>" +
+        '<span class="min0 hb-body"><span class="display hb-name">' + esc(a.name) + '</span><span class="hb-sub">' + esc(subOf(a)) + '</span><span class="a4-what">' + esc(first ? HB_WHY[a.n] : a.done || a.pending ? subOf(a).replace(/^(Done|Verified|Asked) · /, "").replace(/^./, (c) => c.toUpperCase()) : a.what.replace(/^./, (c) => c.toUpperCase())) + "</span></span>" +
+        chip(a) + reward(a) + (first ? '<span class="a4-go" aria-hidden="true">Show me how ' + icon("arrowRight") + "</span>" : "") + '<span class="sr-only">' + (a.done ? "done" : a.pending ? "waiting" : "not done yet") + "</span>" +
         '<span class="hb-chev" aria-hidden="true">' + icon("x") + "</span></summary>" +
         '<div class="hb-acc-body">' + inside(a) + "</div></details></li>"
       );
@@ -7419,17 +7881,6 @@
       '<div class="hb-ring-box"><svg class="hb-ring" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="' + made + " of 7 acts done" + (waiting ? ", " + waiting + " waiting for confirmation" : "") + '">' +
       segs.map((s) => s.path).join("") + segs.map((s) => s.label).join("") + "</svg>" +
       '<div class="hb-ring-mid"><div><b class="display tnum">' + made + "<small>/7</small></b><span>done</span></div></div></div>";
-
-    // Your next best act: the biggest saving still to bank.
-    const best = nextAct(acts);
-    const spot = !ready
-      ? '<section class="hb3-spot" aria-label="Start here"><span class="hb3-k">Start here</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_CHART, 26) + '</span><div class="min0"><b class="display">Take the survey</b><span>Acts 1 to 5 tick themselves from it</span></div></div>' +
-        '<button type="button" class="hb3-go" data-action="start-survey">Let\'s go ' + icon("arrowRight") + "</button></section>"
-      : best
-        ? '<section class="hb3-spot" aria-label="Your next best act"><span class="hb3-k">Your next best act</span><div class="hb3-spot-main"><span class="hb3-spot-ic" style="background:color-mix(in srgb, ' + HB_COL[best.n] + ' 62%, #000)">' + svgPath(best.icon, 26) + '</span><div class="min0"><b class="display">' + esc(best.name) + "</b><span>" +
-          (shows(best) ? "−" + kgFmt(best.save) + " kg a year to bank" : "Act " + best.n + " · ready when you are") + "</span></div></div>" +
-          '<button type="button" class="hb3-go" data-action="hb-go" data-n="' + best.n + '">Let\'s do it ' + icon("arrowRight") + "</button></section>"
-        : '<section class="hb3-spot" aria-label="All done"><span class="hb3-k">Forest level</span><div class="hb3-spot-main"><span class="hb3-spot-ic">' + svgPath(HB_STAR, 26) + '</span><div class="min0"><b class="display">All seven done</b><span>Keep measuring to keep your line falling</span></div></div></section>';
 
     // The party for newly banked acts.
     const party = false
@@ -7471,22 +7922,36 @@
     // sheet (pick one, then step by step how to do it).
     if (onPhoneScreen() && currentPath() === "/habits/level")
       return '<div class="container hb-page hb2 hb3 hbf-level">' + hero +
-        '<p class="hbf-pass-k">Your passport: a stamp for each act you do</p>' + badges + "</div>";
+        '<p class="hbf-pass-k">A badge for each act you do, and tracks for the everyday things</p>' + badges + tracksHtml() + "</div>";
     if (onPhoneScreen()) {
       hbSheetBuild = (fresh) => hbPhoneSheet({ acts, ready, inside, offerList, kgOf, cutOf, explain, stepOf, travelStep, banked, areaOf }, fresh);
       return hbPhonePage({ acts, ready, made, lv, nextLv, toSave, party, shows, state });
     }
     hbSheetBuild = null;
+    // The acts in the order that suits you: the biggest saving first, then
+    // the rest, then the two about other people, then what's done.
+    const best = ready ? nextAct(acts) : null;
+    const left = acts.filter((a) => !a.done && a !== best);
+    const then = left.filter((a) => a.n <= 5).sort((x, y) => (x.pending ? 1 : 0) - (y.pending ? 1 : 0) || (ready ? (y.save || 0) - (x.save || 0) : 0) || x.n - y.n);
+    const spread = left.filter((a) => a.n > 5), finished = acts.filter((a) => a.done);
+    let k = 0;
+    const group = (id, title, list, note, first) => (list.length
+      ? '<section class="a4-group" aria-labelledby="' + id + '"><div class="a4-sec"><h2 id="' + id + '" class="display">' + title + "</h2>" + (note ? "<span>" + note + "</span>" : "") + '</div><ol class="hb-list a4-list' + (first ? " first" : "") + '">' + list.map((a) => row(a, k++, first)).join("") + "</ol></section>"
+      : "");
+    const extras = [gridCard(), sundayOffer(acts), weeklyOffer(), connectorHabitsRow()].filter(Boolean);
     return (
-      '<div class="container hb-page hb2 hb3' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
-      (ready ? "" : hbStartCard()) + '<div class="a3-cols"><div class="a3-main">' +
-      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The 7 Acts by Real Zero, ranked for you. Start with the one that cuts the most. ' + (ready ? '<a class="link-btn" href="/greener-switches/">See your switches</a>' : "") + "</p></div>" +
-      a3Band({ made, lv, toSave, ready }) + spot +
-      '<section class="hb-acts" aria-labelledby="hb3-ah"><div class="hb3-ahead"><h2 id="hb3-ah" class="display">The 7 Acts</h2><span>Tap one to start</span></div>' +
-      '<ol class="hb-list hb3-grid">' + acts.map(row).join("") + "</ol></section>" + gridCard() + "</div>" +
-      '<aside class="a3-side">' + badges + dailyCardHtml(!animate) + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() + "</aside></div>" +
-
-      '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.</p></div>'
+      '<div class="container hb-page hb2 hb3 a4' + (animate ? " hb-anim" : "") + '" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' +
+      a4Hero({ made, lv, ready, acts }) +
+      '<div class="a3-cols"><div class="a3-main">' +
+      group("a4-g1", "Start here", best ? [best] : [], best && best.save >= 0.5 && best.n <= 4 ? "Your biggest cut" : "", true) +
+      group("a4-g2", best ? "Then" : "The 7 Acts", then, "") +
+      group("a4-g3", "Spread the change", spread, "") +
+      group("a4-g4", "Done", finished, finished.length + " of 7") +
+      '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.' + (ready ? ' <a class="link-btn xs" href="/greener-switches/">Compare the switches</a>' : "") + "</p></div>" +
+      '<aside class="a3-side">' + (ready ? weekStepHtml() : "") + dailyCardHtml(!animate) + "</aside></div>" +
+      fiveSection() +
+      '<div class="a4-card a4-pair">' + badges + tracksHtml() + "</div>" +
+      (extras.length ? '<div class="a4-extras">' + extras.join("") + "</div>" : "") + "</div>"
     );
   }
   // ==================== Daily habits ====================
@@ -8891,7 +9356,7 @@
       ((dailyLog()[localDay(new Date())] || []).some((x) => actOf(x) === "a" + n) ? '<p class="xs muted pl-note">Already ticked today: the tick moves to the habit you pick.</p>' : "") + "</div></div></div>"
     );
   }
-  function paintPlanSheet() {
+  function paintGoalSheet() {
     const keep = modalRoot.querySelector(".sheet-body");
     const top = keep ? keep.parentElement.scrollTop : 0;
     modalRoot.innerHTML = planSheetHtml();
@@ -9160,21 +9625,14 @@
 
   // Checked by us (the MP letter, the invite link, the bill payer's confirmation), not just ticked.
   const hbVerified = (a) => !!a.done && (!!a.verifiedTick || /^Verified/.test(a.sub || ""));
-  // My Habits before the survey: the first thing to do, at the top.
-  function hbStartCard() {
-    const started = JSON.stringify(survey) !== JSON.stringify(normaliseSurvey(null));
-    return '<section class="hb-start" aria-labelledby="hb-start-h"><span class="hb-start-ic" aria-hidden="true">' + icon("clipboard") + '</span><div class="min0">' +
-      '<h2 id="hb-start-h" class="display">' + (started ? "Finish the survey first" : "Start with the survey") + "</h2>" +
-      "<p>About 5 minutes. Acts 1 to 5 tick themselves from your answers, and your daily habits and kilos are worked out from them.</p></div>" +
-      '<a class="btn btn-green hb-start-go" href="#/" data-action="start-survey">' + (started ? "Continue the survey" : "Take the survey") + " " + icon("arrowRight") + "</a></section>";
-  }
   // The next Act, in sight as soon as My Habits opens (the list's own Next
   // row is two screens down on a phone). The same lime as on Results.
   // The next step, the same on every page: the biggest saving among Acts 1
-  // to 4 that's still to do, then the first Act left.
+  // to 4 that's still to do and in your plan, then the first Act left.
   const nextAct = (acts) => {
-    const open = acts.filter((a) => !a.done && !a.pending);
-    return open.filter((a) => a.n <= 4 && a.save >= 0.5).sort((x, y) => y.save - x.save)[0] || open[0] || null;
+    const open = acts.filter((a) => !a.done && !a.pending), out = planOut();
+    const cuts = open.filter((a) => a.n <= 4 && a.save >= 0.5).sort((x, y) => y.save - x.save);
+    return cuts.find((a) => !out.includes(a.n)) || cuts[0] || open[0] || null;
   };
   function hbNextBar(a) {
     if (!a) return "";
@@ -9183,29 +9641,6 @@
       '<span class="min0 hbf-nb-t"><small>Your next act</small><b class="display">' + esc(a.name) + "</b></span>" +
       (kg ? '<span class="hbf-nb-kg tnum">' + kg + "</span>" : "") + '<span class="hbf-nb-go" aria-hidden="true">' + icon("arrowRight") + "</span></button>";
   }
-  // Your level as a plant that grows: where you are and the next two stages.
-  function a3Stages(lv) {
-    const start = Math.max(0, Math.min(lv, HB_LEVELS.length - 3));
-    return '<div class="a3-stages" role="img" aria-label="Your level: ' + HB_LEVELS[lv][1] + '">' +
-      [start, start + 1, start + 2].map((i) => {
-        const l = HB_LEVELS[i], at = l[0];
-        return '<span class="a3-stage' + (i === lv ? " on" : i < lv ? " past" : "") + '" style="--i:' + (i - start) + '" aria-hidden="true">' + hbTree(l[1], "st") +
-          "<b>" + l[1] + "</b><small>" + (i === lv ? "You are here" : i < lv ? "Done" : "After " + at + (at === 1 ? " act" : " acts")) + "</small></span>";
-      }).join("") + "</div>";
-  }
-  // The band at the top of Actions: acts done, what the rest would cut, and the plant.
-  function a3Band(o) {
-    const { made, lv, toSave, ready } = o;
-    let now = 0;
-    try { now = ready ? footprint(survey).totalYearly : 0; } catch (e) {}
-    return '<a class="a3-band" href="#/habits/level" aria-label="Your level and badges: ' + HB_LEVELS[lv][1] + ", " + made + ' of 7 acts done">' +
-      '<span class="a3-band-l"><span class="a3-lvl">' + HB_LEVELS[lv][1] + " · level " + (lv + 1) + "</span>" +
-      '<span class="a3-count"><b class="display tnum">' + made + " of 7</b><span>acts done</span></span>" +
-      '<span class="a3-seg" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<i class="' + (i < made ? "on" : "") + '" style="--i:' + i + '"></i>').join("") + "</span>" +
-      (ready && toSave >= 0.5 && now ? '<span class="a3-togo">Do the rest of acts 1 to 4: <b class="tnum">' + (now / 1000).toFixed(1) + ' t</b> → <b class="tnum a3-after">' + (Math.max(0, now - toSave) / 1000).toFixed(1) + " t</b> a year</span>" : "") +
-      "</span>" + a3Stages(lv) + "</a>";
-  }
-
   function hbPhonePage(o) {
     const { acts, ready, made, lv, nextLv, toSave, party, shows, state } = o;
     const toNext = nextLv ? nextLv[0] - made : 0;
@@ -9215,7 +9650,7 @@
         : a.pending ? '<span class="hbf-r"><b>' + icon("clock") + "</b><small>Waiting</small></span>"
         : shows(a) ? '<span class="hbf-r"><b class="tnum">−' + kgFmt(a.save) + ' kg</b><small>a year</small></span>'
         : a.n === 6 ? '<span class="hbf-r"><b>1 letter</b><small>to your MP</small></span>'
-        : a.n === 7 && ui.actsInfo ? '<span class="hbf-r"><b class="tnum">' + Math.min(7, ui.actsInfo.finished || 0) + ' of 7</b><small>friends joined</small></span>'
+        : a.n === 7 ? '<span class="hbf-r"><b class="tnum">' + (ui.actsInfo ? Math.min(7, ui.actsInfo.finished || 0) + " of 7</b><small>friends joined" : "Invite 7</b><small>friends") + "</small></span>"
         : '<span class="hbf-r"><small>' + (ready || a.n > 5 ? "Ready" : "Survey first") + "</small></span>";
     const row = (a, next) =>
       '<li><button type="button" class="hbf-row ' + state(a) + (a.pending ? " pending" : "") + '" data-action="hb-open" data-n="' + a.n + '">' + tile(a) +
@@ -9225,21 +9660,22 @@
     const todo = acts.filter((a) => !a.done);
     const done = acts.filter((a) => a.done);
     const nextOne = nextAct(todo);
-    if (nextOne) todo.splice(0, 0, todo.splice(todo.indexOf(nextOne), 1)[0]);
+    // The next act first, then the biggest savings, then acts 5 to 7.
+    todo.sort((x, y) => (y === nextOne) - (x === nextOne) || (y.n <= 4 ? y.save || 0 : 0) - (x.n <= 4 ? x.save || 0 : 0) || x.n - y.n);
     // Everyday habits, the weekly race and the rest wait until you've done
     // something yourself (or already use them).
     const acted = acts.some((a) => a.done && a.n !== 5) || !!dhSetup();
     return (
       '<div class="container hb-page hbf a3" data-fs-pill="' + made + "/7 · " + HB_LEVELS[lv][1] + '" data-fs-unit="">' + party +
-      '<div class="a3-head"><h1 class="display">Your actions</h1><p>The changes that cut the most for you. Start with the next one.</p></div>' +
-      a3Band({ made, lv, toSave, ready }) +
-      (ready ? hbNextBar(nextOne) : hbStartCard()) + (acted ? dailyCardHtml(!entering(currentPath())) : "") +
+      a4Hero({ made, lv, ready, acts }) + (acted ? (ready ? hbNextBar(nextOne) : "") + dailyCardHtml(!entering(currentPath())) : "") +
       (todo.length
         ? '<section class="hbf-sec" aria-labelledby="hbf-todo"><div class="hbf-h"><h2 id="hbf-todo" class="display">To do</h2><span>' + todo.length + ' left</span></div><ul class="hbf-list">' + todo.map((a) => row(a, a === nextOne)).join("") + "</ul></section>"
         : '<section class="hbf-all"><b class="display">All seven done</b><span>Keep measuring to keep your line falling.</span></section>') +
       (acted ? "" : '<p class="a3-later">' + icon("leaf") + "<span>Everyday habits and the weekly race with friends appear here once you've done your first action.</span></p>") +
       (done.length ? '<details class="hbf-done"' + (ui.hbDoneOpen ? " open" : "") + '><summary class="display">Done (' + done.length + ")" + (done.some(hbVerified) ? '<span class="hbf-vcount">' + icon("shield") + done.filter(hbVerified).length + " verified</span>" : "") + icon("chevronRight") + '</summary><ul class="hbf-list">' + done.map((a) => row(a)).join("") + "</ul></details>" : "") +
       // Extras come after the Acts, so they never push them down the page.
+      (ready ? weekStepHtml() + goalCard(planNow(acts)) : "") + fiveSection() +
+      '<a class="a4-more" href="#/habits/level"><span class="min0"><b class="display">Badges and tracks</b><small>' + (made + (made === 7 ? 1 : 0)) + " of 8 badges, " + Object.keys(tracksFound()).length + " of " + TRACKS.length + " tracks</small></span>" + icon("chevronRight") + "</a>" +
       (acted ? gridCard() + sundayOffer(acts) + weeklyOffer() + connectorHabitsRow() : "") +
       '<div class="hbf-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>' +
       '<p class="hb-lede xs muted">The 7 Acts are by Real Zero, used with their permission. <a class="hb-explain" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener">What are the 7 Acts?' + icon("link") + "</a></p></div></div>"
@@ -14177,12 +14613,13 @@
     }
     else if (path === "/check-in" || path === "/habits" || path === "/habits/level") html = renderHabitsPage();
     else if (parts[0] === "acts" && parts[1]) html = renderActPage(parts[1]);
+    else if (path === "/five") html = renderFive();
     else if (path === "/confirm/energy") html = renderConfirmEnergy();
     else if (path === "/green-tariff") html = renderGreenTariff();
     else if (path === "/friends") html = member ? renderFriends() : renderLocked();
     else if (path === "/account") html = member ? renderAccount() : renderLocked();
     else html = notFound(false);
-    setNav(path === "/habits/level" ? "/habits" : parts[0] === "explainer" || parts[0] === "guide" || path === "/example" ? "/results" : path === "/welcome" || (path === "/" && html.includes("intro-v2")) ? "" : path);
+    setNav(path === "/habits/level" || path === "/five" ? "/habits" : parts[0] === "explainer" || parts[0] === "guide" || path === "/example" ? "/results" : path === "/welcome" || (path === "/" && html.includes("intro-v2")) ? "" : path);
     if (ui.privacyNotice && currentUser && html !== spinner && path !== "/privacy") {
       html =
         '<div class="flash privacy-note" role="status">' + icon("info") + "<span>We've updated our privacy policy for daily habits: friends and your league see your points this week, never which habits. " +
@@ -14206,6 +14643,7 @@
     document.body.classList.toggle("calm", staged ? !entering(path) : seenPaths.has(path));
     if (html !== spinner) seenPaths.add(path);
     app.innerHTML = glyphify(fillTokens(html));
+    mountFootprint();
     document.body.classList.toggle("viz-in", (staged ? entering(path) : !!ui.vizEnter) && html !== spinner);
     syncEntrance(path);
     if (html !== spinner) lastVizKey = vizKey;
@@ -15478,7 +15916,7 @@
     "plan-open": () => {
       ui.planDay = new Date().getHours() >= 17 ? 1 : 0;
       ui.planBlocked = false;
-      paintPlanSheet();
+      paintGoalSheet();
     },
     "plan-done": () => closeModal(),
     "apple-signin": () => appleSignIn(),
@@ -15504,7 +15942,7 @@
     },
     "plan-day": (el) => {
       ui.planDay = Number(el.dataset.day) || 0;
-      paintPlanSheet();
+      paintGoalSheet();
     },
     "plan-toggle": async (el) => {
       const h = el.dataset.h, k = localDay(dayAdd(new Date(), ui.planDay || 0)), all = dailyPlan();
@@ -15515,10 +15953,10 @@
       if (Object.keys(day).length) all[k] = day; else delete all[k];
       lsSet(KEY_DAILY_PLAN, all);
       if (day[h]) haptic("light");
-      paintPlanSheet();
+      paintGoalSheet();
       afterPlanChange();
       // The first nudge asks the phone for permission.
-      if (day[h] && isNativeApp() && !(await notifAllowed(true))) { ui.planBlocked = true; ui.notifBlocked = true; paintPlanSheet(); }
+      if (day[h] && isNativeApp() && !(await notifAllowed(true))) { ui.planBlocked = true; ui.notifBlocked = true; paintGoalSheet(); }
     },
     "week-open": () => {
       ui.frTab = "board";
@@ -15746,13 +16184,63 @@
       void card.offsetWidth;
       card.classList.add("viz-play");
     },
-    "r3-inside": (el, e) => {
-      if (e) e.preventDefault();
-      const box = document.getElementById("r3-inside");
-      if (!box) return;
-      box.classList.toggle("open");
-      if (box.classList.contains("open")) box.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    "guess-set": () => { lsSet(KEY_GUESS, { t: ui.guess }); haptic(); render(); window.scrollTo(0, 0); },
+    "guess-skip": () => { lsSet(KEY_GUESS, { skip: 1 }); render(); window.scrollTo(0, 0); },
+    "plan-toggle": (el) => {
+      const n = +el.dataset.n, out = planOut();
+      lsSet(KEY_PLAN_OUT, out.includes(n) ? out.filter((x) => x !== n) : out.concat(n));
+      haptic("light");
+      // The order of the acts below follows the plan, so the page is redrawn
+      // around the button you're on.
+      render();
+      const b = app.querySelector('[data-action="plan-toggle"][data-n="' + n + '"]');
+      if (b) b.focus({ preventScroll: true });
     },
+    "week-done": () => {
+      const st = weekStep(), all = weekSteps();
+      all[st.w] = { i: st.i, done: 1 };
+      lsSet(KEY_WEEK_STEP, all);
+      haptic("success");
+      render();
+    },
+    "week-skip": () => {
+      const st = weekStep(), all = weekSteps(), rec = all[st.w] || {};
+      all[st.w] = { skip: (rec.skip || 0) + 1 };
+      lsSet(KEY_WEEK_STEP, all);
+      render();
+      const b = app.querySelector('[data-action="week-skip"]');
+      if (b) b.focus({ preventScroll: true });
+    },
+    "five-pick": (el) => {
+      const g = ui.five;
+      if (!g || g.pick != null) return;
+      const I = fiveItems(), q = g.q[g.i], v = [I[q.x][1], I[q.y][1]], i = +el.dataset.i;
+      g.pick = i;
+      g.hit += v[i] >= v[1 - i] ? "1" : "0";
+      haptic(v[i] >= v[1 - i] ? "success" : "light");
+      paintFive('[data-action="five-next"]');
+    },
+    "five-next": () => {
+      const g = ui.five;
+      if (!g || g.pick == null) return;
+      g.i++;
+      g.pick = null;
+      if (g.i >= 5 && g.daily) {
+        const rec = fiveRec(), score = [...g.hit].filter((c) => c === "1").length;
+        if (rec.last !== g.day)
+          lsSet(KEY_FIVE, { last: g.day, score, marks: g.hit, days: (rec.days || 0) + 1, run: rec.last === localDay(dayAdd(new Date(g.day + "T12:00"), -1)) ? (rec.run || 0) + 1 : 1, top: Math.max(rec.top || 0, score) });
+        ui.five = null;
+      }
+      paintFive(g.i >= 5 ? '[data-action="five-share"], [data-action="five-more"]' : '[data-action="five-pick"]');
+    },
+    "five-more": () => { ui.fiveMsg = ""; ui.five = { daily: false, day: localDay(new Date()), q: fiveDeal(false), i: 0, hit: "", pick: null }; paintFive('[data-action="five-pick"]'); },
+    "five-share": async () => {
+      const rec = fiveRec(), text = "Today's Five: " + rec.score + " out of 5\n" + [...(rec.marks || "")].map((c) => (c === "1" ? "●" : "○")).join(" ") + "\nWhich has the bigger footprint? " + PRODUCTION_URL + "#/five";
+      if (navigator.share && onPhoneScreen()) { try { await navigator.share({ text }); } catch (e) {} return; }
+      try { await navigator.clipboard.writeText(text); ui.fiveMsg = "Copied. Paste it anywhere."; } catch (e) { ui.fiveMsg = "Couldn't copy it on this browser."; }
+      paintFive('[data-action="five-share"]');
+    },
+    "share-footprint": () => openPrintCard(),
     "checkin-later": () => {
       lsSet(KEY_CHECKIN_SNOOZE, Date.now() + 7 * 86400000);
       render();
@@ -16077,6 +16565,8 @@
       if (!confirm("Clear your survey answers and habits? This can't be undone.")) return;
       await clearSurvey();
       CATEGORIES.forEach((c) => lsRemove(KEY_HABITS + c));
+      [KEY_GUESS, KEY_PLAN_OUT, KEY_YEAR_GOAL, KEY_WEEK_STEP, KEY_FIVE, KEY_TRACKS].forEach(lsRemove);
+      ui.guess = ui.five = ui.newTracks = null;
       survey = normaliseSurvey(null);
       ui.step = 0;
       ui.q = 0;
