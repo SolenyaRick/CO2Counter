@@ -4502,13 +4502,13 @@
     { name: "survey", paths: ["/"], page: ".survey-v2", hero: ".step-hero", items: null },
     { name: "survey-done", paths: ["/"], page: ".done-v2", hero: ".cat-hero", items: null },
     { name: "friends", paths: ["/friends"], page: ".fr-page", hero: ".fr-h1", items: ".fr-side > :not(.fr-me), .fr-feed > :not(h1)" },
-    { name: "category", prefix: "/explainer/", page: ".cat-v2", hero: ".cat-hero", items: ".cat-sub, .todo-list > li, .cat-col > :not(.cat-sub):not(ol), .cat-aside > *, .cat-steps" },
+    { name: "category", prefix: "/explainer/", page: ".cat-v2", hero: ".a4-hero", items: ".cat-sub, .a4-way, .a4-links > li, .a3-side > *, .cat-steps" },
     { name: "account", paths: ["/account"], page: ".acc-page", hero: ".acc-h1", items: null },
     // The long reading pages: each card rises in as it's reached.
     { name: "docs", paths: ["/how-we-calculate", "/budget"], page: ".container.narrow", hero: ".page-head", items: ".calc, .stack-6 > *, .budget-you, .container.narrow > .center" },
     // Greener switches: sections rise in, and each Act plays its comparison
     // (bars fill, the percentage counts up) the first time it's seen.
-    { name: "switches", paths: ["/switches"], page: ".sw-page", hero: ".sw-hero", items: ".sw-sec-head, .sw-plot, .sw-legend > li, .sw-feat, .sw-band", onIn: (el) => swPlay(el) },
+    { name: "switches", paths: ["/switches"], page: ".sw-page", hero: ".a4-hero", items: ".sw-sec-head, .sw-plot, .sw-legend > li, .sw-feat, .sw-band", onIn: (el) => swPlay(el) },
   ];
   let fsObs = null, fsPath = "", fsTick = false, fsHero = null, fsCfg = null, fsFreshAt = 0;
   const fsReduce = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -5087,24 +5087,31 @@
   // The sand card a print sits in: words above and below it, on the sand.
   const fpCard = (id, cls, head, foot) =>
     '<div class="fp-card ' + cls + '"><div class="fp-slot" data-fp="' + id + '"></div>' + (head ? '<div class="fp-head">' + head + "</div>" : "") + (foot ? '<div class="fp-foot">' + foot + "</div>" : "") + "</div>";
-  // What the print shows on each page.
+  // What the print shows on each page. A finished footprint has its toes
+  // from the biggest down, by today's figures, so nothing changes places
+  // while you plan. In the survey they keep the order of the steps, or they
+  // would swap about as you type.
+  const FP_INDEX = {};
+  FP_PARTS.forEach((p, i) => p.keys.forEach((k) => (FP_INDEX[k] = i)));
+  // Lying along the top of a phone screen, with its words underneath.
+  const FP_LYING = { side: true, turn: -Math.PI / 2 - 0.05, min: 1.5, pad: [10, 14, 34, 14] };
   function fpView(id) {
     const labels = (link) => FP_PARTS.map((p) => ({ name: CAT_SHORT[p.k], href: link ? catHref(p.k) : "" }));
-    if (id === "guess") return { t: guessToes(ui.guess), labels: null, pad: [20, 20, 20, 20] };
     // A dash where there's no figure: a step not reached yet, or money, which
     // has no UK average.
     const dash = (x) => (x < 0.005 ? "–" : fpTonnes(x));
-    const lying = { side: true, turn: -Math.PI / 2 - 0.05, min: 1.5, pad: [10, 14, 34, 14] };
-    if (id === "plan" || id === "plan-side") {
-      const p = planNow();
-      return Object.assign({ t: p.after, ghost: p.now }, id === "plan" ? { labels: labels(false), fmt: fpTonnes } : lying);
-    }
-    if (id === "typical-side") return Object.assign({ t: toesOf(footprint(D.UK_TYPICAL_SURVEY)) }, lying);
-    if (id === "typical") return { t: toesOf(footprint(D.UK_TYPICAL_SURVEY)), labels: labels(false), fmt: dash };
-    if (id === "results") return { t: fpResult.t, labels: labels(fpResult.links), fmt: fpResult.links ? fpTonnes : dash };
-    const t = surveyToes();
-    if (id === "survey-side") return { t, side: true, turn: -Math.PI / 2 - 0.06, min: 1.5 };
-    return { t, labels: labels(false), fmt: dash };
+    const name = id.replace(/-side$/, ""), upright = name === id;
+    const show = (t, more) => Object.assign({ t, order: window.CO2_PRINT.bySize((more && more.ghost) || t) }, upright ? { labels: labels(false), fmt: fpTonnes } : FP_LYING, more);
+    if (id === "guess") return { t: guessToes(ui.guess), labels: null, pad: [20, 20, 20, 20] };
+    if (id === "survey-side") return { t: surveyToes(), side: true, turn: -Math.PI / 2 - 0.06, min: 1.5 };
+    if (id === "survey") return { t: surveyToes(), labels: labels(false), fmt: dash };
+    if (id === "results") return show(fpResult.t, { labels: labels(fpResult.links), fmt: fpResult.links ? fpTonnes : dash });
+    if (name === "plan") { const p = planNow(); return show(p.after, { ghost: p.now }); }
+    if (name === "typical") return show(toesOf(footprint(D.UK_TYPICAL_SURVEY)), upright ? { fmt: dash } : {});
+    // One part of the footprint, and what it could drop to.
+    if (name === "cat") { const c = ui.catView; return show(c.after, { ghost: c.now, focus: c.i }); }
+    if (name === "switch") { const c = switchToes(); return show(c.after, { ghost: c.now, fmt: c.mine ? fpTonnes : dash }); }
+    return show(toesOf(footprint(survey))); // "now"
   }
   function mountFootprint() {
     const slot = app.querySelector("[data-fp]");
@@ -5136,6 +5143,85 @@
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => fpStage && fpStage.retheme());
   }
 
+  // The sand card for pages with no print of their own: any shape, pressed in
+  // with the same light. `shapes` are SVG, drawn black; `over` sits on top.
+  let sandN = 0;
+  const sandPic = (box, shapes, over, soft) => {
+    const id = "sand-" + ++sandN;
+    return '<svg class="sand-pic" viewBox="0 0 ' + box[0] + " " + box[1] + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><filter id="' + id + '" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.02 0.024" numOctaves="4" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 .5 0 0 0" result="g"/>' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + (soft || 4) + '" result="b"/><feComposite in="g" in2="b" operator="arithmetic" k1="0" k2=".13" k3="' + (soft ? "-.36" : "-.5") + '" k4=".62" result="h"/>' +
+      '<feDiffuseLighting in="h" surfaceScale="17" diffuseConstant="1.13" class="sand-light" result="l"><feDistantLight azimuth="228" elevation="62"/></feDiffuseLighting>' +
+      '<feFlood class="sand-flood" result="f"/><feComposite in="l" in2="f" operator="arithmetic" k1="0" k2=".56" k3=".44" k4="0"/></filter></defs>' +
+      '<g filter="url(#' + id + ')"><rect width="' + box[0] + '" height="' + box[1] + '" fill="none"/>' + shapes + "</g>" + (over || "") + "</svg>";
+  };
+  // A whole foot in one colour, in a 100 by 170 box.
+  let footPath = "";
+  function footShape() {
+    if (footPath) return footPath;
+    const L = window.CO2_PRINT.layout([1.7, 1.05, 0.85, 0.7, 0.5]), xs = L.toes.map((o) => [o.x - o.rx, o.x + o.rx]).flat(), top = Math.min(...L.toes.map((o) => -o.y - o.ry));
+    const el = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    el.setAttribute("d", window.CO2_PRINT.SOLE);
+    const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    box.style.cssText = "position:absolute;visibility:hidden";
+    box.appendChild(el);
+    document.body.appendChild(box);
+    const b = el.getBBox(), B = L.B;
+    box.remove();
+    const x0 = Math.min(b.x * B, ...xs), x1 = Math.max((b.x + b.width) * B, ...xs), y1 = (b.y + b.height) * B, k = Math.min(100 / (x1 - x0), 170 / (y1 - top));
+    footPath = '<g transform="translate(' + (50 - ((x0 + x1) / 2) * k).toFixed(2) + " " + (85 - ((top + y1) / 2) * k).toFixed(2) + ") scale(" + k.toFixed(3) + ')"><path d="' + window.CO2_PRINT.SOLE + '" transform="scale(' + B.toFixed(3) + ')"/>' +
+      L.toes.map((o) => '<ellipse cx="' + o.x.toFixed(3) + '" cy="' + (-o.y).toFixed(3) + '" rx="' + o.rx.toFixed(3) + '" ry="' + o.ry.toFixed(3) + '"/>').join("") + "</g>";
+    return footPath;
+  }
+  // One small foot, its ball at x, y. Left feet are right feet turned over.
+  const sandFoot = (x, y, k, turn, left, attrs) => {
+    if (!window.CO2_PRINT) return "";
+    const L = window.CO2_PRINT.layout([1.1, 0.8, 0.6, 0.45, 0.3]);
+    return '<g transform="translate(' + x + " " + y + ") rotate(" + turn + ") scale(" + (left ? -k : k) + " " + k + ')" ' + (attrs || "") + '><path d="' + window.CO2_PRINT.SOLE + '" transform="scale(' + L.B.toFixed(3) + ')"/>' +
+      L.toes.map((o) => '<ellipse cx="' + o.x.toFixed(3) + '" cy="' + (-o.y).toFixed(3) + '" rx="' + o.rx.toFixed(3) + '" ry="' + o.ry.toFixed(3) + '"/>').join("") + "</g>";
+  };
+  // Act 7: seven people walking, one print each, coloured as they join.
+  function sandWalk(n) {
+    const feet = [0, 1, 2, 3, 4, 5, 6].map((i) => [82 + i * 66, 262 - i * 22 + (i % 2 ? 40 : -40), 66, 73 + (i % 2 ? 6 : -6), i % 2 === 0]);
+    return sandPic([560, 400], feet.map((f) => sandFoot(...f)).join(""), feet.map((f, i) => (i < n ? sandFoot(...f, 'class="sand-ink"') : "")).join(""), 2.4);
+  }
+  // Act 6: a cross in a box, the way a vote is cast.
+  const sandVote = (done) => {
+    const box = '<rect x="172" y="76" width="216" height="216" rx="20" fill="none" stroke="#000" stroke-width="16"/>', x = 'd="M220 126Q276 184 342 242M338 122Q284 178 218 246" fill="none" stroke-width="28" stroke-linecap="round"';
+    return sandPic([560, 400], box + "<path " + x + ' stroke="#000"/>', done ? "<path " + x + ' class="sand-ink line"/>' : "");
+  };
+  const sandBolt = (done) => {
+    const d = 'd="M304 54L200 214H273L252 334L366 166H292Z"';
+    return sandPic([560, 400], "<path " + d + ' stroke="#000" stroke-width="12" stroke-linejoin="round"/>', done ? "<path " + d + ' class="sand-ink bolt"/>' : "");
+  };
+  // The same toe with its figures, for the act sheet on a phone.
+  const hbfLine = (k, now, after, pct) => '<div class="hbf-toe"><div>' + sandToe(k, now, after) + '</div><div class="min0"><p class="a4-mini-n"><span class="tnum">' + kgFmt(now) + "</span>" + icon("arrowRight") + '<b class="display tnum">' + kgFmt(after) + '</b> kg a year</p><p class="a4-mini-s">' + pct + "% less than now</p></div></div>";
+  // One toe, now and with a change: the outline is today.
+  function sandToe(k, now, after) {
+    const r = Math.sqrt(Math.max(0, after) / (now || 1)), e = (q) => 'cx="150" cy="100" rx="' + (62 * q).toFixed(1) + '" ry="' + (80 * q).toFixed(1) + '"';
+    return sandPic([300, 200], "<ellipse " + e(Math.max(0.09, r)) + "/>", (r > 0.05 ? "<ellipse " + e(r) + ' style="fill:var(--fp-' + k + ')" class="sand-toe"/>' : "") + (r < 0.985 ? "<ellipse " + e(1) + ' class="sand-line"/>' : ""));
+  }
+
+  // ---------- the pages behind Actions ----------
+  // Where you came from, in words: Actions, or Results.
+  function backLink(path) {
+    const from = backTarget(path) || "", acts = !/^\/(results|explainer|example)/.test(from);
+    return '<a class="back-overview" href="#' + (acts ? "/habits" : "/results") + '">' + icon("chevronLeft") + (acts ? " Back to Actions" : " Back to overview") + "</a>";
+  }
+  const cameFromActions = (path) => /^\/(habits|check-in|acts|five)/.test(backTarget(path) || "");
+  // The top of each page: words on the canopy, the picture in sand.
+  const subHero = (left, pic, cls) => '<header class="a4-hero' + (cls ? " " + cls : "") + '"><div class="a4-hero-l">' + left + "</div>" + pic + "</header>";
+  const sandCard = (pic, note) => '<div class="fp-card a4-print pic">' + pic + (note ? '<div class="fp-foot"><p class="fp-note">' + note + "</p></div>" : "") + "</div>";
+  // Places to switch to, as a list.
+  function linkRows(cat, sub) {
+    const links = linksFor(cat);
+    if (!links) return "";
+    return '<section class="a4-group" id="switch-' + cat + '" aria-labelledby="lk-' + cat + '"><div class="a4-sec"><h2 id="lk-' + cat + '" class="display">' + esc(links.title) + "</h2>" + (sub ? "<span>" + sub + "</span>" : "") + '</div><ul class="a4-list a4-links">' +
+      links.items.map((l) => '<li><a class="a4-link" ' + linkAttrs(cat, l, "guide") + '><span class="display sw-mono" aria-hidden="true">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + "</b><small>" + esc(l.note) + "</small></span>" +
+        '<span class="a4-visit">Visit ' + icon("link") + "</span></a></li>").join("") +
+      '</ul><p class="xs muted">' + (links.items.some((l) => l.ref) ? "Some of these are referral links: if you switch, CO2 Counter may get a reward at no cost to you. We only list options we'd recommend anyway." : "Independent suggestions. We don't get paid for these links.") + "</p></section>";
+  }
+
   // What kind of footprint it is, from its heaviest toe.
   function fpKind(t, s) {
     const N = t.reduce((a, b) => a + b, 0), top = t.indexOf(Math.max(...t));
@@ -5155,7 +5241,7 @@
     if (!survey || !survey.completedAt || !fpStage) return;
     const fp = footprint(survey), t = toesOf(fp), W = 1080, H = 1350, DISP = "'Bricolage Grotesque', system-ui, sans-serif", BODY = "Karla, system-ui, sans-serif";
     try { await document.fonts.load("600 80px 'Bricolage Grotesque'"); await document.fonts.load("600 40px Karla"); } catch (e) {}
-    const c = fpStage.picture(W, H, { x: 120, y: 470, w: W - 240, h: 640 }, t), x = c.getContext("2d"), ink = cssVar("--fg"), soft = cssVar("--muted-fg");
+    const ord = window.CO2_PRINT.bySize(t), c = fpStage.picture(W, H, { x: 120, y: 470, w: W - 240, h: 640 }, t, ord), x = c.getContext("2d"), ink = cssVar("--fg"), soft = cssVar("--muted-fg");
     x.fillStyle = ink;
     x.font = "600 " + 168 + "px " + DISP;
     x.fillText((fp.totalYearly / 1000).toFixed(1), 80, 250);
@@ -5167,8 +5253,8 @@
     x.fillStyle = ink;
     x.font = "600 60px " + DISP;
     x.fillText(fpKind(t, survey)[0], 80, 350);
-    FP_PARTS.forEach((p, i) => {
-      const X = 80 + (i * (W - 160)) / 5;
+    ord.forEach((i, col) => {
+      const p = FP_PARTS[i], X = 80 + (col * (W - 160)) / 5;
       x.fillStyle = cssVar("--fp-" + p.k);
       x.fillRect(X, 1166, (W - 160) / 5 - 16, 8);
       x.fillStyle = soft;
@@ -5363,9 +5449,15 @@
   }
 
   // ---------- Today's Five ----------
-  // Five questions a day, the same five for everyone: which has the bigger
-  // footprint? Every figure is worked out from the factors the survey uses,
-  // so the answers always agree with the rest of the site.
+  // Five questions a day, the same five for everyone. Each one sets a good
+  // habit beside something heavy, or two good habits side by side, so every
+  // answer is a reason to do one of them. Every figure is worked out from
+  // the factors the survey uses, so it always agrees with the rest of the
+  // site. Four kinds:
+  //   which  a year of a good habit against something bad: which is bigger?
+  //   span   how long, or how far, would the good one last for the same footprint?
+  //   times  the same thing done two ways: how many times heavier?
+  //   save   two good habits: which saves more in a year?
   const KEY_FIVE = "co2_five"; // { last: "2026-12-26", score, marks: "11010", days, run, top }
   const FIVE_ICON = {
     plane: "M60 32c0-3-3-5-8-5H40L26 6h-6l7 21H15l-6-7H4l4 12-4 12h5l6-7h12l-7 21h6l14-21h12c5 0 8-2 8-5z", car: "M8 37l5-13c1-3 3-5 7-5h24c4 0 6 2 7 5l5 13c2 1 3 3 3 5v9h-6a6 6 0 0 1-12 0H23a6 6 0 0 1-12 0H5v-9c0-2 1-4 3-5zM17 35h30l-4-10H21z",
@@ -5375,80 +5467,152 @@
     paw: "M32 30c8 0 17 9 17 18 0 6-4 9-9 9-3 0-5-1-8-1s-5 1-8 1c-5 0-9-3-9-9 0-9 9-18 17-18zM12 22a5 7 0 1 0 0 14 5 7 0 0 0 0-14zM52 22a5 7 0 1 0 0 14 5 7 0 0 0 0-14zM23 7a6 8 0 1 0 0 16 6 8 0 0 0 0-16zM41 7a6 8 0 1 0 0 16 6 8 0 0 0 0-16z",
     drop: "M32 4c9 13 18 22 18 34a18 18 0 0 1-36 0C14 26 23 17 32 4z", phone: "M20 4h24c3 0 5 2 5 5v46c0 3-2 5-5 5H20c-3 0-5-2-5-5V9c0-3 2-5 5-5zM20 12v36h24V12zM29 52v3h6v-3z",
   };
-  // [name, kg CO2e, picture]
+  const FIVE_BIKE = '<g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="42" r="10.500"/><circle cx="49" cy="42" r="10.500"/><path d="M15 42L24 23H42L49 42M24 23L33 42H15M33 42L43 23L40 14H46M20 23H28"/></g>';
+  // Good habits, each with its act and a way in; what they're set against;
+  // and what a change saves. [name, kg CO2e, picture, act, tip]
   function fiveItems() {
+    const A = D.ASSUMPTIONS, U = D.UK_PROFILE, W = 52, E = D.ELECTRICITY_FACTOR;
     const fl = (to, cabin) => flightKg({ from: "LHR", to, cabin: cabin || "economy", returnTrip: true });
     const mi = (k, n) => factorOf(D.TRAVEL_MODES, k) * D.KM_PER_MILE * n, bank = (k, gbp) => byKey(D.BANKS, k).factor * gbp;
-    const day = (k) => byKey(D.MEAL_OPTIONS, k).factor, U = D.UK_PROFILE;
-    return {
-      ny: ["A return flight from London to New York, in economy", fl("JFK"), "plane"], nyb: ["A return flight from London to New York, in business", fl("JFK", "business"), "plane"], syd: ["A return flight from London to Sydney, in economy", fl("SYD"), "plane"],
-      bcn: ["A return flight from London to Barcelona", fl("BCN"), "plane"], edi: ["A return flight from London to Edinburgh", fl("EDI"), "plane"], edt: ["A return train from London to Edinburgh", factorOf(D.TRAVEL_MODES, "train") * 632 * 2, "train"],
-      p1000: ["1,000 miles in a petrol car", mi("car_petrol", 1000), "car"], e1000: ["1,000 miles in an electric car", mi("ev", 1000), "car"], p100: ["100 miles in a petrol car", mi("car_petrol", 100), "car"],
-      t1000: ["1,000 miles by train", mi("train", 1000), "train"], u1000: ["1,000 miles on the Tube", mi("tube", 1000), "train"], b1000: ["1,000 miles by local bus", mi("bus", 1000), "bus"], c1000: ["1,000 miles by coach", mi("coach", 1000), "bus"], m1000: ["1,000 miles by motorcycle", mi("motorcycle", 1000), "car"],
-      gas: ["A year of gas for a typical home", U.gasKwh * D.GAS_FACTOR, "flame"], el: ["A year of electricity for a typical home", U.electricityKwh * D.ELECTRICITY_FACTOR, "bolt"], elg: ["A year of electricity for a typical home, on a green tariff", U.electricityKwh * D.GREEN_ELECTRICITY_FACTOR, "bolt"],
-      wat: ["A year of mains water for one person", ((U.waterLitres * 365) / 1000) * D.WATER_FACTOR, "drop"], ph: ["Charging a phone every night for a year", D.EVERYDAY_COMPARISONS.phoneKwh * 365 * D.ELECTRICITY_FACTOR, "phone"],
-      hi: ["£10,000 for a year with Barclays", bank("barclays", 10000), "coin"], lo: ["£10,000 for a year with Triodos", bank("triodos", 10000), "coin"], mid: ["£10,000 for a year with Nationwide", bank("nationwide", 10000), "coin"], hi1: ["£1,000 for a year with Barclays", bank("barclays", 1000), "coin"],
-      beefd: ["One day of eating with beef", day("beef"), "meat"], lambd: ["One day of eating with lamb", day("lamb"), "meat"], porkd: ["One day of eating with pork", day("pork"), "meat"], vegand: ["One day of eating vegan", day("vegan"), "leaf"],
-      beef: ["A kilo of beef", D.MEAT_PER_KG.beef, "meat"], lamb: ["A kilo of lamb", D.MEAT_PER_KG.lamb, "meat"], pork: ["A kilo of pork", D.MEAT_PER_KG.pork, "meat"], chk: ["A kilo of chicken", D.MEAT_PER_KG.chicken, "meat"],
-      vgy: ["A year of eating vegan", day("vegan") * 365, "leaf"], vey: ["A year of eating vegetarian", day("veggie") * 365, "leaf"], chy: ["A year of eating with chicken every day", day("chicken") * 365, "meat"],
-      dog: ["A dog, for a year", D.DOG_YEARLY, "paw"], cat: ["A cat, for a year", D.CAT_YEARLY, "paw"], horse: ["A horse, for a year", D.HORSE_YEARLY, "paw"],
+    const day = (k) => byKey(D.MEAL_OPTIONS, k).factor, heat = U.gasKwh, pump = (heat * D.HEAT_PUMP.boiler * E) / D.HEAT_PUMP.spf;
+    const edt = factorOf(D.TRAVEL_MODES, "train") * 632 * 2, mix = (n, meat) => W * (n * day(meat) + (7 - n) * day("chicken"));
+    const good = {
+      veg: ["A year of eating vegetarian", day("veggie") * 365, "leaf", 3, "One meat-free day a week is an easy way in."],
+      vgn: ["A year of eating vegan", day("vegan") * 365, "leaf", 3, "Start with one vegan dinner you'd happily eat again."],
+      t5k: ["5,000 miles by train", mi("train", 5000), "train", 4, "Next time you'd drive a long way, look up the train first."],
+      e5k: ["5,000 miles in an electric car", mi("ev", 5000), "car", 4, "If you need a car, the next one could be electric."],
+      edt: ["London to Edinburgh and back by train", edt, "train", 4, "City centre to city centre, it takes about four and a half hours."],
+      pat: ["London to Paris and back by train", A.PARIS_TRAIN_KG, "train", 4, "It leaves from the middle of one city and arrives in the middle of the other."],
+      lo: ["£10,000 for a year with Triodos", bank("triodos", 10000), "coin", 1, "The free Current Account Switch Service moves everything in seven working days."],
+      elg: ["A year of electricity on a green tariff", U.electricityKwh * D.GREEN_ELECTRICITY_FACTOR, "bolt", 2, "Switching takes a few minutes and the power never goes off."],
+      hp: ["A year of heating with a heat pump", pump, "flame", 2, "Next time the boiler needs replacing, ask for a heat pump quote too."],
+      eco: ["London to New York and back, in economy", fl("JFK"), "plane", 4, "When you do fly, economy shares the plane between more people."],
+      vgd: ["One day of eating vegan", day("vegan"), "leaf", 3, "One day a week is 52 of them a year."],
+      c5k: ["5,000 miles by coach", mi("coach", 5000), "bus", 4, "Coaches are often the cheapest way between cities, too."],
+      oat: ["A litre of oat milk", A.OAT_MILK_KG, "drop", 3, "Try it in porridge or cereal first. The barista kind froths for coffee."],
     };
+    const bad = {
+      ny: ["One return flight from London to New York", fl("JFK"), "plane", "this flight"], nyb: ["One return flight to New York, in business", fl("JFK", "business"), "plane", "this flight"], syd: ["One return flight from London to Sydney", fl("SYD"), "plane", "this flight"],
+      bcn: ["One return flight from London to Barcelona", fl("BCN"), "plane", "this flight"], edi: ["London to Edinburgh and back by plane", fl("EDI"), "plane", "this flight"], par: ["London to Paris and back by plane", A.PARIS_FLIGHT_KG, "plane", "this flight"],
+      p5k: ["5,000 miles in a petrol car", mi("car_petrol", 5000), "car", "all that driving"], hi: ["£10,000 for a year with Barclays", bank("barclays", 10000), "coin", "that money in the bank"], gas: ["A year of heating with a gas boiler", heat * D.GAS_FACTOR, "flame", "that heating"],
+      el: ["A year of electricity on a standard tariff", U.electricityKwh * E, "bolt", "that electricity"], bf1: ["A year of one beef day a week", W * day("beef"), "meat", "those beef days"], bf2: ["A year of two beef days a week, chicken on the rest", mix(2, "beef"), "meat", "all that meat"], bfd: ["One day of eating beef", day("beef"), "meat", "that beef day"], lmd: ["One day of eating lamb", day("lamb"), "meat", "that lamb day"], milk: ["A litre of dairy milk", A.DAIRY_MILK_KG, "drop", "that milk"],
+    };
+    const save = {
+      bank: ["Moving £10,000 from Barclays to Triodos", bad.hi[1] - good.lo[1], "coin", 1, good.lo[4]], beef: ["Eating vegetarian on your weekly beef day", W * (day("beef") - day("veggie")), "leaf", 3, "Chilli, bolognese and burritos barely notice the swap."], chk: ["Eating vegan one day a week, not chicken", W * (day("chicken") - day("vegan")), "leaf", 3, good.vgn[4]],
+      waste: ["Throwing away hardly any food, not a fair amount", 365 * day("chicken") * (byKey(D.FOOD_WASTE, "high").multiplier - byKey(D.FOOD_WASTE, "low").multiplier), "leaf", 3, "A quick look in the fridge before you shop does most of it."],
+      noNy: ["Skipping one return flight to New York", bad.ny[1], "plane", 4, "One long trip closer to home changes a whole year."], tEdi: ["Taking the train to Edinburgh and back, not the plane", bad.edi[1] - edt, "train", 4, good.edt[4]], tPar: ["Taking the train to Paris and back, not the plane", A.PARIS_FLIGHT_KG - A.PARIS_TRAIN_KG, "train", 4, good.pat[4]],
+      t2k: ["Taking the train for 2,000 miles you'd have driven", mi("car_petrol", 2000) - mi("train", 2000), "train", 4, good.t5k[4]], bike: ["Cycling five miles a day to work, not driving", mi("car_petrol", 1000), "bike", 4, "One day a week is a good start, and it gets quicker."], grn: ["Switching your home to a green electricity tariff", bad.el[1] - good.elg[1], "bolt", 2, good.elg[4]],
+      hp: ["Swapping a gas boiler for a heat pump", bad.gas[1] - pump, "flame", 2, good.hp[4]], tap: ["Eating vegan for one day, not beef", day("beef") - day("vegan"), "leaf", 3, good.vgd[4]], ph: ["Never charging your phone, all year", D.EVERYDAY_COMPARISONS.phoneKwh * 365 * E, "phone", 0, ""],
+    };
+    return { good, bad, save };
   }
-  // Pairs worth a sentence, heavier one first. One that a change of factor
-  // has turned round is left out.
-  const FIVE_PAIRS = [
-    ["hi", "ny", "Savings can weigh more than a long-haul holiday. That's why Act 1 is money."], ["gas", "el", "Heat is the heavy part of a home."], ["edi", "edt", "City centre to city centre, the train takes about four and a half hours."], ["nyb", "gas", "A bigger seat takes a bigger share of the plane."],
-    ["dog", "cat", "Mostly it's what they eat."], ["beef", "p100", "One kilo of beef weighs more than a hundred miles on the road."], ["hi", "lo", "The same ten thousand pounds, in a different bank."], ["p1000", "e1000", "Even on today's grid, an electric car is about a fifth of the weight."],
-    ["beefd", "vegand", "One beef day weighs about as much as twelve vegan ones."], ["syd", "gas", "Few single choices are bigger than a flight to the other side of the world."], ["el", "ph", "Chargers are tiny. Heat, food, travel and money are where it counts."], ["ny", "dog", "One long flight, or two years of a dog."],
-    ["p1000", "t1000", "The same miles, at about a fifth of the weight."], ["chy", "vgy", "Nobody has to go all the way: a few days a week closes a lot of the gap."], ["b1000", "c1000", "Coaches run fuller and stop less."], ["gas", "bcn", "A winter of heating outweighs a weekend away, though a whole home shares it."],
-    ["lambd", "porkd", "Pigs burp far less methane than sheep and cows."], ["hi1", "p100", "Even a thousand pounds adds up over a year."], ["wat", "ph", "Neither is where the weight is."],
-  ];
+  // What goes with what. A pair that a change of factor has turned round, or
+  // brought too close to call, is left out by itself.
+  const FIVE_WHICH = [["veg", "ny"], ["vgn", "bf1"], ["t5k", "ny"], ["veg", "p5k"], ["vgn", "hi"], ["veg", "bf2"], ["e5k", "hi"], ["vgn", "p5k"], ["t5k", "bf1"], ["veg", "syd"], ["lo", "bf1"], ["vgn", "ny"], ["lo", "p5k"], ["t5k", "gas"], ["c5k", "ny"], ["veg", "hi"], ["e5k", "bf2"], ["lo", "ny"], ["c5k", "bf1"]];
+  const FIVE_TIMES = [["t5k", "p5k"], ["lo", "hi"], ["edt", "edi"], ["vgd", "bfd"], ["hp", "gas"], ["elg", "el"], ["eco", "nyb"], ["pat", "par"], ["e5k", "p5k"], ["oat", "milk"], ["vgn", "bf2"], ["c5k", "p5k"], ["vgd", "lmd"]];
+  const FIVE_SPAN = ["ny", "bcn", "p5k", "hi", "nyb", "edi", "bf2", "syd", "gas"];
+  const FIVE_SAVE = [["bank", "beef"], ["beef", "grn"], ["hp", "grn"], ["noNy", "beef"], ["t2k", "tEdi"], ["bank", "hp"], ["tap", "ph"], ["bike", "chk"], ["grn", "tEdi"], ["beef", "bike"], ["noNy", "t2k"], ["t2k", "chk"], ["bank", "t2k"], ["grn", "tPar"], ["hp", "beef"], ["noNy", "hp"], ["bike", "tPar"], ["bank", "grn"], ["waste", "noNy"], ["grn", "waste"], ["beef", "waste"], ["waste", "chk"], ["hp", "waste"]];
+  // A round figure for a ratio, and two others to choose from.
+  const roundish = (r) => (r < 3 ? Math.round(r * 2) / 2 : r < 20 ? Math.round(r) : Math.round(r / 5) * 5);
+  const half = (x) => String(x).replace(/(\d+)\.5$/, "$1½");
+  const forHow = (m) => { const y = Math.round(m / 6) / 2; return m < 11 ? Math.round(m) + (Math.round(m) === 1 ? " month" : " months") : half(y) + (y === 1 ? " year" : " years"); };
   const fiveSeed = (str) => {
     let h = 2166136261;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
     return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   };
   function fiveDeal(daily) {
-    const I = fiveItems(), ks = Object.keys(I), today = localDay(new Date()), rnd = fiveSeed(daily ? "five-" + today : "more-" + Math.random());
-    const q = (a, b) => I[a][1] / I[b][1], good = FIVE_PAIRS.filter(([a, b]) => q(a, b) >= 1.2), out = [], used = new Set();
-    const put = (a, b, l) => { used.add(a); used.add(b); out.push(rnd() < 0.5 ? { x: a, y: b, l } : { x: b, y: a, l }); };
-    const n = Math.round((new Date(today + "T12:00") - new Date("2026-01-01T12:00")) / 864e5);
-    for (let j = 0, k = daily ? n * 2 : Math.floor(rnd() * good.length); j < good.length && out.length < 2; j++) { const p = good[(k + j) % good.length]; if (!used.has(p[0]) && !used.has(p[1])) put(p[0], p[1], p[2]); }
-    for (let g = 0; g < 4000 && out.length < 5; g++) {
-      const a = ks[Math.floor(rnd() * ks.length)], b = ks[Math.floor(rnd() * ks.length)];
-      if (a === b || used.has(a) || used.has(b) || q(a, b) < 1.35 || q(a, b) > 8 || (I[a][2] === I[b][2] && rnd() < 0.6)) continue;
-      const p = good.find((x) => x[0] === a && x[1] === b);
-      put(a, b, p ? p[2] : "");
-    }
-    return out;
+    const I = fiveItems(), today = localDay(new Date()), rnd = fiveSeed(daily ? "habits-" + today : "more-" + Math.random());
+    // Each day starts further along each list, so a question takes as long
+    // as it can to come round again.
+    const n = daily ? Math.round((new Date(today + "T12:00") - new Date("2026-01-01T12:00")) / 864e5) : Math.floor(rnd() * 997);
+    const used = new Set(), mark = (...k) => k.forEach((x) => used.add(x));
+    const take = (list, at, ok) => { for (let k = 0; k < list.length; k++) { const x = list[(at + k) % list.length]; if (ok(x)) return x; } return null; };
+    const pair = (list, at, up, down, lo) => take(list, at, (p) => !used.has(p[0]) && !used.has(p[1]) && up(p) / down(p) >= lo);
+    // Three answers, smallest first, with the right one anywhere among them.
+    const three = (r, say) => {
+      let k = Math.floor(rnd() * 3), all;
+      do { all = [0, 1, 2].map((x) => roundish(r * Math.pow(2, x - k))); k--; } while (k >= 0 && (all[0] < 1.5 || new Set(all).size < 3) && all[0] !== roundish(r));
+      const right = say(roundish(r)), opts = [...new Set(all.map(say))];
+      return { opts, r: opts.indexOf(right) };
+    };
+    const which = (at) => {
+      const p = pair(FIVE_WHICH, at, (x) => I.bad[x[1]][1], (x) => I.good[x[0]][1], 1.25);
+      if (!p) return null;
+      mark(...p);
+      const g = I.good[p[0]], b = I.bad[p[1]], flip = rnd() < 0.5;
+      return { k: "which", q: "Which has the bigger footprint?", c: flip ? [b, g] : [g, b], r: flip ? 0 : 1, g };
+    };
+    const times = (at) => {
+      const p = pair(FIVE_TIMES, at, (x) => I.bad[x[1]][1], (x) => I.good[x[0]][1], 1.8);
+      if (!p) return null;
+      mark(...p);
+      const g = I.good[p[0]], b = I.bad[p[1]], t = three(b[1] / g[1], (x) => half(x) + " times");
+      return Object.assign({ k: "times", q: "How many times heavier is the one on the left?", c: [b, g], g }, t);
+    };
+    const span = (at) => {
+      const v = ["veg", "vgn", "t5k"][n % 3], key = take(FIVE_SPAN, at, (x) => !used.has(x) && !(v === "t5k" && x === "gas"));
+      if (!key) return null;
+      mark(key, v);
+      const g = I.good[v], b = I.bad[key], k = Math.floor(rnd() * 3), three = (r, x, say) => [0, 1, 2].map((i) => say(r * Math.pow(x, i - k)));
+      if (v === "t5k") {
+        const far = (x) => { const p = Math.pow(10, Math.floor(Math.log10(x)) - 1); return kgFmt(Math.round(x / p) * p) + " miles"; };
+        const opts = three((b[1] / g[1]) * 5000, 2.1, far);
+        return { k: "span", q: "How far could you go by train for the footprint of " + b[3] + "?", c: [b, g], g, opts, r: k, say: opts[k] + " by train" };
+      }
+      const diet = v === "veg" ? "vegetarian" : "vegan", opts = three((b[1] / g[1]) * 12, 2.1, forHow);
+      return { k: "span", q: "How long could you eat " + diet + " for the footprint of " + b[3] + "?", c: [b, g], g, opts, r: k, say: opts[k] + " of eating " + diet };
+    };
+    const save = (at) => {
+      const p = pair(FIVE_SAVE, at, (x) => Math.max(I.save[x[0]][1], I.save[x[1]][1]), (x) => Math.min(I.save[x[0]][1], I.save[x[1]][1]), 1.25);
+      if (!p) return null;
+      mark(...p);
+      const c = (rnd() < 0.5 ? p : [p[1], p[0]]).map((x) => I.save[x]), r = c[0][1] > c[1][1] ? 0 : 1;
+      return { k: "save", q: "Which saves more in a year?", c, r, g: c[r] };
+    };
+    return [which(n), span(n), save(n * 2), times(n), save(n * 2 + 1)].filter(Boolean);
   }
+  // The habit worth most in a set of questions.
+  const fiveBest = (qs) => qs.filter((q) => q.k === "save").map((q) => q.g).sort((a, b) => b[1] - a[1])[0] || null;
   const fiveRec = () => { const x = lsGet(KEY_FIVE, {}); return x && typeof x === "object" ? x : {}; };
   const kgWords = (kg) => (kg >= 1000 ? (kg / 1000).toFixed(1) + " t" : kg >= 10 ? kgFmt(kg) + " kg" : kg.toFixed(1) + " kg");
   const fiveMarks = (m) => '<span class="t5-marks" role="img" aria-label="' + [...m].filter((c) => c === "1").length + ' right">' + [...m].map((c) => '<i class="' + (c === "1" ? "hit" : "miss") + '"></i>').join("") + "</span>";
   function fiveHtml(page) {
     const rec = fiveRec(), today = localDay(new Date()), H = page ? "h1" : "h2";
     if (ui.five && ui.five.daily && ui.five.day !== today) ui.five = null;
+    const link = (g) => (g && g[3] ? '<button type="button" class="link-btn t5-do" data-action="five-do" data-n="' + g[3] + '">' + ["", "See how to switch bank", "See how to switch energy", "Find easy swaps", "Find greener ways to travel"][g[3]] + icon("arrowRight") + "</button>" : "");
+    const bestHtml = (g, k) => (g ? '<div class="t5-best"><small>' + k + '</small><b class="display">' + esc(g[0]) + "</b><p>Saves about <b class=\"tnum\">" + kgWords(g[1]) + "</b> a year. " + esc(g[4]) + "</p>" + link(g) + "</div>" : "");
     const played = rec.last === today, run = rec.last === today || rec.last === localDay(dayAdd(new Date(), -1)) ? rec.run || 0 : 0;
     const head = (sub) => '<div class="t5-head"><' + H + ' id="t5-h" class="display">Today\'s Five</' + H + "><p>" + sub + "</p>" + (run ? '<span class="t5-run"><b class="tnum">' + run + "</b> " + (run === 1 ? "day" : "days") + " in a row</span>" : "") + "</div>";
     if (!ui.five && played) {
       const say = ["Every one a surprise. You'll see these differently tomorrow.", "A tricky set. Five new ones tomorrow.", "Not bad at all. Five new ones tomorrow.", "Good instincts. Five new ones tomorrow.", "Nearly perfect. Five new ones tomorrow.", "Perfect. You know your footprints."][rec.score];
       return head("Done for today.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + rec.score + "</b> out of 5</p>" + fiveMarks(rec.marks || "") + "<p>" + say + "</p>" +
+        bestHtml(fiveBest(fiveDeal(true)), "Today's biggest habit") +
         '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-share">' + icon("share") + 'Share my score</button><button type="button" class="btn t5-alt" data-action="five-more">Play five more</button></div>' + (ui.fiveMsg ? '<p class="xs" role="status">' + esc(ui.fiveMsg) + "</p>" : "") + "</div>";
     }
     if (!ui.five) ui.five = { daily: true, day: today, q: fiveDeal(true), i: 0, hit: "", pick: null };
     const g = ui.five;
-    if (g.i >= 5) return head("Practice round.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + [...g.hit].filter((c) => c === "1").length + "</b> out of 5</p>" + fiveMarks(g.hit) + "<p>Practice rounds don't count towards your run.</p>" + '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-more">Play five more</button></div></div>';
-    const I = fiveItems(), q = g.q[g.i], c = [I[q.x], I[q.y]], done = g.pick != null, max = Math.max(c[0][1], c[1][1]), ratio = max / Math.min(c[0][1], c[1][1]);
-    const right = done && c[g.pick][1] === max;
-    return head(g.daily ? "Which has the bigger footprint? Five questions, new every day." : "Which has the bigger footprint? A practice round.") +
-      '<div class="t5-play"><p class="t5-step"><span class="t5-marks" aria-hidden="true">' + [0, 1, 2, 3, 4].map((i) => '<i class="' + (i < g.hit.length ? (g.hit[i] === "1" ? "hit" : "miss") : i === g.i ? "now" : "") + '"></i>').join("") + "</span>Question " + (g.i + 1) + " of 5</p>" +
-      '<div class="t5-vs' + (done ? " done" : "") + '">' + c.map(([name, v, ic], i) => {
-        const z = 30 + 70 * Math.sqrt(v / max);
-        return '<button type="button" data-action="five-pick" data-i="' + i + '"' + (done ? ' aria-disabled="true"' : "") + ' class="t5-card' + (done ? (v === max ? " heavy" : " light") : "") + (done && g.pick === i ? " mine" : "") + '"><span class="t5-art" aria-hidden="true">' +
-          (done && window.CO2_PRINT ? '<svg viewBox="-110 -90 220 385" style="height:' + z.toFixed(0) + '%"><path d="' + window.CO2_PRINT.SOLE + '" transform="scale(100)"/></svg>' : '<svg viewBox="0 0 64 64"><path fill-rule="evenodd" d="' + FIVE_ICON[ic] + '"/></svg>') +
-          '</span><b class="display">' + esc(name) + "</b><small>" + (done ? '<span class="tnum">' + kgWords(v) + "</span>" + (v === max ? ", the heavier one" : "") : "This one") + "</small></button>";
-      }).join("") + "</div>" +
-      (done ? '<div class="t5-after" role="status"><p><b>' + (right ? "Yes." : "Not this time.") + "</b> The heavier one is " + (ratio < 1.95 ? Math.round((ratio - 1) * 100) + "% more." : (ratio < 2.05 ? "twice" : (ratio < 9.5 ? ratio.toFixed(1).replace(".0", "") : kgFmt(ratio)) + " times") + " the other.") + (q.l ? " " + q.l : "") + '</p><button type="button" class="btn t5-main" data-action="five-next">' + (g.i === 4 ? "See my score" : "Next") + " " + icon("arrowRight") + "</button></div>" : "") + "</div>";
+    if (g.i >= g.q.length) return head("Practice round.") + '<div class="t5-over"><p class="t5-score display"><b class="tnum">' + [...g.hit].filter((c) => c === "1").length + "</b> out of 5</p>" + fiveMarks(g.hit) + "<p>Practice rounds don't count towards your run.</p>" + bestHtml(fiveBest(g.q), "The biggest habit in that round") + '<div class="t5-b"><button type="button" class="btn t5-main" data-action="five-more">Play five more</button></div></div>';
+    const q = g.q[g.i], c = q.c, done = g.pick != null, right = done && g.pick === q.r, max = Math.max(c[0][1], c[1][1]), ratio = max / Math.min(c[0][1], c[1][1]);
+    const much = ratio < 1.95 ? Math.round((ratio - 1) * 100) + "% more" : ratio < 2.05 ? "twice as much" : half(roundish(ratio)) + " times as much";
+    const save = q.k === "save", it = right ? "It" : "The other one";
+    const say = {
+      which: () => it + " weighs " + much + ".",
+      times: () => "It's about " + q.opts[q.r] + " heavier.",
+      span: () => "About " + q.say + ".",
+      save: () => it + " saves " + much + ".",
+    };
+    const card = ([name, v, ic], i) => {
+      const z = 30 + 70 * Math.sqrt(v / max), top = v === max, tone = !done ? "" : save ? (top ? " best" : " light") : top ? " heavy" : " light", tag = q.opts ? "div" : "button";
+      return "<" + tag + (q.opts ? "" : ' type="button" data-action="five-pick" data-i="' + i + '"' + (done ? ' aria-disabled="true"' : "")) + ' class="t5-card' + tone + (!q.opts && done && g.pick === i ? " mine" : "") + (q.opts ? " still" : "") + '"><span class="t5-art" aria-hidden="true">' +
+        (done && window.CO2_PRINT ? '<svg viewBox="0 0 100 170" style="height:' + z.toFixed(0) + '%">' + footShape() + "</svg>" : '<svg viewBox="0 0 64 64">' + (ic === "bike" ? FIVE_BIKE : '<path fill-rule="evenodd" d="' + FIVE_ICON[ic] + '"/>') + "</svg>") +
+        '</span><b class="display">' + esc(name) + "</b><small>" + (done ? (save ? "Saves " : "") + '<span class="tnum">' + kgWords(v) + "</span>" : q.opts ? "" : "This one") + "</small></" + tag + ">";
+    };
+    return head(g.daily ? "Good habits, weighed up. Five questions, new every day." : "Good habits, weighed up. A practice round.") +
+      '<div class="t5-play"><p class="t5-step"><span class="t5-marks" aria-hidden="true">' + g.q.map((_, i) => '<i class="' + (i < g.hit.length ? (g.hit[i] === "1" ? "hit" : "miss") : i === g.i ? "now" : "") + '"></i>').join("") + "</span>Question " + (g.i + 1) + " of " + g.q.length + "</p>" +
+      '<h3 class="t5-q display">' + esc(q.q) + '</h3><div class="t5-vs' + (done ? " done" : "") + '">' + c.map(card).join("") + "</div>" +
+      (q.opts ? '<div class="t5-opts' + (done ? " done" : "") + '">' + q.opts.map((o, i) => '<button type="button" data-action="five-pick" data-i="' + i + '"' + (done ? ' aria-disabled="true"' : "") + ' class="' + (done ? (i === q.r ? "right" : g.pick === i ? "wrong" : "") : "") + '">' + (done && i === q.r ? icon("check") : "") + esc(o) + "</button>").join("") + "</div>" : "") +
+      (done ? '<div class="t5-after" role="status"><p><b>' + (right ? "Yes." : "Not this time.") + "</b> " + say[q.k]() + (q.g[4] ? " " + esc(q.g[4]) : "") + '</p><div class="t5-b">' + link(q.g) + '<button type="button" class="btn t5-main" data-action="five-next">' + (g.i === g.q.length - 1 ? "See my score" : "Next") + " " + icon("arrowRight") + "</button></div></div>" : "") + "</div>";
   }
   const fiveSection = (page) => '<section class="t5' + (page ? " page" : "") + '" aria-labelledby="t5-h" data-five="' + (page ? 1 : 0) + '">' + fiveHtml(page) + "</section>";
   function paintFive(focus) {
@@ -5465,7 +5629,7 @@
   // A one-line way in, for Results and the Survey tab.
   function fiveTeaser() {
     const rec = fiveRec(), played = rec.last === localDay(new Date());
-    return '<a class="t5-tease" href="#/five"><span class="t5-tease-n display" aria-hidden="true">5</span><span class="min0"><b class="display">Today\'s Five</b><small>' + (played ? "You got " + rec.score + " out of 5. New ones tomorrow." : "Which has the bigger footprint? Five quick questions, new every day.") + "</small></span>" + icon("chevronRight") + "</a>";
+    return '<a class="t5-tease" href="#/five"><span class="t5-tease-n display" aria-hidden="true">5</span><span class="min0"><b class="display">Today\'s Five</b><small>' + (played ? "You got " + rec.score + " out of 5. New ones tomorrow." : "Good habits, weighed up. Five quick questions, new every day.") + "</small></span>" + icon("chevronRight") + "</a>";
   }
 
   // ---------- badges and tracks ----------
@@ -5535,38 +5699,33 @@
     const share = Math.max(item.yearly > 0 ? 1 : 0, Math.round((item.yearly / total) * 100));
     const uk = ukAverageByKey()[cat];
     const n = fp.breakdown.length;
-    const rank = idx < 3 ? "Your #" + (idx + 1) + " source" : "#" + (idx + 1) + " of " + n + " sources";
+    const rank = idx === 0 ? "Your biggest source" : idx < 3 ? "Your #" + (idx + 1) + " source" : "#" + (idx + 1) + " of " + n + " sources";
     const prev = fp.breakdown[(idx + n - 1) % n];
     const next = fp.breakdown[(idx + 1) % n];
-    const sMax = Math.max(item.yearly, uk || 0, 1);
-    const bar = (label, v, cls, cut, i) =>
-      '<div class="cx-drop-row ' + cls + '" style="--i:' + i + '"><div class="cx-drop-k"><span>' + label + (cut > 0.5 ? ' <em class="tnum">−' + kgFmt(cut) + " kg</em>" : "") + '</span><b class="display tnum">' + kgFmt(v) + ' kg</b></div>' +
-      '<div class="cx-drop-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i>' + (uk != null ? '<span class="cx-ref" style="left:' + ((uk / sMax) * 100).toFixed(1) + '%" aria-hidden="true"></span>' : "") + "</div></div>";
-
-    const ukDiff =
+    const ukLine =
       uk == null
-        ? "There's no UK average for money, so Results leaves it out of the comparison."
-        : Math.abs(item.yearly - uk) / uk < 0.03
-          ? "About the same as a typical UK resident"
-          : (item.yearly > uk ? Math.round((item.yearly / uk - 1) * 100) + "% more" : Math.round((1 - item.yearly / uk) * 100) + "% less") + " than a typical UK resident";
-    const cmpRow = (cls, label, v) =>
-      '<div class="cx-cmp-row ' + cls + '" style="--i:' + (cls === "you" ? 0 : 1) + '"><span>' + label + '</span><span class="cx-track"><i style="width:' + Math.max(1, (v / sMax) * 100).toFixed(1) + '%"></i></span><b class="tnum">' + kgFmt(v) + " kg</b></div>";
-    const strip =
-      '<div class="cx-share"><div class="cx-share-k"><span>Share of your footprint</span><b class="display tnum">' + share + '%</b></div>' +
-      '<div class="cx-strip" role="img" aria-label="' + share + '% of your total footprint">' +
-      fp.breakdown.map((b, i) => '<i class="' + (b.key === cat ? "on" : "") + '" style="--i:' + i + ';flex:' + Math.max(0.004, b.yearly / total).toFixed(4) + " 1 0;background:" + (EARTH[b.key] || "#9a8f7a") + '"></i>').join("") +
-      "</div></div>";
-
+        ? "There's no UK average for money."
+        : "A typical UK resident: " + kgFmt(uk) + " kg. " + (Math.abs(item.yearly - uk) / uk < 0.03 ? "You're about the same." : "You're " + (item.yearly > uk ? Math.round((item.yearly / uk - 1) * 100) + "% above" : Math.round((1 - item.yearly / uk) * 100) + "% below") + " that.");
+    // Now, a realistic change, and all the way: pick one and the toe follows.
+    const tries = [["now", "Now", "", 0]];
+    if (tip.saving > 0.5) tries.push(["real", tip.maxSaving - tip.saving > 0.5 ? "Realistic" : "With a change", tip.realisticLabel || tip.title, tip.saving]);
+    if (tip.maxSaving - tip.saving > 0.5) tries.push(["all", "All the way", tip.maxLabel || "", tip.maxSaving]);
+    const pick = tries.find((t) => t[0] === (ui.catTry || "real")) || tries[tries.length > 1 && (ui.catTry || "real") !== "now" ? 1 : 0];
+    const after = Math.max(0, item.yearly - pick[3]), toes = toesOf(fp), ti = FP_INDEX[cat];
+    ui.catView = { i: ti, now: toes, after: toes.map((t, k) => (k === ti ? Math.max(0, t - pick[3] / 1000) : t)) };
+    const stepAt = Math.max(0, STEPS.findIndex((st) => st.key === (cat === "water" ? "energy" : cat)));
     let html =
-      '<div class="container cat-v2 cx" style="--c:var(--viz-you);--ct:var(--viz-you);--ce:' + (EARTH[cat] || "#9a8f7a") + '" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' + resultTabs(fp, cat) +
-      '<a class="back-overview" href="#/results">' + icon("chevronLeft") + " Back to overview</a>" +
-      '<header class="cat-hero cx-hero"><span class="cat-watermark" aria-hidden="true">' + ex.icon + "</span>" +
-      '<div class="cat-hero-main"><div class="label-row"><span class="cat-badge">' + ex.icon + '</span><span class="cx-rank">' + rank + "</span></div>" +
-      '<h1 class="cat-title display">' + esc(ex.title) + '</h1><p class="cat-why">' + esc(firstSentence(ex.why)) + "</p></div>" +
-      '<div class="cat-hero-side cx-side"><div class="cx-fig"><span class="cat-kg display tnum">' + kgFmt(item.yearly) + '</span><span class="cx-unit">kg CO₂e a year</span></div>' +
-      '<p class="cat-yours">' + esc(categorySummary(cat)) + "</p>" +
-      '<div class="cx-cmp">' + cmpRow("you", "You", item.yearly) + (uk != null ? cmpRow("uk", "Typical UK resident", uk) : "") + "</div>" +
-      '<p class="cx-diff">' + esc(ukDiff) + "</p>" + strip + "</div></header>";
+      '<div class="container cat-v2 a4 a4-cat" data-fs-pill="' + esc(CAT_SHORT[cat] || ex.title) + '" data-fs-unit="' + kgFmt(item.yearly) + ' kg">' +
+      '<div class="a4-crumb">' + resultTabs(fp, cat) + backLink("/explainer/" + cat) + "</div>" +
+      subHero(
+        '<div class="a4-level"><span>' + rank + '</span><span class="a4-share" aria-hidden="true"><i style="width:' + Math.max(2, share) + '%"></i></span><span><b>' + share + "%</b> of your footprint</span></div>" +
+        '<h1 class="display">' + esc(ex.title) + '</h1><p class="a4-lede">' + esc(firstSentence(ex.why)) + "</p>" +
+        '<p class="a4-num">' + (pick[3] ? '<span class="a4-was tnum">' + kgFmt(item.yearly) + '<span class="sr-only"> kg now</span></span>' + icon("arrowRight") : "") + '<b class="display tnum">' + kgFmt(after) + '</b><span class="a4-unit">kg CO₂e a year' + (pick[3] ? (!pick[2] ? ", going all the way" : (/^(walking|using|swapping|not |no )/i.test(pick[2]) ? ", " : " with ") + pick[2].charAt(0).toLowerCase() + pick[2].slice(1)) : "") + "</span></p>" +
+        (tries.length > 1 ? '<ul class="a4-plan a4-try" role="radiogroup" aria-label="What it could drop to">' + tries.map((t) =>
+          '<li><button type="button" role="radio" aria-checked="' + (t === pick) + '" data-action="cat-try" data-k="' + t[0] + '"><i aria-hidden="true"></i><span>' + t[1] + '</span><b class="tnum">' + kgFmt(Math.max(0, item.yearly - t[3])) + " kg</b></button></li>").join("") + "</ul>" : "") +
+        '<p class="a4-uk">' + esc(ukLine) + "</p>",
+        fpCard(wideScreen.matches ? "cat" : "cat-side", "a4-print", "", '<p class="fp-note">' + (pick[3] ? '<i class="fp-dash" aria-hidden="true"></i>The outline is your footprint today.' : esc(categorySummary(cat))) + "</p>")
+      );
 
     // Diet cards the survey shows are already done are left out (habits are
     // separate: they track changes from here). Flight cards stay, marked
@@ -5574,37 +5733,27 @@
     const shown = sections.map((s, i) => ({ s, i })).filter(({ s }) => !(diet && sectionDone(cat, s)) && !sectionHidden(cat, s))
       .sort((a, b) => (sectionNA(cat, a.s) ? 1 : 0) - (sectionNA(cat, b.s) ? 1 : 0));
     const live = shown.filter(({ s }) => !sectionNA(cat, s)).length;
+    const kgCut = tip.saving > 0.5 ? tip.saving : tip.maxSaving;
+    const way = ({ s, i }, k, lead) => {
+      const na = sectionNA(cat, s), done = !na && (cat === "flights" || cat === "banking") && sectionDone(cat, s);
+      const guide = cat === "energy" ? "See it in action" : i === guideIndex(cat) && !na && !done ? "Step by step" : "";
+      return '<div class="a4-way' + (lead ? " lead" : "") + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0">' +
+        '<span class="a4-way-n display" aria-hidden="true">' + (done ? icon("check") : k + 1) + '</span><div class="min0"><h3 class="display">' + esc(s.heading) + (done ? ' <span class="tag done-tag">Done</span>' : na ? ' <span class="tag na-tag">Not for you</span>' : "") + "</h3>" +
+        '<p class="a4-what">' + esc(s.body) + "</p>" + sectionTeaser(s) + "</div>" +
+        (lead ? '<span class="a4-go" aria-hidden="true">Show me how ' + icon("arrowRight") + "</span>" : '<span class="a4-way-r">' + (guide ? "<small>" + guide + "</small>" : "") + icon("plus") + "</span>") + "</div>";
+    };
+    // The first thing left to do gets the card; what's done or not for you
+    // goes last.
+    const isOpen = ({ s }) => !sectionNA(cat, s) && !((cat === "flights" || cat === "banking") && sectionDone(cat, s));
+    const ways = shown.filter(isOpen).concat(shown.filter((x) => !isOpen(x))), first = ways.length && isOpen(ways[0]) ? ways[0] : null, rest = first ? ways.slice(1) : ways;
     html +=
-      '<div class="cat-grid"><section class="cat-col"><div class="row-between gap-3 cat-sub" style="flex-wrap:wrap;align-items:baseline">' +
-      '<h2 class="display">' + (live === 0 ? "Nothing to do here" : (live === 1 ? "One way" : live + " ways") + " to cut it") + '</h2><span class="muted">' + (live === 0 ? "None of these apply to you" : "Tap one for the details") + "</span></div>" +
-      '<ol class="todo-list">' +
-      shown
-        .map(({ s, i }, k) => {
-          const na = sectionNA(cat, s);
-          const done = !na && (cat === "flights" || cat === "banking") && sectionDone(cat, s);
-          const tag = done ? '<span class="tag done-tag">Done</span>' : na ? '<span class="tag na-tag">Not applicable</span>' : "";
-          return (
-            '<li class="section-card todo' + (done ? " done" : na ? " na" : "") + '" data-action="open-section" data-index="' + i + '" role="button" tabindex="0" style="animation-delay:' + (0.06 * (k + 1)).toFixed(2) + 's">' +
-            '<span class="num-badge' + (k === 0 && !done && !na ? " lead" : "") + '">' + (done ? icon("check") : k + 1) + "</span>" +
-            '<div class="min0"><h3 class="todo-title display">' + esc(s.heading) + (tag ? " " + tag : "") + "</h3>" +
-            '<p class="todo-body">' + esc(s.body) + "</p>" + sectionTeaser(s) +
-            (cat === "energy" ? '<span class="todo-guide">See it in action ' + icon("arrowRight") + "</span>" : i === guideIndex(cat) && !na && !done ? '<span class="todo-guide">Step-by-step guide inside ' + icon("arrowRight") + "</span>" : "") + "</div>" +
-            '<span class="todo-more">' + icon("chevronRight") + "</span></li>"
-          );
-        })
-        .join("") +
-      "</ol>" + usefulLinksCard(cat) + "</section>" +
-      '<aside class="cat-aside"><section class="cat-drop cx-drop"><h3 class="display">What this could drop to</h3><div class="cx-drop-bars stack-3 mt-4">' +
-      bar("Now", item.yearly, "now", 0, 0) +
-      bar("Realistic", Math.max(0, item.yearly - tip.saving), "real", tip.saving, 1) +
-      bar("All the way", Math.max(0, item.yearly - tip.maxSaving), "all", tip.maxSaving, 2) +
-      "</div>" +
-      (uk != null ? '<p class="cx-legend"><i></i>Typical UK resident: <b class="tnum">' + kgFmt(uk) + " kg a year</b></p>" : "") +
-      (tip.saving > 0.5 ? '<p class="xs muted mt-3">Realistic: ' + esc(tip.realisticLabel || tip.title) + ".</p>" : "") +
-      "</section>" +
-      (ex.fact ? '<section class="cat-fact"><span class="eyebrow">Good to know</span><p class="display">' + esc(ex.fact) + "</p></section>" : "") +
-      '<section class="cat-plan"><h3 class="display">Build the habit</h3>' +
-      '<a class="plan-go" href="#/habits">Open Actions ' + icon("arrowRight") + "</a></section></aside></div>" +
+      '<div class="a3-cols"><div class="a3-main">' +
+      '<section class="a4-group" aria-labelledby="cw-h"><div class="a4-sec cat-sub"><h2 id="cw-h" class="display">' + (live === 0 ? "Nothing to do here" : !first ? "All done here" : (live === 1 ? "One way" : live + " ways") + " to cut it") + "</h2><span>" + (live === 0 ? "None of these apply to you" : kgCut > 0.5 ? "Up to " + kgFmt(tip.maxSaving) + " kg a year" : "") + "</span></div>" +
+      (first ? '<div class="a4-ways">' + way(first, 0, true) + "</div>" : "") + (rest.length ? '<div class="a4-ways rest">' + rest.map((x, k) => way(x, k + (first ? 1 : 0), false)).join("") + "</div>" : "") + "</section>" +
+      linkRows(cat, kgCut > 0.5 ? "Could cut about " + kgFmt(kgCut) + " kg a year" : "") + "</div>" +
+      '<aside class="a3-side">' +
+      (ex.fact ? '<section class="a4-card a4-week"><div class="a4-week-top"><h2>Good to know</h2></div><h3 class="display">' + esc(ex.fact) + "</h3></section>" : "") +
+      '<section class="a4-card a4-next"><h2 class="display">Made a change?</h2><p>' + esc(categorySummary(cat)) + '</p><div class="a4-week-b"><button type="button" class="btn btn-outline btn-sm" data-action="quick-edit" data-step="' + stepAt + '">Update my answers</button><a class="link-btn" href="#/habits">All your actions</a></div></section></aside></div>' +
       '<div class="cat-steps"><a class="cat-step" href="#/explainer/' + prev.key + '">' + icon("chevronLeft") +
       '<span><small>Previous</small><b>' + esc(prev.label) + "</b></span></a>" +
       '<a class="cat-step next" href="#/explainer/' + next.key + '"><span><small>Next</small><b>' + esc(next.label) + "</b></span>" + icon("chevronRight") + "</a></div></div>";
@@ -6711,33 +6860,31 @@
     const st = ui.confirmState;
     const body =
       st === "done"
-        ? '<h1 class="cat-title display">Thank you</h1><p class="cat-why">That\'s ticked off for them. Switching to renewable electricity cuts your home\'s electricity emissions by {{green_cut}}, every year.</p>' +
-          '<a class="btn btn-green mt-4" href="#/">Work out your own footprint ' + icon("arrowRight") + "</a>"
+        ? '<h1 class="display">Thank you</h1><p class="a4-lede">That\'s ticked off for them. Switching to renewable electricity cuts your home\'s electricity emissions by {{green_cut}}, every year.</p>' +
+          '<a class="btn a4-cta" href="#/">Work out your own footprint ' + icon("arrowRight") + "</a>"
         : st === "bad"
-          ? '<h1 class="cat-title display">That link didn\'t work</h1><p class="cat-why">It may have been copied only in part. Ask them to send it again.</p>'
-          : '<span class="tag done-tag">Real Zero · Act 2</span><h1 class="cat-title display">Have you switched to a renewable tariff?</h1>' +
-            '<p class="cat-why">Someone in your home asked you to switch your electricity to a 100% renewable tariff, and sent you this link. If you have, let them know: it ticks it off on their CO2 Counter. You don\'t need an account.</p>' +
-            '<div class="row gap-3 mt-4" style="flex-wrap:wrap"><button type="button" class="btn btn-green" data-action="confirm-energy"' + (st === "saving" ? " disabled" : "") + ">" + (st === "saving" ? "Saving…" : "Yes, we've switched") + "</button>" +
-            '<a class="btn btn-outline" href="/greener-switches/">Not yet: how to switch</a></div>';
-    return '<div class="container narrow act-page"><header class="glass cat-hero rise"><div class="cat-hero-main">' + body + "</div></header></div>";
+          ? '<h1 class="display">That link didn\'t work</h1><p class="a4-lede">It may have been copied only in part. Ask them to send it again.</p>'
+          : '<div class="a4-level"><span>Act 2 of 7, by Real Zero</span></div><h1 class="display">Have you switched to a renewable tariff?</h1>' +
+            '<p class="a4-lede">Someone in your home asked you to switch your electricity to a 100% renewable tariff, and sent you this link. If you have, let them know: it ticks it off on their CO2 Counter. You don\'t need an account.</p>' +
+            '<div class="a4-ctas"><button type="button" class="btn a4-cta" data-action="confirm-energy"' + (st === "saving" ? " disabled" : "") + ">" + (st === "saving" ? "Saving…" : "Yes, we've switched") + "</button>" +
+            '<a class="btn a4-ghost" href="/greener-switches/">Not yet: how to switch</a></div>';
+    return '<div class="container a4 act-page">' + subHero(body, sandCard(sandBolt(st === "done"), st === "done" ? "Switched." : "One switch, every year after.")) + "</div>";
   }
 
   // ---------- 7 Acts pages (acts 5-7; acts 1-4 open Greener switches) ----------
 
   const ACT_PAGES = { monitor: 5, mobilise: 6, motivate: 7 };
-  function actHero(n, title, why, done, statusText) {
+  function actHero(n, title, why, done, statusText, pic) {
     return (
-      '<p class="crumbs"><a href="#/habits">Actions</a> › <span>Act ' + n + " of 7</span></p>" +
-      '<header class="glass cat-hero rise"><span class="cat-watermark display act-num" aria-hidden="true">' + n + "</span>" +
-      '<div class="cat-hero-main"><span class="tag done-tag">Real Zero · Act ' + n + '</span><h1 class="cat-title display">' + esc(title) + '</h1><p class="cat-why">' + why + "</p></div>" +
-      '<div class="cat-hero-side"><div class="cat-figs act-status' + (done ? " done" : "") + '"><span class="hb-box" aria-hidden="true">' + (done ? icon("check") : "") + '</span><b class="display">' + (done ? "Done" : "Not yet") + '</b><span class="muted sm">' + esc(statusText) + "</span></div></div></header>"
+      backLink("/acts/" + n) +
+      subHero('<div class="a4-level"><span>Act ' + n + ' of 7</span><span class="a3-seg" aria-hidden="true">' + [1, 2, 3, 4, 5, 6, 7].map((i) => '<i class="' + (i === n ? "on" : "") + '"></i>').join("") + "</span><span>By Real Zero</span></div>" +
+        '<h1 class="display">' + esc(title) + '</h1><p class="a4-lede">' + why + '</p><p class="a4-status' + (done ? " done" : "") + '"><i aria-hidden="true">' + (done ? icon("check") : "") + "</i><span><b>" + (done ? "Done" : "Not yet") + "</b>" + esc(statusText) + "</span></p>", pic)
     );
   }
-  const actStep = (n, title, body) =>
-    '<section class="glass guide-card act-step"><div class="label-row"><span class="act-step-n display">' + n + '</span><h2 class="display">' + title + "</h2></div>" + body + "</section>";
+  const actStep = (n, title, body) => '<li class="a4-step"><span class="a4-way-n display" aria-hidden="true">' + n + '</span><div class="min0"><h2 class="display">' + title + "</h2>" + body + "</div></li>";
   const actLinks = (rows) =>
-    '<section class="glass guide-card"><h2 class="display">' + rows.title + '</h2><ul class="act-more">' +
-    rows.items.map(([t, b, href]) => '<li><a href="' + href + '" target="_blank" rel="noopener"><b>' + t + "</b><span class=\"sm muted\">" + b + "</span>" + icon("link") + "</a></li>").join("") + "</ul></section>";
+    '<section class="a4-group"><div class="a4-sec"><h2 class="display">' + rows.title + '</h2></div><ul class="a4-list a4-links">' +
+    rows.items.map(([t, b, href]) => '<li><a class="a4-link" href="' + href + '" target="_blank" rel="noopener"><span class="min0"><b class="display">' + t + "</b><small>" + b + "</small></span>" + icon("link") + "</a></li>").join("") + "</ul></section>";
 
   function renderActPage(key) {
     const n = ACT_PAGES[key];
@@ -6745,7 +6892,8 @@
     const ready = survey && survey.completedAt;
     const ticked = actsTicked();
     const info = ui.actsInfo;
-    let html = '<div class="container narrow act-page">';
+    // The steps make the main column; what's beside them goes in `side`.
+    let html = "", steps = "", side = "";
 
     if (key === "monitor") {
       const hist = historyByDay();
@@ -6753,43 +6901,45 @@
       const first = hist[hist.length - 1];
       const days = last ? Math.floor((Date.now() - Date.parse(last.completedAt)) / 86400000) : null;
       html += actHero(5, "Monitor your CO₂ footprint", "Measuring shows where your biggest cuts are, and measuring again shows what's working. Your survey is the measurement: check in whenever something changes.", !!ready,
-        last ? "Last measured " + longDate(last.completedAt) : "Take the survey to measure it");
-      html += actStep(1, "Your measurements",
+        last ? "Last measured " + longDate(last.completedAt) : "Take the survey to measure it",
+        fpCard((ready ? "now" : "typical") + (wideScreen.matches ? "" : "-side"), "a4-print", "", '<p class="fp-note">' + (ready ? (onPhoneScreen() ? "" : "Your latest footprint. ") + "Each ring on a toe is half a tonne." : "A typical UK resident's footprint. Yours is waiting.") + "</p>"));
+      steps += actStep(1, "Your measurements",
         last
           ? '<ol class="act-hist">' + (hist.length ? hist : [last]).slice(0, 6).map((h, i) =>
               '<li><span class="sm">' + esc(longDate(h.completedAt)) + (i === 0 ? ' <span class="xs muted">latest</span>' : "") + '</span><b class="display tnum">' + kgFmt(h.totalYearly) + " kg</b></li>").join("") + "</ol>" +
             (hist.length > 1 && first ? '<p class="sm mt-3 ' + (last.totalYearly <= first.totalYearly ? "green-dark" : "clay") + '">' + (last.totalYearly <= first.totalYearly ? "▼ " : "▲ ") + kgFmt(Math.abs(last.totalYearly - first.totalYearly)) + " kg a year since your first, on " + esc(longDate(first.completedAt)) + ".</p>" : "") +
             '<a class="btn btn-outline btn-sm mt-3" href="#/results">See your results ' + icon("arrowRight") + "</a>"
           : '<p class="sm muted">You haven\'t measured your footprint yet. It takes about five minutes.</p><a class="btn btn-green mt-3" href="#/">Take the survey ' + icon("arrowRight") + "</a>");
-      html += actStep(2, "When to measure again",
-        '<p class="sm">Every three months, or after a big change: moving home, a new car, a new job, switching bank or energy, or changing how you eat.</p>' +
+      side += '<section class="a4-card a4-week"><h2 class="display">When to measure again</h2>' +
+        '<p>Every three months, or after a big change: moving home, a new car, a new job, switching bank or energy, or changing how you eat.</p>' +
         (days != null && days >= 90 ? '<p class="sm fw-700 mt-2">It\'s been ' + days + " days since you last measured. Time for a check-in.</p>" : days != null ? '<p class="sm muted mt-2">You measured ' + (days === 0 ? "today" : days === 1 ? "yesterday" : days + " days ago") + ".</p>" : "") +
-        (ready ? '<button type="button" class="btn btn-green btn-sm mt-3" data-action="whats-changed">Update my survey ' + icon("arrowRight") + "</button>" : ""));
-      html += actStep(3, "Cut where you can", '<p class="sm">Your results show your biggest areas first, and Acts 1 to 4 are the switches that cut them.</p><a class="btn btn-outline btn-sm mt-3" href="/greener-switches/">See your switches ' + icon("arrowRight") + "</a>");
+        (ready ? '<button type="button" class="btn btn-green btn-sm mt-3" data-action="whats-changed">Update my survey ' + icon("arrowRight") + "</button>" : "") + "</section>";
+      steps += actStep(2, "Cut where you can", '<p class="sm">Your results show your biggest areas first, and Acts 1 to 4 are the switches that cut them.</p><a class="btn btn-outline btn-sm mt-3" href="/greener-switches/">See your switches ' + icon("arrowRight") + "</a>");
     }
 
     if (key === "mobilise") {
       const verified = info && info.verified && info.verified.mobilise;
       const done = info ? !!verified : !!ticked.mobilise;
       html += actHero(6, "Mobilise: use your vote", "Personal choices matter, and so do the rules everyone lives by. MPs read what their constituents send them, and a letter in your own words is one of the most direct ways to show that climate matters to voters where you live.", done,
-        verified ? "Verified · you wrote to your MP on " + longDate(verified) : !info ? (ticked.mobilise ? "Ticked by you" : "Write to your MP, then tick it") : ticked.mpSent ? "Waiting for our copy of your letter" : "Write to your MP to complete it");
+        verified ? "Verified · you wrote to your MP on " + longDate(verified) : !info ? (ticked.mobilise ? "Ticked by you" : "Write to your MP, then tick it") : ticked.mpSent ? "Waiting for our copy of your letter" : "Write to your MP to complete it",
+        sandCard(sandVote(done), done ? "One letter, sent." : "One letter, in your own words."));
       if (info && !verified) {
         const { finder, letter } = mpFinderHtml(info);
         const mp = ui.mp || {};
-        html += actStep(1, "Find your MP", '<p class="sm mb-3">Enter your postcode. We look it up on Parliament\'s own records.</p>' + finder + (mp.name ? '<p class="sm mt-3"><b>' + esc(mp.name) + "</b>, MP for " + esc(mp.constituency) + "</p>" : ""));
-        html += actStep(2, "Send your letter",
+        steps += actStep(1, "Find your MP", '<p class="sm mb-3">Enter your postcode. We look it up on Parliament\'s own records.</p>' + finder + (mp.name ? '<p class="sm mt-3"><b>' + esc(mp.name) + "</b>, MP for " + esc(mp.constituency) + "</p>" : ""));
+        steps += actStep(2, "Send your letter",
           mp.name
             ? letter.replace(/<p class="sm"><b>[^<]*<\/b>, MP for [^<]*<\/p>/, "") +
               (mp.email ? '<details class="act-letter mt-3"><summary class="sm fw-700">Preview the letter</summary><pre>' + esc(decodeURIComponent(mpLetter(mp).split("&body=")[1] || "")) + "</pre></details>" : "")
             : '<p class="sm muted">Find your MP first. Then a button opens your own email app with a letter ready to edit: say what matters to you, and add your name and address.</p>');
-        html += actStep(3, "We verify it", '<p class="sm">We\'re copied in (BCC, ' + MP_COPY + "), so your MP doesn't see us. When our copy arrives we match your reference, <b>CO2-" + esc(info.code) + "</b>, tick this act as verified and delete the email.</p>");
+        steps += actStep(3, "We verify it", '<p class="sm">We\'re copied in (BCC, ' + MP_COPY + "), so your MP doesn't see us. When our copy arrives we match your reference, <b>CO2-" + esc(info.code) + "</b>, tick this act as verified and delete the email.</p>");
       } else if (!info) {
-        html += actStep(1, "Write to your MP", '<p class="sm">WriteToThem finds your MP from your postcode and sends your message for you.</p><a class="btn btn-green btn-sm mt-3" href="https://www.writetothem.com/" target="_blank" rel="noopener">Write to your MP ' + icon("link") + "</a>");
-        html += actStep(2, "Tick it off", '<button type="button" class="btn btn-outline btn-sm" data-action="tick-act" data-act="mobilise">' + (ticked.mobilise ? "Untick" : "I've written to my MP") + "</button>");
+        steps += actStep(1, "Write to your MP", '<p class="sm">WriteToThem finds your MP from your postcode and sends your message for you.</p><a class="btn btn-green btn-sm mt-3" href="https://www.writetothem.com/" target="_blank" rel="noopener">Write to your MP ' + icon("link") + "</a>");
+        steps += actStep(2, "Tick it off", '<button type="button" class="btn btn-outline btn-sm" data-action="tick-act" data-act="mobilise">' + (ticked.mobilise ? "Untick" : "I've written to my MP") + "</button>");
       } else {
-        html += actStep(1, "Thank you", '<p class="sm">Your letter to your MP is verified. Keep an eye out for your MP\'s reply, and write again when climate votes come up.</p>');
+        steps += actStep(1, "Thank you", '<p class="sm">Your letter to your MP is verified. Keep an eye out for your MP\'s reply, and write again when climate votes come up.</p>');
       }
-      html += actLinks({ title: "More ways to use your voice", items: [
+      side += actLinks({ title: "More ways to use your voice", items: [
         ["Register to vote", "Takes about 5 minutes. You need to be registered to vote in elections.", "https://www.gov.uk/register-to-vote"],
         ["Write to your councillors", "Councils run planning, transport and housing. WriteToThem finds yours.", "https://www.writetothem.com/"],
         ["Sign or start a petition", "Parliament considers petitions with 100,000 signatures for debate.", "https://petition.parliament.uk/"],
@@ -6804,15 +6954,16 @@
       const url = encodeURIComponent(inviteLink());
       const text = encodeURIComponent(shareText() + " " + inviteLink());
       html += actHero(7, "Motivate seven other people", "Change spreads through the people we know. The seventh act is to get seven others measuring their footprint and doing their own 7 Acts.", done,
-        !info ? "Ticks itself once seven people you invite have taken the survey" : verified ? "Verified · seven people you invited have taken the survey" : nDone + " of 7 so far");
+        !info ? "Ticks itself once seven people you invite have taken the survey" : verified ? "Verified · seven people you invited have taken the survey" : nDone + " of 7 so far",
+        sandCard(sandWalk(verified ? 7 : nDone), nDone ? nDone + (nDone === 1 ? " person has" : " people have") + " taken a step with you." : "Seven people, one step each."));
       if (info) {
-        html += actStep(1, "Your progress",
+        steps += actStep(1, "Your progress",
           '<div class="act-dots" role="img" aria-label="' + nDone + ' of 7">' + [0, 1, 2, 3, 4, 5, 6].map((i) => '<span class="' + (i < nDone ? "on" : "") + '">' + (i < nDone ? icon("check") : "") + "</span>").join("") + "</div>" +
           '<p class="sm mt-3"><b>' + nDone + " of 7</b> people you invited have taken the survey" + (info.joined > nDone ? ", and " + (info.joined - nDone) + " more have joined but not finished yet" : "") + ".</p>" +
           '<p class="xs muted mt-2">Someone counts when they sign up with your link and finish their survey. We never show you who they are or their answers.</p>');
         // Reductions by people who joined with an invite: yours, and everyone's.
         const cutLine = (kg) => '<b class="display tnum act-cut">−' + kgFmt(kg) + ' kg</b><span class="sm muted"> CO₂e a year</span>';
-        html += actStep(2, "Your invites' impact",
+        steps += actStep(2, "Your invites' impact",
           '<div class="act-impact"><div><span class="eyebrow">People you invited</span>' +
             (info.cut != null
               ? '<p>' + cutLine(info.cut) + '</p><p class="xs muted">Cut between them since their first survey, across ' + info.cut_people + (info.cut_people === 1 ? " person" : " people") + " who've measured twice.</p>"
@@ -6823,24 +6974,23 @@
               : '<p class="sm muted mt-1">The total across CO2 Counter appears once enough people who joined through a friend have measured twice.</p>') +
           "</div></div>" +
           '<p class="xs muted mt-3">A reduction is the drop from someone\'s first survey to their latest. Totals only: we never show anyone\'s own figures.</p>');
-        html += actStep(3, "Your invite code", '<div class="stack-3">' + inviteCodeHtml() + "</div>" + '<div class="mt-3">' + shareButtonsHtml(url, text) + "</div>");
+        steps += actStep(3, "Your invite code", '<div class="stack-3">' + inviteCodeHtml() + "</div>" + '<div class="mt-3">' + shareButtonsHtml(url, text) + "</div>");
         // Someone handed just a code can still be counted for their friend.
-        html += actStep(4, "Got a code from a friend?",
+        steps += actStep(4, "Got a code from a friend?",
           '<form id="claim-form" class="hb-mp-form"><input class="input" id="claim-code" placeholder="e.g. ABC234" maxlength="12" autocomplete="off" aria-label="Friend\'s invite code" />' +
           '<button type="submit" class="btn btn-outline btn-sm">Use code</button></form>' +
           (ui.claimMsg ? '<p class="xs mt-2 ' + (ui.claimMsg.ok ? "green-dark" : "red") + '" role="status">' + esc(ui.claimMsg.text) + "</p>" : "") +
           '<p class="xs muted mt-2">Enter it before you finish your first survey. You count towards their Act 7 once you have. Each person can only be counted once.</p>');
       } else {
-        html += actStep(1, "Share CO2 Counter", shareButtonsHtml(url, text) + '<p class="xs muted mt-3">This act can\'t be ticked by hand: it ticks itself once seven people you invite have taken the survey.</p>');
+        steps += actStep(1, "Share CO2 Counter", shareButtonsHtml(url, text) + '<p class="xs muted mt-3">This act can\'t be ticked by hand: it ticks itself once seven people you invite have taken the survey.</p>');
       }
-      html += actStep(info ? 5 : 2, "Ideas that work",
-        '<ul class="act-ideas">' +
+      side += '<section class="a4-card a4-week"><h2 class="display">Ideas that work</h2><ul class="act-ideas">' +
         '<li><b>Start a group.</b> Make one on the <a href="#/friends">Friends</a> page for your team, family or housemates, and compare progress together.</li>' +
         "<li><b>Share your result.</b> Your footprint is a good conversation starter. The share message includes it.</li>" +
         "<li><b>Bring it to work.</b> Staff networks and green teams are a natural fit, and many employers run sustainability weeks.</li>" +
-        "<li><b>Do it together.</b> Taking the survey side by side takes five minutes and makes it easy to start.</li></ul>");
+        "<li><b>Do it together.</b> Taking the survey side by side takes five minutes and makes it easy to start.</li></ul></section>";
     }
-    return html + '<div class="center mt-6"><a class="btn btn-outline" href="#/habits">' + icon("arrowLeft") + " Back to Actions</a></div></div>";
+    return '<div class="container act-page a4 a4-act">' + html + '<div class="a3-cols"><div class="a3-main"><ol class="a4-steps">' + steps + '</ol></div><aside class="a3-side">' + side + "</aside></div></div>";
   }
 
   // The 7 Acts with their state, for My Habits and the Account tile.
@@ -7661,7 +7811,6 @@
     const lv = HB_LEVELS.reduce((k, l, i) => (made >= l[0] ? i : k), 0);
     const nextLv = HB_LEVELS[lv + 1];
     const toNext = nextLv ? nextLv[0] - made : 0;
-    const lvPct = nextLv ? Math.max(8, Math.round(((made - HB_LEVELS[lv][0]) / (nextLv[0] - HB_LEVELS[lv][0])) * 100)) : 100;
     const toNextText = nextLv ? toNext + (toNext === 1 ? " act" : " acts") + " to " + nextLv[1] : "Top level";
 
     // Reaching a new level gets a full-screen moment, and newly banked acts
@@ -7726,14 +7875,12 @@
       const lead = bank ? "Switch to one of these banks" : keys.includes("energy") ? "Switch to a renewable supplier" : keys.includes("meals") ? "Try one of these" : "Make the switch with one of these";
       return (
         '<p class="hb-offers-lead display">' + lead + "</p>" +
-        '<ul class="hb-offers">' +
-        list.map(({ k, ar, l }, i) => {
+        '<ul class="a4-list a4-links">' +
+        list.map(({ k, ar, l }, i) =>
           // Only the bank list is ranked (by the league table), so only it has a top pick.
-          return '<li style="--k:' + i + '"><a class="hb-offer" ' + linkAttrs(k, l, "habits") + ">" + 
-            '<span class="display sw-mono" aria-hidden="true">' + esc(monogramText(l.label)) + "</span>" +
-            '<span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + '</b><span class="xs muted">' + noSplit(l.note) + "</span>" + (bank && i === 0 ? '<span class="hb3-top">Top of the league</span>' : "") + "</span>" +
-            '<span class="hb-offer-go">' + esc(ar.verb.split(" ")[0]) + icon("link") + "</span></a></li>";
-        }).join("") + "</ul>" +
+          '<li><a class="a4-link" ' + linkAttrs(k, l, "habits") + '><span class="display sw-mono" aria-hidden="true">' + esc(monogramText(l.label)) + "</span>" +
+            '<span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + (bank && i === 0 ? ' <span class="a4-top">Top of the league</span>' : "") + "</b><small>" + esc(l.note) + "</small></span>" +
+            '<span class="a4-visit">' + esc(ar.verb.split(" ")[0]) + '<span class="sr-only"> ' + esc(ar.verb.split(" ").slice(1).concat(l.label).join(" ")) + "</span> " + icon("link") + "</span></a></li>").join("") + "</ul>" +
         '<p class="xs muted">' + (bank ? "Chosen using the bank league table. " : "") + (paid ? "Some of these are referral links: if you switch, CO2 Counter may get a reward at no cost to you." : bank ? "" : "Independent suggestions. We don't get paid for these links.") + "</p>"
       );
     };
@@ -7741,25 +7888,18 @@
     const fpNow = ready ? footprint(survey) : null;
     const kgOf = (keys) => (fpNow ? fpNow.breakdown.filter((b) => keys.includes(b.key)).reduce((t, b) => t + b.yearly, 0) : 0);
     const cutOf = (keys) => (ready ? keys.reduce((t, k) => t + (tipFor(k, survey).saving || 0), 0) : 0);
-    const mini = (label, now, cut, whole) => {
+    const mini = (label, now, cut, whole, key) => {
       if (!ready) return "";
       if (now < 0.5)
         return '<figure class="hb-mini empty"><figcaption>' + esc(label) + '</figcaption><p class="xs muted">Nothing counted yet. ' +
           (label === "Your money footprint" ? "Add your bank and pension in the survey to see it." : "Your survey has none here.") + "</p></figure>";
       const after = Math.max(0, now - cut), pct = now ? Math.round((cut / now) * 100) : 0;
-      const d = Math.max(22, 128 * Math.sqrt(after / now));
-      const inside = d >= 112; // room for "Realistic" inside the bubble
-      const real = '<b class="display tnum">' + kgFmt(after) + "</b><span>Realistic</span>";
       const ofWhole = whole && fpNow && fpNow.totalYearly && cut >= 0.5 ? Math.round((cut / fpNow.totalYearly) * 100) : 0;
       return (
         '<figure class="hb-mini" role="img" aria-label="' + esc(label) + ": " + kgFmt(now) + " kg a year now" + (cut >= 0.5 ? ", " + kgFmt(after) + " kg with a realistic change" : "") + '">' +
-        '<figcaption><span>' + esc(label) + "</span><span>kg CO₂e a year</span></figcaption>" +
-        '<div class="hb3-bubs"><span class="hb3-bub now"><span><b class="display tnum">' + kgFmt(now) + "</b><span>Now</span></span></span>" +
-        '<span class="hb3-dash" aria-hidden="true"></span>' +
-        '<span class="hb3-bubcol">' + (inside ? "" : '<span class="hb3-reallab">' + real + "</span>") +
-        '<span class="hb3-bub real" style="--r:' + (d / 128).toFixed(3) + '">' + (inside ? "<span>" + real + "</span>" : "") + "</span></span></div>" +
-        '<p class="hb-mini-cut">' + (cut >= 0.5 ? (whole ? "" : "−" + kgFmt(cut) + " kg a year · ") + pct + "% less" : "Already about as low as it goes") + "</p>" +
-        (ofWhole ? '<p class="hb3-ofwhole">' + ofWhole + "% of your whole footprint</p>" : "") + "</figure>"
+        sandToe(key || "sole", now, after) +
+        '<figcaption>' + esc(label) + '</figcaption><p class="a4-mini-n">' + (cut >= 0.5 ? '<span class="tnum">' + kgFmt(now) + "</span>" + icon("arrowRight") : "") + '<b class="display tnum">' + kgFmt(after) + "</b> kg a year</p>" +
+        '<p class="a4-mini-s">' + (cut >= 0.5 ? pct + "% less" + (ofWhole ? ", and " + ofWhole + "% off your whole footprint" : "") : "Already about as low as it goes") + "</p></figure>"
       );
     };
     // The steps, in the words that fit you: someone else pays the bills, or
@@ -7825,11 +7965,11 @@
             (ready ? '<a class="btn btn-outline btn-sm hb-more" href="#/results">See your results ' + icon("arrowRight") + "</a>" : "")) +
           '<a class="hb-page-link xs fw-700" href="#/acts/monitor">More on this act ' + icon("arrowRight") + "</a>");
       if (a.n === 4)
-        return why + travelFlow({ commute: areaOf("commute"), flights: areaOf("flights") }, undefined, ready) + split('<div class="hb3-left">' + mini("Your travel footprint", kgOf(["commute", "flights"]), cutOf(["commute", "flights"]), true) + steps(a) + "</div>",
+        return why + travelFlow({ commute: areaOf("commute"), flights: areaOf("flights") }, undefined, ready) + split('<div class="hb3-left">' + mini("Your travel footprint", kgOf(["commute", "flights"]), cutOf(["commute", "flights"]), true, "commute") + steps(a) + "</div>",
           offers(["commute", "flights"]) + foot(banked(a, travelStep(a)) + explain([["commute", "Explain more: commute"], ["flights", "Explain more: flights"]])));
       const cat = { 1: "banking", 2: "energy", 3: "meals" }[a.n];
       const name = { 1: "Your money footprint", 2: "Your home energy footprint", 3: "Your food footprint" }[a.n];
-      return why + split('<div class="hb3-left">' + mini(name, kgOf([cat]), cutOf([cat]), true) + steps(a) + "</div>",
+      return why + split('<div class="hb3-left">' + mini(name, kgOf([cat]), cutOf([cat]), true, cat) + steps(a) + "</div>",
         (a.energy ? a.extra || "" : offers([cat])) + foot((a.energy ? "" : banked(a, cat)) + explain([[cat, "Explain more"]])));
     };
     // Act 4's survey step: the commute unless that's done.
@@ -7864,27 +8004,6 @@
       );
     };
 
-    // Seven ring segments with small gaps, starting at the top.
-    const R = 94, C = 120, gap = 5;
-    const pt = (deg) => { const r = ((deg - 90) * Math.PI) / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)]; };
-    const COL = { done: "#E8C88A", wait: "#6FA5A1", todo: "transparent" };
-    const segs = acts.map((a, i) => {
-      const a0 = i * (360 / 7) + gap / 2, a1 = (i + 1) * (360 / 7) - gap / 2;
-      const [x0, y0] = pt(a0), [x1, y1] = pt(a1), [tx, ty] = pt((i + 0.5) * (360 / 7));
-      const d = "M" + x0.toFixed(1) + " " + y0.toFixed(1) + "A" + R + " " + R + " 0 0 1 " + x1.toFixed(1) + " " + y1.toFixed(1);
-      const len = Math.ceil((R * Math.PI * (a1 - a0)) / 180);
-      const st = state(a);
-      return {
-        path: '<path d="' + d + '" fill="none" stroke="rgba(246,241,230,.14)" stroke-width="30"/>' +
-          '<path class="' + (animate ? "hb-seg" : "") + '" d="' + d + '" fill="none" stroke="' + COL[st] + '" stroke-width="30" style="--len:' + len + ";stroke-dasharray:" + len + ";animation-delay:" + (0.3 + i * 0.12).toFixed(2) + 's"/>',
-        label: '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="middle" dominant-baseline="central" fill="' + (st === "todo" ? "#C9D3BC" : "#22331F") + '">' + a.n + "</text>",
-      };
-    });
-    const ring =
-      '<div class="hb-ring-box"><svg class="hb-ring" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="' + made + " of 7 acts done" + (waiting ? ", " + waiting + " waiting for confirmation" : "") + '">' +
-      segs.map((s) => s.path).join("") + segs.map((s) => s.label).join("") + "</svg>" +
-      '<div class="hb-ring-mid"><div><b class="display tnum">' + made + "<small>/7</small></b><span>done</span></div></div></div>";
-
     // The party for newly banked acts.
     const party = false
       ? (() => {
@@ -7911,21 +8030,19 @@
       order.map((n) => { const a = acts.find((x) => x.n === n); return '<li class="' + (a.done ? "got" : "") + '"><span>' + svgPath(a.icon, 22) + "</span><b>" + esc(HB_BADGE[n]) + "</b><small>" + (a.done ? "Unlocked" : "Act " + n) + "</small></li>"; }).join("") +
       '<li class="' + (made === 7 ? "got" : "") + '"><span>' + svgPath(HB_STAR, 22) + "</span><b>Seven strong</b><small>" + (made === 7 ? "Unlocked" : "All 7") + "</small></li></ul></section>";
 
-    const hero = '<header class="hb-hero">' +
-      '<div class="hb-top"><span class="hb-eyebrow">Your level</span><a class="hb-rz" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener" aria-label="Real Zero, who made the 7 Acts (opens their site)"><span>The 7 Acts by</span><img src="/icons/realzero-56.png" srcset="/icons/realzero-56.png 1x, /icons/realzero.png 3x" width="141" height="22" alt="Real Zero" /></a></div>' +
-      '<div class="hb3-lv">' + ring + '<div class="hb3-lvt"><span class="hb3-lvchip">Level ' + (lv + 1) + "</span>" +
-      '<div class="hb3-name"><' + (onPhoneScreen() ? "h1" : "h2") + ' class="display hb3-lvh">' + HB_LEVELS[lv][1] + '<span class="sr-only">: ' + made + " done, " + (7 - made) + " to go.</span></" + (onPhoneScreen() ? "h1" : "h2") + ">" + hbTree(HB_LEVELS[lv][1], "now", animate) + "</div>" +
-      '<div class="hb3-xp gold" aria-hidden="true"><i style="--w:' + lvPct + '%"></i></div><span class="hb3-lvnext">' + (nextLv ? hbTree(nextLv[1], "next") : "") + toNextText + "</span>" +
-      (rankTop(ui.rank) ? '<a class="hb3-rank" href="#/friends" data-action="rank-open">' + icon("globe") + " Top " + rankTop(ui.rank) + "% of everyone</a>" : "") + "</div></div>" +
-      (ready && toSave >= 0.5 ? '<p class="hb-tosave"><b class="display tnum">−' + kgFmt(toSave) + "</b><span>kg a year still up for grabs in Acts 1 to 4</span></p>" : "") +
-      '<p class="hb-lede">Real Zero\'s <b>7 Acts</b> are the changes that cut the most. ' + (ready ? "Acts 1 to 5 tick themselves from your survey." : "Take the survey and acts 1 to 5 tick themselves.") +
-      ' <a class="hb-explain" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener">What are the 7 Acts?' + icon("link") + "</a></p>" +
-      '<div class="hb-chips">' + (ready ? '<a class="hb-swlink" href="/greener-switches/"><span class="hb-sw-long">See your switches</span><span class="hb-sw-short">Switches</span> ' + icon("arrowRight") + "</a>" : '<a class="hb-swlink" href="#/" data-action="start-survey">Take the survey ' + icon("arrowRight") + "</a>") + "</div>" + "</header>";
     // On a phone: one short to-do list, and each act opens as a full-screen
     // sheet (pick one, then step by step how to do it).
     if (onPhoneScreen() && currentPath() === "/habits/level")
-      return '<div class="container hb-page hb2 hb3 hbf-level">' + hero +
-        '<p class="hbf-pass-k">A badge for each act you do, and tracks for the everyday things</p>' + badges + tracksHtml() + "</div>";
+      return '<div class="container hb-page hb2 hb3 a4 hbf-level">' +
+        subHero('<div class="a4-level"><span>Level ' + (lv + 1) + '</span><span class="a3-seg" aria-hidden="true">' + acts.map((a, i) => '<i class="' + (i < made ? "on" : "") + '"></i>').join("") + "</span><span><b>" + made + " of 7</b> acts done</span></div>" +
+          '<h1 class="display">' + HB_LEVELS[lv][1] + "</h1>" +
+          (ready && toSave >= 0.5 ? '<p class="a4-num"><b class="display tnum">−' + kgFmt(toSave) + '</b><span class="a4-unit">kg a year still up for grabs in Acts 1 to 4</span></p>' : "") +
+          '<p class="a4-lede">' + toNextText + ". " + (ready ? "Acts 1 to 5 tick themselves from your survey." : "Take the survey and acts 1 to 5 tick themselves.") + "</p>" +
+          '<div class="a4-ctas">' + (ready ? '<a class="btn a4-cta" href="/greener-switches/">See your switches ' + icon("arrowRight") + "</a>" : '<a class="btn a4-cta" href="#/" data-action="start-survey">Take the survey ' + icon("arrowRight") + "</a>") +
+          (rankTop(ui.rank) ? '<a class="btn a4-ghost" href="#/friends" data-action="rank-open">' + icon("globe") + " Top " + rankTop(ui.rank) + "% of everyone</a>" : "") + "</div>" +
+          '<p class="a4-uk">The 7 Acts are by <a href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener">Real Zero</a></p>',
+          sandCard(sandWalk(made), "One step for each act you've done.")) +
+        badges + tracksHtml() + "</div>";
     if (onPhoneScreen()) {
       hbSheetBuild = (fresh) => hbPhoneSheet({ acts, ready, inside, offerList, kgOf, cutOf, explain, stepOf, travelStep, banked, areaOf }, fresh);
       return hbPhonePage({ acts, ready, made, lv, nextLv, toSave, party, shows, state });
@@ -9752,7 +9869,7 @@
         body =
           '<p class="hbf-why">' + esc(HB_WHY[2]) + "</p>" + status +
           (ready && now >= 0.5 && cut >= 0.5
-            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + (after < 0.5 ? 0 : Math.max(4, 100 - pct)) + '%"></i></div>' : "") +
+            ? hbfLine("energy", now, after, pct) : "") +
           '<section class="hbf-act" aria-labelledby="hbf-ask-h"><span class="hbf-k">Your act</span><h3 id="hbf-ask-h" class="display">Ask them to switch</h3>' +
           (energyVerified()
             ? '<div class="hb2 hb3">' + energyAskBox() + "</div>"
@@ -9794,7 +9911,7 @@
             ? ready && bArea.done ? '<p class="hbf-donenote">' + icon("check") + esc(bArea.doneTitle || "Done") + "</p>" : ""
             : a.done ? '<p class="hbf-donenote">' + icon("check") + esc(a.sub) + "</p>" : "") +
           (ready && now >= 0.5 && cut >= 0.5
-            ? '<div class="hbf-line"><span><span class="tnum">' + kgFmt(now) + "</span> → <b class=\"tnum\">" + kgFmt(after) + '</b> kg a year</span><b class="display tnum">−' + pct + '%</b><i style="--w:' + (after < 0.5 ? 0 : Math.max(4, 100 - pct)) + '%"></i></div>' : "") +
+            ? hbfLine(branch || keys[0], now, after, pct) : "") +
           (list.length ? '<h3 class="display hbf-lead">' + lead + "</h3>" : "") + '<ul class="hbf-opts">' +
           list.map(({ l }, i) =>
             '<li><button type="button" class="hbf-opt" data-action="hb-pick" data-i="' + i + '"><span class="display sw-mono">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + "</b><span>" + noSplit(l.note) + "</span></span>" + icon("chevronRight") + "</button></li>").join("") +
@@ -10441,16 +10558,17 @@
     const meter = (id, label, a, b, f, colour) => { const max = Math.max(a, b, 1e-9); return '<div class="tc-m"><span class="tc-l">' + label + '</span><b class="display tnum" data-tc="' + id + '" data-a="' + a.toFixed(2) + '" data-b="' + b.toFixed(2) + '">' + f(a) + '</b><i style="--a:' + (a / max).toFixed(4) + ";--b:" + (b / max).toFixed(4) + ";--k:" + colour + '"></i></div>'; };
     setTimeout(tariffPlay, 60);
     return (
-      '<div class="container narrow act-page"><section class="sheet-panel tc still" id="tariff-card" aria-labelledby="tc-h"><h1 id="tc-h" class="display tc-title">What a green tariff would change</h1>' +
-      '<p class="sm">For one home, over a year' + (known ? ", in " + esc(s.reg.name) : "") + ".</p>" +
+      '<div class="container a4 act-page"><section class="a4-hero a4-tariff tc still" id="tariff-card" aria-labelledby="tc-h"><div class="a4-hero-l"><h1 id="tc-h" class="display">What a green tariff would change</h1>' +
+      '<p class="a4-lede">For one home, over a year' + (known ? ", in " + esc(s.reg.name) : "") + ".</p>" +
+      '<p class="tc-v display">' + (!s.cost ? "" : month < 1 ? "About the same price, " : "About " + tcMoney(month) + " a month " + (s.diff > 0 ? "more" : "less") + ", ") + pct + "% less CO₂e from electricity</p>" +
+      (known || !s.live ? "" : '<label class="xs fw-700 tc-reg" for="gt-reg">See the price where the home is<select class="input" id="gt-reg"><option value="">Choose a region…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select></label>") +
+      '<div class="a4-ctas"><a class="btn a4-cta" href="/greener-switches/">How to switch ' + icon("arrowRight") + '</a><a class="btn a4-ghost" href="#/">What\'s CO2 Counter?</a></div></div><div class="a4-tar">' +
       '<div class="tc-stage" data-side="std">' + TC_SCENE + "</div>" +
       '<div class="seg tc-seg" role="group" aria-label="Compare"><button type="button" class="on" data-action="tariff-side" data-side="std" aria-pressed="true">Standard</button><button type="button" data-action="tariff-side" data-side="green" aria-pressed="false">Green tariff</button></div>' +
       '<div class="tc-ms">' + (s.cost ? meter("cost", gas ? "Gas and electricity" : "Electricity", s.cost.std, s.cost.green, tcMoney, "var(--clay)") : "") + meter("co2", "Electricity CO₂e", s.co2.std, s.co2.green, (v) => kgFmt(v) + " kg", "var(--em-600)") + "</div>" +
-      '<p class="tc-v display">' + (!s.cost ? "" : month < 1 ? "About the same price, " : "About " + tcMoney(month) + " a month " + (s.diff > 0 ? "more" : "less") + ", ") + pct + "% less CO₂e from electricity</p>" +
-      (known || !s.live ? "" : '<label class="xs fw-700 tc-reg" for="gt-reg">See the price where the home is<select class="input" id="gt-reg"><option value="">Choose a region…</option>' + Object.keys(P.regions).map((k) => '<option value="' + k + '">' + esc(P.regions[k].name) + "</option>").join("") + "</select></label>") +
       '<ul class="tc-notes xs">' + (s.cost ? "<li>Standard: Ofgem's price cap, the most a supplier can charge on a standard tariff. Green: " + esc(P.green.tariff) + ".</li><li>Prices " + (ukDay(new Date()) < P.from ? "from 1 January 2027" : "until 31 March 2027") + ", by Direct Debit. They can change every three months.</li>" : "") +
       "<li>For " + e.toLocaleString("en-GB") + " kWh of electricity" + (gas ? " and " + gas.toLocaleString("en-GB") + " kWh of gas" : "") + " a year. Compare quotes, and check for an exit fee, before you switch. The power never goes off.</li></ul>" +
-      '<div class="chip-row mt-3"><a class="btn btn-green" href="/greener-switches/">How to switch ' + icon("arrowRight") + '</a><a class="btn btn-outline" href="#/">What\'s CO2 Counter?</a></div></section></div>'
+      "</div></section></div>"
     );
   }
   let tcObs = null, tcTimer = 0;
@@ -11440,6 +11558,12 @@
     };
     requestAnimationFrame(step);
   }
+  // Toes now and with the switches that are on.
+  function switchToes() {
+    const m = ui.switchModel, now = m.toes, after = now.slice();
+    m.keys.forEach((k, i) => { if ((ui.switchOn || [])[i]) after[FP_INDEX[k]] = Math.max(0, after[FP_INDEX[k]] - m.saves[i] / 1000); });
+    return { now, after, mine: m.mine };
+  }
   function renderSwitches() {
     const base = switchBase();
     const fp = footprint(base.s);
@@ -11448,14 +11572,14 @@
     const typical = base.mine ? switchAreas({ s: switchBaseTypical(), mine: false }).reduce((t, a) => t + a.save, 0) : total;
     const others = indirectActs(base, typical);
     const who = base.mine ? "for you" : "for a typical person";
-    ui.switchModel = { foot: fp.totalYearly, saves: areas.map((a) => a.save) };
+    ui.switchModel = { foot: fp.totalYearly, saves: areas.map((a) => a.save), keys: areas.map((a) => a.key), toes: toesOf(fp), mine: base.mine };
     if (!ui.switchOn) ui.switchOn = areas.map(() => false);
     // Five equal steps of a round size, just above the biggest saving.
     const step = [10, 20, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((x) => x * 5 >= Math.max(1, ...areas.map((a) => a.save)) * 1.1) || 5000;
     const maxSave = step * 5;
     const ticks = [0, 0.2, 0.4, 0.6, 0.8, 1];
     const board =
-      '<div class="sw-board"><div class="sw-board-head"><span class="display">' + (base.mine ? "Your switchboard" : "Switchboard") + "</span>" +
+      '<div class="sw-board"><div class="sw-board-head"><span>' + (base.mine ? "Worked out for your footprint" : "Worked out for a typical UK footprint") + "</span>" +
       '<button type="button" class="sw-all" data-action="switch-all">Turn all on</button></div><ul>' +
       areas
         .map(
@@ -11502,8 +11626,7 @@
         )
         .join("");
     const plot =
-      '<section class="sw-sec"><div class="sw-sec-head"><div><span class="sw-kicker">Where to start</span><h2 class="display">Impact against effort</h2></div>' +
-      "<p>Start top left: big saving, little effort.</p></div>" +
+      '<section class="sw-sec"><div class="a4-sec sw-sec-head"><h2 class="display">Impact against effort</h2><span>Start top left: big saving, little effort</span></div>' +
       '<div class="sw-plot"><span class="sw-ytitle">Kg saved a year ↑</span><div class="sw-area"><div class="sw-quick"></div><div class="sw-vmid"></div><div class="sw-hmid"></div>' +
       ticks.map((f) => '<div class="sw-tick' + (f ? "" : " zero") + '" style="bottom:' + f * 100 + '%"><span class="tnum">' + kgFmt(maxSave * f) + "</span></div>").join("") +
       '<span class="sw-q sw-q-win" style="left:12px;top:12px">★ Quick wins</span><span class="sw-q" style="right:4px;top:calc(50% - 26px)">Big, but a habit</span>' +
@@ -11517,44 +11640,36 @@
         const drop = a.before > 0 ? Math.round((1 - a.after / a.before) * 100) : 0;
         const paid = a.links.some((l) => l.ref);
         return (
-          '<section class="sw-feat' + (i % 2 ? " flip" : "") + '" id="switch-' + a.key + '"><div class="sw-feat-in">' +
-          '<div class="sw-panel" style="background:' + a.panel + ";color:" + a.panelInk + '">' + svgPath(SW_ICONS[a.key], 260, ' class="sw-panel-bg"') +
-          '<div class="sw-panel-top"><span class="display tnum sw-no">Act ' + ACT_NO[a.key] + '</span><span class="sw-drop"><b class="display tnum" style="color:' + a.dropInk + '">−' + drop + "%</b><span>less CO₂e</span></span></div>" +
-          '<div><div class="sw-vs-title">' + esc(a.vsTitle) + '</div><div class="sw-vs"><span>' + esc(a.beforeLabel) + '</span><span class="sw-vs-track"><span class="sw-vs-before"></span></span><b class="display tnum">' + fmtKg(a.before) + "</b>" +
-          "<span>" + esc(a.afterLabel) + '</span><span class="sw-vs-track"><span class="sw-vs-after" style="width:' + Math.max(0, Math.min(100, (a.after / (a.before || 1)) * 100)).toFixed(1) + '%"></span></span><b class="display tnum">' + fmtKg(a.after) + "</b></div></div></div>" +
+          '<section class="sw-feat" id="switch-' + a.key + '"><div class="sw-feat-in">' +
+          '<div class="sw-panel" style="--c:var(--fp-' + FP_PARTS[FP_INDEX[a.key]].k + ')"><div class="sw-pic">' + sandToe(FP_PARTS[FP_INDEX[a.key]].k, a.before, a.after) + '<span class="sw-no">Act ' + ACT_NO[a.key] + "</span>" +
+          (drop > 0 ? '<span class="sw-drop"><b class="display tnum">−' + drop + "%</b><span>less CO₂e</span></span>" : "") + "</div>" +
+          '<div class="sw-vs-title">' + esc(a.vsTitle) + '</div><div class="sw-vs"><span>' + esc(a.beforeLabel) + '</span><span class="sw-vs-track"><span class="sw-vs-before"></span></span><b class="display tnum">' + fmtKg(a.before) + "</b>" +
+          "<span>" + esc(a.afterLabel) + '</span><span class="sw-vs-track"><span class="sw-vs-after" style="width:' + Math.max(0, Math.min(100, (a.after / (a.before || 1)) * 100)).toFixed(1) + '%"></span></span><b class="display tnum">' + fmtKg(a.after) + "</b></div></div>" +
           '<div class="sw-body"><div class="chip-row">' + (a.done ? '<span class="sw-chip dark">' + icon("check") + "Already done</span>" : a.save > 0.5 ? '<span class="sw-chip dark tnum">−' + kgFmt(a.save) + " kg a year " + who + "</span>" : "") +
           '<span class="sw-chip">' + icon("clock") + esc(a.effort) + "</span></div>" +
-          '<h2 class="display">' + esc(a.title) + "</h2><p class=\"sw-fact\">" + esc(a.done ? a.fact : a.key === "commute" && a.why ? a.why : firstSentence(a.fact)) + "</p>" + (a.askHtml || "") + (a.links.length && !a.askHtml ? '<div class="sw-offers">' +
+          '<h2 class="display">' + esc(a.title) + "</h2><p class=\"sw-fact\">" + esc(a.done ? a.fact : a.key === "commute" && a.why ? a.why : firstSentence(a.fact)) + "</p>" + (a.askHtml || "") + (a.links.length && !a.askHtml ? '<ul class="a4-list a4-links">' +
           a.links
-            .map((l) => {
-              const name = l.label === "The Man in Seat 61" ? "Seat 61" : l.label.replace(/^The /, "");
-              return (
-                '<a class="sw-offer" ' + linkAttrs(a.key, l, "switches") + '><span class="sw-offer-head"><span class="display sw-mono" style="background:' + a.panel + ";color:" + a.panelInk + '">' + esc(monogramText(l.label)) + "</span>" +
-                '<span class="min0"><span class="display sw-offer-name">' + esc(l.label) + "</span><span class=\"sw-domain\">" + esc(domainOf(l.url)) + "</span></span>" +
-                (l.ref ? '<span class="tag affiliate-tag ml-auto">Affiliate</span>' : "") + "</span>" +
-                '<span class="sw-tags">' + (l.tags || []).map((t) => "<span>" + esc(t) + "</span>").join("") + "</span>" +
-                '<span class="sw-note">' + esc(l.note) + '</span><span class="sw-go">' + esc(a.verb + " " + name) + icon("arrowRight") + "</span></a>"
-              );
-            })
+            .map((l) =>
+              '<li><a class="a4-link" ' + linkAttrs(a.key, l, "switches") + '><span class="display sw-mono" aria-hidden="true">' + esc(monogramText(l.label)) + '</span><span class="min0"><b class="display">' + esc(l.label) + (l.ref ? ' <span class="tag affiliate-tag">Affiliate</span>' : "") + "</b><small>" + esc(l.note) + "</small>" +
+              ((l.tags || []).length ? '<span class="sw-tags">' + l.tags.map((t) => "<span>" + esc(t) + "</span>").join("") + "</span>" : "") + '</span><span class="a4-visit">' + esc(a.verb.split(" ")[0]) + '<span class="sr-only"> ' + esc(a.verb.split(" ").slice(1).concat(l.label).join(" ")) + "</span> " + icon("link") + "</span></a></li>")
             .join("") +
-          "</div>" + (paid ? '<p class="sw-disc">Some of these are referral links: if you switch, CO2 Counter may get a reward at no cost to you.</p>' : "") : "") + "</div></div></section>"
+          "</ul>" + (paid ? '<p class="sw-disc">Some of these are referral links: if you switch, CO2 Counter may get a reward at no cost to you.</p>' : "") : "") + "</div></div></section>"
         );
       })
       .join("");
     return (
       '<div class="container sw-page">' +
-      '<header class="sw-hero"><div class="sw-hero-main"><span class="ab-pill rise">Greener switches · the 7 Acts</span>' +
-      '<h1 class="display rise d1">The 7 Acts save up to <span>' + kgFmt(total) + " kg</span> a year, and more through others</h1>" +
-      '<p class="rise d2">Real Zero\'s <a href="#/habits">7 Acts</a>, worked out ' + (base.mine ? "for your footprint" : "for a typical UK footprint") +
-      ". Flip a switch to see the saving.</p></div>" + board + "</header>" +
-      plot + feats +
+      subHero((total < 0.5
+          ? '<h1 class="display">Your own switches are all done</h1><p class="a4-lede">What\'s left is through other people: a letter to your MP, and seven friends. The acts are <a href="#/habits">Real Zero\'s</a>.</p>'
+          : '<h1 class="display">The 7 Acts save up to ' + kgFmt(total) + '&nbsp;kg a year, and more through others</h1><p class="a4-lede">Flip a switch and watch the footprint shrink. The acts are <a href="#/habits">Real Zero\'s</a>.</p>') + board,
+        fpCard(wideScreen.matches ? "switch" : "switch-side", "a4-print", "", '<p class="fp-note"><i class="fp-dash" aria-hidden="true"></i>The outline is ' + (base.mine ? "your footprint today." : "a typical UK footprint today.") + "</p>"), "sw-top") +
+      (total < 0.5 ? "" : plot) + feats +
       others
         .map(
           (a, i) =>
-            '<section class="sw-feat' + ((areas.length + i) % 2 ? " flip" : "") + '" id="switch-' + a.key + '"><div class="sw-feat-in">' +
-            '<div class="sw-panel" style="background:' + a.panel + ";color:" + a.panelInk + '">' + svgPath(SW_ICONS[a.key], 260, ' class="sw-panel-bg"') +
-            '<div class="sw-panel-top"><span class="display tnum sw-no">Act ' + ACT_NO[a.key] + '</span><span class="sw-drop"><b class="display">Indirect</b><span>impact</span></span></div>' +
-            '<div><b class="display tnum sw-big">' + esc(a.big) + '</b><p class="sw-big-label">' + esc(a.bigLabel) + "</p></div></div>" +
+            '<section class="sw-feat" id="switch-' + a.key + '"><div class="sw-feat-in">' +
+            '<div class="sw-panel"><div class="sw-pic">' + (a.key === "mobilise" ? sandVote(a.done) : sandWalk(a.done ? 7 : ui.actsInfo ? Math.min(7, ui.actsInfo.finished || 0) : 0)) + '<span class="sw-no">Act ' + ACT_NO[a.key] + "</span></div>" +
+            '<p class="sw-big-label"><b class="display tnum">' + esc(a.big) + "</b> " + esc(a.bigLabel) + "</p></div>" +
             '<div class="sw-body"><div class="chip-row">' + (a.done ? '<span class="sw-chip dark">' + icon("check") + "Already done</span>" : "") +
             '<span class="sw-chip">' + icon("clock") + esc(a.effort) + "</span></div>" +
             '<h2 class="display">' + esc(a.title) + '</h2><p class="sw-fact">' + esc(a.fact) + "</p>" + a.action +
@@ -11575,6 +11690,7 @@
   function updateSwitchboard() {
     const m = ui.switchModel;
     if (!m || !document.getElementById("sw-foot")) return;
+    if (fpStage && fpStage.node.isConnected) { const c = switchToes(); fpStage.set({ t: c.after, ghost: c.now }); }
     const saved = m.saves.reduce((t, v, i) => t + (ui.switchOn[i] ? v : 0), 0);
     app.querySelectorAll(".sw-row[data-sw]").forEach((row) => {
       const on = !!ui.switchOn[Number(row.dataset.sw)];
@@ -14622,7 +14738,7 @@
     else if (path === "/friends") html = member ? renderFriends() : renderLocked();
     else if (path === "/account") html = member ? renderAccount() : renderLocked();
     else html = notFound(false);
-    setNav(path === "/habits/level" || path === "/five" ? "/habits" : parts[0] === "explainer" || parts[0] === "guide" || path === "/example" ? "/results" : path === "/welcome" || (path === "/" && html.includes("intro-v2")) ? "" : path);
+    setNav(path === "/habits/level" || path === "/five" || parts[0] === "acts" || (["explainer", "switches", "green-tariff"].includes(parts[0]) && cameFromActions(path)) ? "/habits" : parts[0] === "explainer" || parts[0] === "guide" || path === "/example" ? "/results" : path === "/welcome" || (path === "/" && html.includes("intro-v2")) ? "" : path);
     if (ui.privacyNotice && currentUser && html !== spinner && path !== "/privacy") {
       html =
         '<div class="flash privacy-note" role="status">' + icon("info") + "<span>We've updated our privacy policy for daily habits: friends and your league see your points this week, never which habits. " +
@@ -16189,6 +16305,13 @@
     },
     "guess-set": () => { lsSet(KEY_GUESS, { t: ui.guess }); haptic(); render(); window.scrollTo(0, 0); },
     "guess-skip": () => { lsSet(KEY_GUESS, { skip: 1 }); render(); window.scrollTo(0, 0); },
+    "cat-try": (el) => {
+      ui.catTry = el.dataset.k;
+      haptic("light");
+      render();
+      const b = app.querySelector('[data-action="cat-try"][data-k="' + el.dataset.k + '"]');
+      if (b) b.focus({ preventScroll: true });
+    },
     "plan-toggle": (el) => {
       const n = +el.dataset.n, out = planOut();
       lsSet(KEY_PLAN_OUT, out.includes(n) ? out.filter((x) => x !== n) : out.concat(n));
@@ -16217,10 +16340,10 @@
     "five-pick": (el) => {
       const g = ui.five;
       if (!g || g.pick != null) return;
-      const I = fiveItems(), q = g.q[g.i], v = [I[q.x][1], I[q.y][1]], i = +el.dataset.i;
+      const i = +el.dataset.i, ok = i === g.q[g.i].r;
       g.pick = i;
-      g.hit += v[i] >= v[1 - i] ? "1" : "0";
-      haptic(v[i] >= v[1 - i] ? "success" : "light");
+      g.hit += ok ? "1" : "0";
+      haptic(ok ? "success" : "light");
       paintFive('[data-action="five-next"]');
     },
     "five-next": () => {
@@ -16228,17 +16351,25 @@
       if (!g || g.pick == null) return;
       g.i++;
       g.pick = null;
-      if (g.i >= 5 && g.daily) {
+      if (g.i >= g.q.length && g.daily) {
         const rec = fiveRec(), score = [...g.hit].filter((c) => c === "1").length;
         if (rec.last !== g.day)
           lsSet(KEY_FIVE, { last: g.day, score, marks: g.hit, days: (rec.days || 0) + 1, run: rec.last === localDay(dayAdd(new Date(g.day + "T12:00"), -1)) ? (rec.run || 0) + 1 : 1, top: Math.max(rec.top || 0, score) });
         ui.five = null;
       }
-      paintFive(g.i >= 5 ? '[data-action="five-share"], [data-action="five-more"]' : '[data-action="five-pick"]');
+      paintFive(g.i >= g.q.length ? '[data-action="five-share"], [data-action="five-more"]' : '[data-action="five-pick"]');
+    },
+    // From an answer straight to the act it's about.
+    "five-do": (el) => {
+      const n = +el.dataset.n, at = currentPath() === "/habits";
+      if (onPhoneScreen()) { if (at) return actions["hb-open"](el); ui.openActAfter = n; location.hash = "#/habits"; return; }
+      if (at) return actions["hb-go"](el);
+      location.hash = "#/habits";
+      setTimeout(() => actions["hb-go"]({ dataset: { n } }), 500);
     },
     "five-more": () => { ui.fiveMsg = ""; ui.five = { daily: false, day: localDay(new Date()), q: fiveDeal(false), i: 0, hit: "", pick: null }; paintFive('[data-action="five-pick"]'); },
     "five-share": async () => {
-      const rec = fiveRec(), text = "Today's Five: " + rec.score + " out of 5\n" + [...(rec.marks || "")].map((c) => (c === "1" ? "●" : "○")).join(" ") + "\nWhich has the bigger footprint? " + PRODUCTION_URL + "#/five";
+      const rec = fiveRec(), text = "Today's Five: " + rec.score + " out of 5\n" + [...(rec.marks || "")].map((c) => (c === "1" ? "●" : "○")).join(" ") + "\nGood habits, weighed up: " + PRODUCTION_URL + "#/five";
       if (navigator.share && onPhoneScreen()) { try { await navigator.share({ text }); } catch (e) {} return; }
       try { await navigator.clipboard.writeText(text); ui.fiveMsg = "Copied. Paste it anywhere."; } catch (e) { ui.fiveMsg = "Couldn't copy it on this browser."; }
       paintFive('[data-action="five-share"]');
@@ -16669,7 +16800,7 @@
         return;
       }
     }
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".section-card")) {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".section-card, .a4-way")) {
       e.preventDefault();
       e.target.click();
     }
