@@ -786,8 +786,9 @@ today's outline round it).
 **Sharing.** One sheet (`dhShareSheet()`) for the two things people can share,
 for now: the footprint (`drawPrint()`, from Results) and the 7 Acts passport
 (`drawPassport()`, from the badges). The footprint can go out on its own or with
-the UK average over it as a dashed outline. Money has no UK average, so that
-picture leaves it out of both totals and says so. The daily habits picture, the
+the UK average as a second, shallow print in the same sand (`over` in
+`picture()`, and `uUnder` in the shader). Money has no UK average, so that
+picture's totals leave it out, and it says so. The daily habits picture, the
 before and after and the Today's Five score are still in the code, switched off
 in `SHARE_ALSO`. Inviting friends is separate: it sends the link.
 

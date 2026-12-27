@@ -57,13 +57,14 @@
   }
 
   // Two footprints, one over the other: every toe shares its centre with the
-  // other's, and the smaller sole stands inside the larger. a and b are
+  // other's, and the smaller sole stands inside the larger, clear of its arch
+  // (0.26, -0.9 is a point the whole edge can be seen from). a and b are
   // { t, total }.
   function pair(a, b, ord) {
     const over = layout(a.t.map((x, i) => Math.max(x, b.t[i])), ord, Math.max(a.total, b.total));
     return [a, b].map((v) => {
       const L = layout(v.t, ord, v.total);
-      return Object.assign({}, over, { B: L.B, T: L.T, oy: -1.03 * (over.B - L.B), toes: L.toes.map((o, i) => Object.assign({}, o, { x: over.toes[i].x, y: over.toes[i].y })) });
+      return Object.assign({}, over, { B: L.B, T: L.T, ox: 0.26 * (over.B - L.B), oy: -0.9 * (over.B - L.B), toes: L.toes.map((o, i) => Object.assign({}, o, { x: over.toes[i].x, y: over.toes[i].y })) });
     });
   }
 
@@ -83,7 +84,7 @@
 
   const VS = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
   const FS = `precision highp float;
-uniform vec2 uRes,uC,uR;uniform float uU,uB,uOY,uGB,uGhost,uFocus;uniform vec3 uL,uSC,uSC2,uSand,uShade,uHi,uLine;
+uniform vec2 uRes,uC,uR,uO,uGO;uniform float uU,uB,uGB,uGhost,uUnder,uFocus;uniform vec3 uL,uSC,uSC2,uSand,uShade,uHi,uLine;
 uniform vec4 uT[5];uniform vec4 uG[5];uniform vec4 uTC[5];
 float ell(vec2 p,vec2 r){float a=length(p/r),b=length(p/(r*r))+1e-6;return a*(a-1.)/b;}
 float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
@@ -96,9 +97,14 @@ float toe(vec2 p,vec4 t){return ell(p-t.xy,t.zw);}
 float press(float d,float D,float w){
  float in_=smoothstep(.006,-w,d);
  return -D*in_*(.82+.18*smoothstep(0.,-w*2.6,d))+.017*exp(-pow((d-.02)/.02,2.))+.006*exp(-pow((d-.06)/.05,2.));}
+float under(vec2 p){
+ float h=press(sole(p-uGO,uGB),.03+.05*min(uGB,.7),.05+.05*uGB);
+ for(int i=0;i<5;i++)h+=press(toe(p,uG[i]),.014+.22*uG[i].z,.012+.34*uG[i].z);
+ return h;}
 float base(vec2 p){
- float h=press(sole(p-vec2(0.,uOY),uB),.03+.05*min(uB,.7),.05+.05*uB);
+ float h=press(sole(p-uO,uB),.03+.05*min(uB,.7),.05+.05*uB);
  for(int i=0;i<5;i++)h+=press(toe(p,uT[i]),.014+.22*uT[i].z,.012+.34*uT[i].z);
+ if(uUnder>.01)h+=under(p)*uUnder;
  return h;}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -108,7 +114,7 @@ float H(vec2 p){return base(p)+grain(p,K);}
 void main(){
  vec2 s=(gl_FragCoord.xy-uC)/uU;vec2 p=vec2(s.x*uR.x+s.y*uR.y,-s.x*uR.y+s.y*uR.x);
  vec2 L2=vec2(uL.x*uR.x+uL.y*uR.y,-uL.x*uR.y+uL.y*uR.x);
- float ds=sole(p-vec2(0.,uOY),uB),dt=1e3;vec4 tc=uTC[0],tt=uT[0];float id=0.;
+ float ds=sole(p-uO,uB),dt=1e3;vec4 tc=uTC[0],tt=uT[0];float id=0.;
  for(int i=0;i<5;i++){float d=toe(p,uT[i]);if(d<dt){dt=d;tc=uTC[i];tt=uT[i];id=float(i);}}
  K=mix(1.,.45,smoothstep(.01,-.05,min(ds,dt)));
  float e=1.4/uU,h0=H(p);
@@ -118,12 +124,18 @@ void main(){
  for(int i=1;i<9;i++){float t=float(i)*.016;occ=max(occ,base(p+dir*t)-hb-t*sl);}
  lit*=1.-.55*smoothstep(0.,.03,occ);
  vec3 col=lit<1.?mix(uShade,uSand,clamp(lit,0.,1.)):mix(uSand,uHi,clamp((lit-1.)*.7,0.,.9));
- float px=1./uU;
+ float px=1./uU,us=0.,ut=0.,edge=0.;
+ if(uUnder>.01){
+  float du=sole(p-uGO,uGB);us=smoothstep(.006,-.03,du);
+  for(int i=0;i<5;i++){float d=toe(p,uG[i]);du=min(du,d);ut=max(ut,smoothstep(.004,-.014,d));}
+  col=mix(col,mix(col,uShade,.24),max(us,ut));
+  edge=(1.-smoothstep(px*.5,px*2.,abs(du)))*.42;}
  float ins=smoothstep(.004,-.03-.05*uB,ds);
  vec3 ice=mix(uSC,uSC2,smoothstep(-.03,-.36*uB,ds))*(.4+.62*clamp(lit,0.,1.25));
  col=mix(col,ice,ins*.86);
  float ring=abs(fract(-ds/(.075*uB+.01))-.5)*(.075*uB+.01);
  col=mix(col,uHi,(1.-smoothstep(px*.4,px*1.6,ring))*step(ds,-.04)*.13);
+ if(uGB<uB)col=mix(col,uHi,ins*us*.2);
  float it=smoothstep(.003,-.35*tt.z,dt);
  vec3 tcol=tc.rgb*(.46+.52*clamp(lit,0.,1.2));
  float dimm=uFocus<0.||abs(uFocus-id)<.5?1.:.55;
@@ -132,6 +144,8 @@ void main(){
  float aa=max(1e-4,tc.a*4.*rho/min(tt.z,tt.w)*px);
  float g=abs(fract(rr+.5)-.5);
  col=mix(col,uHi,(1.-smoothstep(aa*.45,aa*1.35,g))*step(rho,.97)*step(.5,rr+.25)*.5*dimm*(1.-smoothstep(4.,8.,tc.a)*smoothstep(.1,.32,aa)));
+ for(int i=0;i<5;i++)if(uUnder>.01&&uG[i].z<uT[i].z)col=mix(col,uHi,smoothstep(.004,-.014,toe(p,uG[i]))*it*.3);
+ col=mix(col,mix(uLine,uHi,step(min(ds,dt),0.)),edge);
  if(uGhost>.01){float dg=sole(p,uGB);for(int i=0;i<5;i++)dg=min(dg,toe(p,uG[i]));
   col=mix(col,uLine,(1.-smoothstep(px*.6,px*1.7,abs(dg)))*uGhost*.8);}
  gl_FragColor=vec4(col,1.);
@@ -162,7 +176,7 @@ void main(){
     gl.enableVertexAttribArray(a);
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     const U = {};
-    ["uRes", "uC", "uR", "uU", "uB", "uOY", "uGB", "uGhost", "uFocus", "uL", "uSC", "uSC2", "uSand", "uShade", "uHi", "uLine", "uT", "uG", "uTC"].forEach((n) => (U[n] = gl.getUniformLocation(P, n)));
+    ["uRes", "uC", "uR", "uO", "uGO", "uU", "uB", "uGB", "uGhost", "uUnder", "uFocus", "uL", "uSC", "uSC2", "uSand", "uShade", "uHi", "uLine", "uT", "uG", "uTC"].forEach((n) => (U[n] = gl.getUniformLocation(P, n)));
     return { gl, U };
   }
 
@@ -207,9 +221,9 @@ void main(){
         const gl = glp.gl, U = glp.U, W = Math.round(w * dpr), H = Math.round(h * dpr);
         if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
         gl.viewport(0, 0, W, H);
-        const g = layout(S.g, ord), flat = (L) => new Float32Array([].concat(...L.toes.map((o) => [o.x, o.y, o.rx, o.ry])));
+        const g = view.under || layout(S.g, ord), flat = (L) => new Float32Array([].concat(...L.toes.map((o) => [o.x, o.y, o.rx, o.ry])));
         gl.uniform2f(U.uRes, W, H); gl.uniform2f(U.uC, G.cx * dpr, (h - G.cy) * dpr); gl.uniform1f(U.uU, G.u * dpr); gl.uniform2f(U.uR, G.c, G.s);
-        gl.uniform1f(U.uB, G.L.B); gl.uniform1f(U.uOY, G.L.oy); gl.uniform1f(U.uGB, g.B); gl.uniform1f(U.uGhost, S.gh); gl.uniform1f(U.uFocus, focus);
+        gl.uniform1f(U.uB, G.L.B); gl.uniform2f(U.uO, G.L.ox || 0, G.L.oy); gl.uniform1f(U.uGB, g.B); gl.uniform2f(U.uGO, g.ox || 0, view.under ? g.oy : 0); gl.uniform1f(U.uUnder, view.under ? 0.5 : 0); gl.uniform1f(U.uGhost, S.gh); gl.uniform1f(U.uFocus, focus);
         gl.uniform3f(U.uL, -0.55, 0.6, 0.62);
         gl.uniform3fv(U.uSC, unit(theme.sole)); gl.uniform3fv(U.uSC2, unit(theme.deep)); gl.uniform3fv(U.uSand, unit(theme.sand));
         gl.uniform3fv(U.uShade, unit(theme.shade)); gl.uniform3fv(U.uHi, unit(theme.light)); gl.uniform3fv(U.uLine, unit(theme.line));
@@ -311,36 +325,44 @@ void main(){
         kick();
       },
       // A still of any footprint at any size, as a 2D canvas to write on.
-      // o: { box, order, theme, total, over: { t, total, line, halo } }. `over`
-      // is a second footprint, drawn over the first as a dashed outline.
+      // o: { box, order, theme, total, over: { t, total, line, onPrint } }.
+      // `over` is a second footprint: a shallow print in the same sand, with
+      // a fine edge that changes colour where it crosses the first.
+      // The canvas comes back with `over`, what's needed to point at it.
       picture(W, H, t, o) {
         const kept = { w, h, view, theme, S: [S.t, S.g, S.gh], focus, ord, moved }, out = document.createElement("canvas");
         const two = o.over ? pair({ t, total: o.total != null ? o.total : sum(t) }, o.over, o.order) : null;
+        // A part with no figure leaves no mark.
+        if (two) two[1].toes.forEach((e, i) => { if (o.over.t[i] < 0.005) { e.x = 99; e.rx = e.ry = 0.001; } });
         out.width = W; out.height = H;
         theme = o.theme || opts.theme();
-        w = W; h = H; ratio = 1; focus = -1; ord = o.order || AS_GIVEN; moved = 1; view = { box: o.box, min: 1.3, L: two && two[0] }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
+        w = W; h = H; ratio = 1; focus = -1; ord = o.order || AS_GIVEN; moved = 1; view = { box: o.box, min: o.min || 1.3, L: two && two[0], under: two && two[1] }; S.t = t.slice(); S.g = t.slice(); S.gh = 0;
         draw();
         const x = out.getContext("2d"), G = geo();
-        const at = (L, i, run) => {
-          x.save();
-          x.translate(G.cx, G.cy);
-          x.beginPath();
-          if (i < 0) { const m = new Path2D(), k = L.B * G.u; m.addPath(new Path2D(SOLE), { a: k, b: 0, c: 0, d: k, e: 0, f: -L.oy * G.u }); run(m); }
-          else { const e = L.toes[i], m = new Path2D(); m.ellipse(e.x * G.u, -e.y * G.u, e.rx * G.u, e.ry * G.u, 0, 0, Math.PI * 2); run(m); }
-          x.restore();
+        const shape = (L, only) => {
+          const m = new Path2D();
+          for (let i = -1; i < N; i++) {
+            if (only != null && only !== i) continue;
+            const e = L.toes[i], k = L.B * G.u;
+            if (i < 0) m.addPath(new Path2D(SOLE), { a: k, b: 0, c: 0, d: k, e: G.cx + (L.ox || 0) * G.u, f: G.cy - L.oy * G.u });
+            else if (e.x < 50) { const c = new Path2D(); c.ellipse(G.cx + e.x * G.u, G.cy - e.y * G.u, e.rx * G.u, e.ry * G.u, 0, 0, Math.PI * 2); m.addPath(c); }
+          }
+          return m;
         };
         if (glp) x.drawImage(canvas, 0, 0);
         else {
           x.fillStyle = theme.sand; x.fillRect(0, 0, W, H);
-          for (let i = -1; i < N; i++) { x.fillStyle = i < 0 ? theme.sole : theme.toes[i]; at(G.L, i, (m) => x.fill(m)); }
+          if (two) { x.save(); x.globalAlpha = 0.24; x.fillStyle = theme.shade; x.fill(shape(two[1])); x.restore(); }
+          for (let i = -1; i < N; i++) { x.fillStyle = i < 0 ? theme.sole : theme.toes[i]; x.fill(shape(G.L, i)); }
         }
-        if (two) for (let i = -1; i < N; i++) {
-          if (i >= 0 && o.over.t[i] < 0.005) continue;
-          // A pale line under the dashes keeps them clear on sand and on colour.
-          x.lineJoin = x.lineCap = "round";
-          x.strokeStyle = o.over.halo; x.lineWidth = 11; x.setLineDash([]); at(two[1], i, (m) => x.stroke(m));
-          x.strokeStyle = o.over.line; x.lineWidth = 5; x.setLineDash([15, 12]); at(two[1], i, (m) => x.stroke(m));
-          x.setLineDash([]);
+        if (two) {
+          // Draws `run` in one colour on the sand and another on the print.
+          const mine = shape(G.L), sand = new Path2D();
+          sand.rect(0, 0, W, H); sand.addPath(mine);
+          const both = (run) => [[mine, "nonzero", o.over.onPrint], [sand, "evenodd", o.over.line]].forEach(([clip, rule, col]) => { x.save(); x.clip(clip, rule); x.strokeStyle = x.fillStyle = col; run(x); x.restore(); });
+          if (!glp) both(() => { x.lineWidth = 2.5; x.stroke(shape(two[1])); });
+          const at = (u, v) => [G.cx + (u * two[1].B + two[1].ox) * G.u, G.cy + (v * two[1].B - two[1].oy) * G.u];
+          out.over = { both, heel: at(0.712, 1.9), right: G.cx + Math.max(two[0].B, two[1].B) * G.u, u: G.u };
         }
         w = kept.w; h = kept.h; view = kept.view; theme = kept.theme; S.t = kept.S[0]; S.g = kept.S[1]; S.gh = kept.S[2]; focus = kept.focus; ord = kept.ord; moved = kept.moved; ratio = 0;
         draw();
