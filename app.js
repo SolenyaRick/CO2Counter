@@ -4886,7 +4886,7 @@
     let acts = [];
     try { acts = habitActs().acts; } catch (e) {}
     const chosen = ui.exampleMode ? null : planNow(acts);
-    const plan = !chosen ? [] : chosen.on.length ? chosen.on : chosen.list;
+    const plan = chosen ? chosen.list : [];
     const planKg = plan.reduce((t, a) => t + a.save, 0);
     const next = nextAct(acts);
     const biggest = next && next.save >= 0.5 ? next.cat || { 1: "banking", 2: "energy", 3: "meals", 4: "commute" }[next.n] : null;
@@ -4999,9 +4999,9 @@
       '<a class="btn btn-green btn-block" href="#/habits" data-action="hero-next" data-n="' + next.n + '">Show me how ' + icon("arrowRight") + "</a>" +
       (plan.length > 1 ? '<a class="r3-more center" href="#/habits">See all ' + plan.length + " actions: up to −" + kgFmt(planKg) + " kg a year</a>" : "") + "</section>";
     const planCard = ui.exampleMode || plan.length < 2 ? "" :
-      '<section class="r3-card r3-plan wide" aria-labelledby="r3-plan-h"><h2 id="r3-plan-h" class="r3-h3 display">Your plan</h2><ul>' +
+      '<section class="r3-card r3-plan wide" aria-labelledby="r3-plan-h"><h2 id="r3-plan-h" class="r3-h3 display">Acts still to do</h2><ul>' +
       plan.map((a) => '<li><span>' + esc(a.name) + '</span><b class="tnum">−' + kgFmt(a.save) + " kg</b></li>").join("") +
-      '</ul><div class="r3-kv r3-sum"><b>All ' + plan.length + '</b><b class="tnum">' + t1(now) + " t → " + t1(Math.max(0, now - planKg)) + ' t</b></div><a class="link-btn xs" href="#/habits">See all actions</a></section>';
+      '</ul><div class="r3-kv r3-sum"><b>All ' + plan.length + '</b><b class="tnum">' + t1(now) + " t → " + t1(Math.max(0, now - planKg)) + ' t</b></div><a class="link-btn xs" href="#/habits">Try them on your footprint</a></section>';
     html += '<div class="r3-row">' + where + '<div class="r3-side">' + nextCard + planCard + "</div></div>";
 
     // Picture it, in trees, to scale (on a computer).
@@ -5043,8 +5043,8 @@
     html +=
       (currentUser ? "" : '<section class="r3-keep"><div class="min0"><h2 class="r3-h3 display">Keep your results</h2><p class="sm">Your answers are saved on this device. Create a free account to keep them on every device, see how you change over time and compare with friends.</p></div>' +
         '<div class="r3-keep-b"><button type="button" class="btn btn-outline" data-action="start-signup">Create a free account</button><button type="button" class="link-btn xs" data-action="start-signin">I already have one</button></div></section>') +
-      '<div class="btn-row mt-6"><button type="button" class="btn btn-outline" data-action="edit-survey">' + icon("refresh") + " Edit my answers</button></div>" +
       fiveTeaser() +
+      '<div class="btn-row mt-6"><button type="button" class="btn btn-outline" data-action="edit-survey">' + icon("refresh") + " Edit my answers</button></div>" +
       '<p class="xs muted footnote">Not counted: shopping (about ' + t1(shop) + " t for a typical UK resident) and your share of public services, roads and buildings (" + t1(shared) + ' t, the same for everyone).</p>' +
       '<p class="xs muted footnote">Estimates, to guide you to your biggest wins. Figures updated ' + esc(shortDate(figuresUpdated())) + '. <a class="link-btn" href="/how-we-calculate/">How we calculate</a></p></div>';
     return html;
@@ -5114,6 +5114,7 @@
     return show(toesOf(footprint(survey))); // "now"
   }
   function mountFootprint() {
+    paintTryBar();
     const slot = app.querySelector("[data-fp]");
     if (!slot || !window.CO2_PRINT) { if (fpStage) fpStage.detach(); return; }
     if (!fpStage) fpStage = window.CO2_PRINT.stage({ theme: fpTheme });
@@ -5337,31 +5338,32 @@
     return '<p class="fp-guess">You guessed <b class="tnum">' + g.t.toFixed(1) + " t</b>. " + (d <= 0.5 ? "Very close." : "It came out " + d.toFixed(1) + " t " + (n > g.t ? "higher" : "lower") + ".") + "</p>";
   }
 
-  // ---------- your plan ----------
-  // Which of acts 1 to 4 you're planning. Everything is in until you take it
-  // out, so the plan starts as "all of it".
-  const KEY_PLAN_OUT = "co2_plan_out"; // [3, 4]: act numbers left out
+  // ---------- trying the acts ----------
+  // The acts someone has tapped at the top of Actions, to see what they'd
+  // take off. Nothing is on to begin with, so the print starts as it is today.
+  const KEY_TRY = "co2_try_acts"; // [1, 3]
   const KEY_YEAR_GOAL = "co2_year_goal"; // { t: 4.5, y: 2027 }
-  const planOut = () => { const x = lsGet(KEY_PLAN_OUT, []); return Array.isArray(x) ? x : []; };
+  const tryOn = () => { const x = lsGet(KEY_TRY, []); return Array.isArray(x) ? x.filter((n) => n >= 1 && n <= 7) : []; };
   const goalYear = () => { const d = new Date(); return d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear(); };
   const planActs = (acts) => acts.filter((a) => a.n <= 4 && !a.done && a.save >= 0.5).sort((x, y) => y.save - x.save);
-  // Toes now and with the plan, in tonnes.
+  // Toes now and with the acts being tried, in tonnes.
   function planNow(acts) {
-    const now = toesOf(footprint(survey)), after = now.slice(), out = planOut();
+    const now = toesOf(footprint(survey)), after = now.slice(), on = tryOn();
     let list = [];
     try { list = planActs(acts || habitActs().acts); } catch (e) {}
-    list.filter((a) => !out.includes(a.n)).forEach((a) => {
+    list.filter((a) => on.includes(a.n)).forEach((a) => {
       const cuts = a.cuts || { [a.cat]: a.save };
       Object.keys(cuts).forEach((k) => { const i = FP_PARTS.findIndex((p) => p.keys.includes(k)); if (i >= 0) after[i] = Math.max(0, after[i] - cuts[k] / 1000); });
     });
     const add = (t) => t.reduce((a, b) => a + b, 0);
-    return { now, after, list, on: list.filter((a) => !out.includes(a.n)), nowT: add(now), afterT: add(after) };
+    return { now, after, list, on: list.filter((a) => on.includes(a.n)), nowT: add(now), afterT: add(after) };
   }
   // Rounded so the note always agrees with the figures beside it.
   function goalNote(p, goal) {
     const r = (x) => Math.round(x * 10) / 10, need = r(r(p.nowT) - goal), gap = r(r(p.afterT) - goal);
     if (need <= 0) return "You're already there. Drag it lower if you'd like to go further.";
-    return gap <= 0 ? "Your plan gets you there: " + need.toFixed(1) + " t to cut." : "Your plan covers " + r(p.nowT - p.afterT).toFixed(1) + " t of the " + need.toFixed(1) + " t to cut.";
+    if (!p.on.length) return need.toFixed(1) + " t to cut." + (p.list.length ? " Try some acts to see if they'd get you there." : "");
+    return gap <= 0 ? "The acts you're trying get you there: " + need.toFixed(1) + " t to cut." : "The acts you're trying cover " + r(p.nowT - p.afterT).toFixed(1) + " t of the " + need.toFixed(1) + " t to cut.";
   }
   function goalHtml(p) {
     const g = lsGet(KEY_YEAR_GOAL, null), mine = g && g.y === goalYear(), max = Math.max(3, Math.ceil(p.nowT)), min = 1;
@@ -5375,6 +5377,7 @@
   function paintGoal() {
     const box = app.querySelector(".hb-page");
     if (!box || !box.querySelector(".a4-hero")) return;
+    paintTryBar();
     const p = planNow(), set = (sel, text) => { const el = box.querySelector(sel); if (el) el.textContent = text; };
     const r = box.querySelector("[data-goal-range]"), g = lsGet(KEY_YEAR_GOAL, null);
     if (r) {
@@ -5384,10 +5387,94 @@
       if (g) { set("[data-goal-note]", goalNote(p, v)); r.closest(".a4-goal").classList.add("set"); }
     }
   }
-  const planLine = (p) => {
-    const n = p.on.length;
-    return !n ? "tonnes a year. Tick an act to see what it takes off." : "tonnes a year, with " + (n === p.list.length && n > 1 ? "all " + n + " acts" : n === 1 ? "1 act" : n + " acts") + " below";
-  };
+  const tonnes1 = (kg) => (kg >= 100 ? (kg / 1000).toFixed(1) + " t" : kgFmt(kg) + " kg");
+  const tryUnit = (p) => (p.on.length ? "tonnes a year, down from\u00a0" + p.nowT.toFixed(1) : "tonnes a year now");
+  // What the acts add up to, in things people can picture, or the point of
+  // the act just tapped when it's one that works through other people.
+  function trySay(p, last) {
+    const on = tryOn(), cut = Math.round((p.nowT - p.afterT) * 10) / 10, kg = (p.nowT - p.afterT) * 1000;
+    if (on.includes(7) && (last === 7 || !p.on.length)) return cut >= 0.1 ? "If seven friends cut the same, that's another " + (cut * 7).toFixed(1) + "\u00a0t a year." : "Seven people, each doing their own acts." + (p.list.length ? " Tap one of yours to see what that adds up to." : "");
+    if (on.includes(6) && (last === 6 || !p.on.length)) return "No number for this one. It's about changing things for everyone, not just you.";
+    if (!p.on.length) {
+      const all = p.nowT - Math.round(p.list.reduce((t, a) => t + a.save, 0) / 100) / 10;
+      return !p.list.length ? "" : (p.list.length === 1 ? "It" : p.list.length === 2 ? "Both together" : "All " + { 3: "three", 4: "four" }[p.list.length] + " together") + " would take you to about " + Math.max(0, all).toFixed(1) + " tonnes.";
+    }
+    const g = lsGet(KEY_YEAR_GOAL, null);
+    if (g && g.y === goalYear() && g.t < p.nowT && p.afterT <= g.t + 0.049) return "That gets you to your goal of " + g.t.toFixed(1) + " tonnes.";
+    const ny = flightKg({ from: "LHR", to: "JFK", cabin: "economy", returnTrip: true }), n = Math.round((kg / ny) * 2) / 2;
+    if (n >= 1) return "That's about " + (n === 1 ? "one return flight" : half(n) + " return flights") + " to New York saved, every year.";
+    const miles = kg / (factorOf(D.TRAVEL_MODES, "car_petrol") * D.KM_PER_MILE), r = miles >= 1000 ? 100 : 10;
+    return "That's about " + kgFmt(Math.round(miles / r) * r) + " miles in a petrol car saved, every year.";
+  }
+  // The whole bar is today. What's left is green; each act tried is a piece
+  // cut off the end, in its toe's colour.
+  function tryBarHtml(p) {
+    return '<div class="try-bar" aria-hidden="true"><div><b data-try-left></b>' + p.list.slice().reverse().map((a) => '<i data-piece="' + a.n + '" style="--c:' + HB_COL[a.n] + '"></i>').join("") + "<em data-try-goal hidden><span></span></em></div></div>";
+  }
+  function paintTryBar(p) {
+    const bar = app.querySelector(".try-bar"), say = app.querySelector("[data-try-say]");
+    if (!bar && !say) return;
+    p = p || planNow();
+    const words = trySay(p, ui.tryLast);
+    if (say && say.textContent !== words) say.textContent = words;
+    if (!bar) return;
+    const on = tryOn(), pct = (t) => ((t / Math.max(0.01, p.nowT)) * 100).toFixed(2) + "%", cut = p.nowT - p.afterT, sum = p.on.reduce((a, x) => a + x.save, 0) || 1;
+    bar.querySelector("[data-try-left]").style.width = pct(p.afterT);
+    bar.querySelectorAll("[data-piece]").forEach((el) => { const a = p.list.find((x) => x.n === +el.dataset.piece); el.style.width = a && on.includes(a.n) ? pct((cut * a.save) / sum) : "0%"; });
+    const g = lsGet(KEY_YEAR_GOAL, null), flag = bar.querySelector("[data-try-goal]"), show = !!(g && g.y === goalYear() && g.t < p.nowT);
+    flag.hidden = !show;
+    bar.classList.toggle("goal", show);
+    if (show) { flag.style.left = pct(g.t); flag.classList.toggle("met", p.afterT <= g.t + 0.049); flag.classList.toggle("end", g.t / p.nowT > 0.8); flag.firstChild.textContent = "Goal " + g.t.toFixed(1) + " t"; }
+  }
+  // Everything that answers a tap. Nothing on the page is redrawn, so the
+  // buttons stay under your finger.
+  let tryRoll = 0;
+  function paintTry(last) {
+    const hero = app.querySelector(".a4-hero.tries");
+    if (!hero) return;
+    ui.tryLast = last;
+    const p = planNow(), on = tryOn(), all = [...hero.querySelectorAll('[data-action="act-try"]')];
+    all.forEach((b) => b.setAttribute("aria-pressed", String(on.includes(+b.dataset.n))));
+    const set = (k, t) => { const el = hero.querySelector(k); if (el && el.textContent !== t) el.textContent = t; };
+    set("[data-try-l]", tryUnit(p));
+    hero.classList.toggle("on", !!p.on.length);
+    hero.classList.toggle("vote", on.includes(6));
+    hero.classList.toggle("walk", on.includes(7));
+    const reset = hero.querySelector("[data-try-all]"), full = all.length > 0 && all.every((b) => on.includes(+b.dataset.n));
+    if (reset) { reset.dataset.action = full ? "try-clear" : "try-all"; reset.textContent = full ? "Start again" : "Try them all"; }
+    const n = hero.querySelector("[data-try-n]");
+    if (n) {
+      const from = parseFloat(n.textContent) || p.nowT, to = p.afterT, t0 = performance.now(), id = ++tryRoll;
+      if (reducedMotion() || Math.abs(from - to) < 0.05) n.textContent = to.toFixed(1);
+      else requestAnimationFrame(function tick(t) {
+        if (id !== tryRoll) return;
+        const k = Math.min(1, Math.max(0, t - t0) / 650);
+        n.textContent = (from + (to - from) * (1 - Math.pow(1 - k, 3))).toFixed(1);
+        if (k < 1) requestAnimationFrame(tick);
+      });
+    }
+    paintTryBar(p);
+    paintGoal();
+    if (fpStage && fpStage.node.isConnected) {
+      fpStage.set({ t: p.after, ghost: p.now });
+      const a = p.list.find((x) => x.n === last);
+      if (a) {
+        const cuts = a.cuts || { [a.cat]: a.save }, top = Object.keys(cuts).sort((x, y) => cuts[y] - cuts[x])[0];
+        fpStage.point(FP_PARTS.findIndex((q) => q.keys.includes(top)), 1000);
+      }
+    }
+    // What the tap just took off, rising from the number.
+    const a = p.list.find((x) => x.n === last);
+    if (a && on.includes(last) && n && !reducedMotion()) {
+      const pop = document.createElement("span");
+      pop.className = "try-pop tnum";
+      pop.setAttribute("aria-hidden", "true");
+      pop.textContent = "−" + tonnes1(a.save);
+      pop.addEventListener("animationend", () => pop.remove());
+      n.parentNode.querySelectorAll(".try-pop").forEach((x) => x.remove());
+      n.after(pop);
+    }
+  }
 
   const goalCard = (p) => (p.nowT > 1.2 ? '<section class="a4-card a4-goalcard">' + goalHtml(p) + "</section>" : "");
   // The top of Actions: the plan on the left, the print shrinking inside
@@ -5402,13 +5489,25 @@
         '<a class="btn a4-cta" href="#/" data-action="start-survey">' + (started ? "Finish the survey" : "Take the 5-minute survey") + " " + icon("arrowRight") + "</a></div>" +
         fpCard(wideScreen.matches ? "typical" : "typical-side", "a4-print", "", '<p class="fp-note">A typical UK resident\'s footprint. Yours is waiting.</p>') + "</section>";
     }
-    const p = planNow(acts), out = planOut();
-    const body = p.list.length
-      ? '<p class="a4-num"><span class="a4-was tnum">' + p.nowT.toFixed(1) + ' t<span class="sr-only"> now</span></span>' + icon("arrowRight") + '<b class="display tnum" data-after>' + p.afterT.toFixed(1) + '</b><span class="a4-unit" data-after-l>' + planLine(p) + "</span></p>" +
-        '<ul class="a4-plan" aria-label="Your plan">' + p.list.map((a) => '<li><button type="button" role="checkbox" aria-checked="' + !out.includes(a.n) + '" data-action="plan-toggle" data-n="' + a.n + '" style="--c:' + HB_COL[a.n] + '"><i aria-hidden="true">' + icon("check") + "</i><span>" + esc(phone ? ACT_SHORT[a.n] : a.name) + '</span><b class="tnum">−' + (a.save >= 100 ? (a.save / 1000).toFixed(1) + " t" : kgFmt(a.save) + " kg") + "</b></button></li>").join("") + "</ul>" + (phone ? "" : goalHtml(p))
-      : '<p class="a4-num"><b class="display tnum">' + p.nowT.toFixed(1) + '</b><span class="a4-unit">tonnes a year</span></p><p class="a4-lede">' + (made === 7 ? "All seven acts done. Keep measuring to keep it small." : "The four acts that cut your own footprint are done. What's left is helping other people do the same.") + "</p>";
-    return '<section class="a4-hero"><div class="a4-hero-l">' + level + h1 + body + "</div>" +
-      fpCard(wideScreen.matches ? "plan" : "plan-side", "a4-print", "", '<p class="fp-note">' + (p.list.length ? '<i class="fp-dash" aria-hidden="true"></i>The outline is your footprint today.' : "Each ring on a toe is half a tonne.") + "</p>") + "</section>";
+    const p = planNow(acts), on = tryOn(), most = Math.max(1, ...p.list.map((a) => a.save));
+    const others = acts.filter((a) => a.n > 5 && !a.done && !a.pending), some = p.list.length + others.length > 0;
+    const btn = (a, small) => '<li><button type="button" class="try' + (small ? " small" : "") + '" data-action="act-try" data-n="' + a.n + '" aria-pressed="' + on.includes(a.n) + '" style="--c:' + HB_COL[a.n] + (small ? "" : ";--w:" + Math.max(4, (a.save / most) * 100).toFixed(1) + "%") + '">' +
+      '<span class="try-ic" aria-hidden="true">' + svgPath(a.icon, 20) + '</span><span class="try-t"><b>' + esc(small ? { 6: "Use your vote", 7: "Bring seven friends" }[a.n] : a.name) + "</b>" + (small ? "" : '<span class="try-w" aria-hidden="true"><i></i></span>') + "</span>" +
+      (small ? "" : '<span class="try-kg tnum">−' + tonnes1(a.save) + "</span>") + '<span class="try-c" aria-hidden="true">' + icon("check") + "</span></button></li>";
+    const body =
+      '<p class="a4-num"><b class="display tnum" data-try-n>' + p.afterT.toFixed(1) + '</b><span class="a4-unit" data-try-l>' + tryUnit(p) + "</span></p>" +
+      (p.list.length ? tryBarHtml(p) : '<p class="a4-lede">' + (made === 7 ? "All seven acts done. Keep measuring to keep it small." : "The four acts that cut your own footprint are done. What's left is helping other people do the same.") + "</p>") +
+      (some ? '<p class="try-say" role="status" data-try-say>' + trySay(p, ui.tryLast) + "</p>" : "") +
+      (some
+        ? '<div class="try-h"><h2>' + (p.list.length ? "Tap an act to try it" : "Still to do") + "</h2>" + (p.list.length + others.length > 1 && p.list.length ? '<button type="button" class="try-all" data-try-all data-action="try-all">Try them all</button>' : "") + "</div>" +
+          (p.list.length ? '<ul class="try-list">' + p.list.map((a) => btn(a)).join("") + "</ul>" : "") +
+          (others.length ? '<ul class="try-list small">' + others.map((a) => btn(a, true)).join("") + "</ul>" : "")
+        : "");
+    // Seven people walking, and a vote, pressed in beside the print.
+    const mark = '<span class="try-walk" aria-hidden="true">' + Array.from({ length: 7 }, (_, i) => '<svg viewBox="0 0 100 170" style="--i:' + i + '">' + (window.CO2_PRINT ? footShape() : "") + "</svg>").join("") + "</span>" +
+      '<span class="try-vote" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M7 7h34v34H7zM16 16l16 16M32 16L16 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    return '<section class="a4-hero tries' + (p.on.length ? " on" : "") + (on.includes(6) && others.some((a) => a.n === 6) ? " vote" : "") + (on.includes(7) && others.some((a) => a.n === 7) ? " walk" : "") + '"><div class="a4-hero-l">' + level + h1 + body + "</div>" +
+      fpCard(wideScreen.matches ? "plan" : "plan-side", "a4-print", "", (others.length ? mark : "") + '<p class="fp-note"><i class="fp-dash" aria-hidden="true"></i><span class="try-n1">Your footprint today. <span>Each ring on a toe is half a tonne.</span></span><span class="try-n2">The outline is <span>your footprint </span>today.</span></p>') + "</section>";
   }
 
   // ---------- one small step a week ----------
@@ -8082,7 +8181,7 @@
       group("a4-g3", "Spread the change", spread, "") +
       group("a4-g4", "Done", finished, finished.length + " of 7") +
       '<p class="xs muted hb-credit"><a class="hb-rz-foot" href="https://www.realzero.earth/7-acts" target="_blank" rel="noopener"><img src="/icons/realzero-56.png" width="115" height="18" alt="Real Zero" /></a>The 7 Acts are by Real Zero, used with their permission.' + (ready ? ' <a class="link-btn xs" href="/greener-switches/">Compare the switches</a>' : "") + "</p></div>" +
-      '<aside class="a3-side">' + (ready ? weekStepHtml() : "") + dailyCardHtml(!animate) + "</aside></div>" +
+      '<aside class="a3-side">' + (ready ? weekStepHtml() + goalCard(planNow(acts)) : "") + dailyCardHtml(!animate) + "</aside></div>" +
       fiveSection() +
       '<div class="a4-card a4-pair">' + badges + tracksHtml() + "</div>" +
       (extras.length ? '<div class="a4-extras">' + extras.join("") + "</div>" : "") + "</div>"
@@ -9769,11 +9868,11 @@
   // The next Act, in sight as soon as My Habits opens (the list's own Next
   // row is two screens down on a phone). The same lime as on Results.
   // The next step, the same on every page: the biggest saving among Acts 1
-  // to 4 that's still to do and in your plan, then the first Act left.
+  // to 4 that's still to do, then the first Act left.
   const nextAct = (acts) => {
-    const open = acts.filter((a) => !a.done && !a.pending), out = planOut();
+    const open = acts.filter((a) => !a.done && !a.pending);
     const cuts = open.filter((a) => a.n <= 4 && a.save >= 0.5).sort((x, y) => y.save - x.save);
-    return cuts.find((a) => !out.includes(a.n)) || cuts[0] || open[0] || null;
+    return cuts[0] || open[0] || null;
   };
   function hbNextBar(a) {
     if (!a) return "";
@@ -16337,16 +16436,31 @@
       const b = app.querySelector('[data-action="cat-try"][data-k="' + el.dataset.k + '"]');
       if (b) b.focus({ preventScroll: true });
     },
-    "plan-toggle": (el) => {
-      const n = +el.dataset.n, out = planOut();
-      lsSet(KEY_PLAN_OUT, out.includes(n) ? out.filter((x) => x !== n) : out.concat(n));
+    "act-try": (el) => {
+      const n = +el.dataset.n, on = tryOn();
+      clearTimeout(ui.tryTimer);
+      lsSet(KEY_TRY, on.includes(n) ? on.filter((x) => x !== n) : on.concat(n));
       haptic("light");
-      // The order of the acts below follows the plan, so the page is redrawn
-      // around the button you're on.
-      render();
-      const b = app.querySelector('[data-action="plan-toggle"][data-n="' + n + '"]');
-      if (b) b.focus({ preventScroll: true });
+      paintTry(n);
     },
+    // One after another, so you can watch each one land.
+    "try-all": () => {
+      clearTimeout(ui.tryTimer);
+      const todo = [...app.querySelectorAll('.a4-hero [data-action="act-try"]')].map((b) => +b.dataset.n).filter((n) => !tryOn().includes(n));
+      const step = () => {
+        const n = todo.shift();
+        if (!n || !app.querySelector(".a4-hero.tries")) return;
+        lsSet(KEY_TRY, tryOn().concat(n));
+        haptic(todo.length ? "light" : "success");
+        paintTry(n);
+        // The last word is about your own footprint, not the last button.
+        if (!todo.length) { ui.tryLast = 0; paintTryBar(); }
+        else if (reducedMotion()) step();
+        else ui.tryTimer = setTimeout(step, 520);
+      };
+      step();
+    },
+    "try-clear": () => { clearTimeout(ui.tryTimer); lsRemove(KEY_TRY); haptic("light"); paintTry(); },
     "week-done": () => {
       const st = weekStep(), all = weekSteps();
       all[st.w] = { i: st.i, done: 1 };
@@ -16725,7 +16839,7 @@
       if (!confirm("Clear your survey answers and habits? This can't be undone.")) return;
       await clearSurvey();
       CATEGORIES.forEach((c) => lsRemove(KEY_HABITS + c));
-      [KEY_GUESS, KEY_PLAN_OUT, KEY_YEAR_GOAL, KEY_WEEK_STEP, KEY_FIVE, KEY_TRACKS].forEach(lsRemove);
+      [KEY_GUESS, KEY_TRY, "co2_plan_out", KEY_YEAR_GOAL, KEY_WEEK_STEP, KEY_FIVE, KEY_TRACKS].forEach(lsRemove);
       ui.guess = ui.five = ui.newTracks = null;
       survey = normaliseSurvey(null);
       ui.step = 0;

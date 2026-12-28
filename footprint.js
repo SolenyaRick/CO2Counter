@@ -292,7 +292,7 @@ void main(){
     list.addEventListener("focusin", (e) => setFocus(toeOf(e)));
     list.addEventListener("focusout", () => setFocus(-1));
 
-    let labelKey = "[]";
+    let labelKey = "[]", pointing = 0;
     return {
       node,
       get slot() { return slot; },
@@ -323,6 +323,12 @@ void main(){
         goal.gh = v.ghost && goal.g.some((x, i) => x - goal.t[i] > 0.005) ? 1 : 0;
         if (v.snap) { S.t = goal.t.slice(); S.g = goal.g.slice(); S.gh = goal.gh; vel = vel.map(() => 0); }
         kick();
+      },
+      // Makes one toe stand out for a moment.
+      point(i, ms) {
+        clearTimeout(pointing);
+        setFocus(i);
+        pointing = setTimeout(() => setFocus(-1), ms || 900);
       },
       // A still of any footprint at any size, as a 2D canvas to write on.
       // o: { box, order, theme, total, over: { t, total, line, onPrint } }.
